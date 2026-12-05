@@ -10,6 +10,7 @@ import {
   Trophy,
   Type,
 } from 'lucide-react';
+import { CHEONGRANGI_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
 import { DEPARTMENT_BADGE_STYLES } from '../lib/styles';
 import type { RankedMottoEntry } from '../lib/types';
 
@@ -89,13 +90,13 @@ export const PastorView: React.FC<PastorViewProps> = ({
   return (
     <div className="max-w-5xl mx-auto py-4 px-4 space-y-5 pb-16">
       {/* Stage Podium Header */}
-      <header className="bg-gradient-to-r from-[#102348] via-[#1a3466] to-[#102348] text-white rounded-3xl p-5 sm:p-7 shadow-xl border-2 border-amber-400/70 space-y-4">
+      <header className="brand-royal-hero text-white rounded-3xl p-5 sm:p-7 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-amber-400 text-amber-950 font-extrabold text-xs sm:text-sm">
+            <span className="px-3 py-1 rounded-full brand-gold-badge font-extrabold text-xs sm:text-sm">
               🎤 담임강사님 단상 시상 전용 화면
             </span>
-            <span className="text-xs text-amber-200 font-semibold">
+            <span className="text-xs text-[#fbe8a6] font-semibold">
               현장 참석 본인 확인 후 시상
             </span>
           </div>
@@ -107,7 +108,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
               aria-pressed={largeFont}
               className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
                 largeFont
-                  ? 'bg-amber-400 text-amber-950 border-amber-300'
+                  ? 'brand-gold-badge'
                   : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
               }`}
             >
@@ -125,13 +126,25 @@ export const PastorView: React.FC<PastorViewProps> = ({
           </div>
         </div>
 
-        <div className="text-center py-1">
-          <span className="text-xs font-bold text-amber-300 block mb-1">
-            {yearLabel} 공식 표어 기준 채점 완료 ({rankedEntries.length}명)
-          </span>
-          <h1 className="font-jua text-3xl sm:text-5xl text-amber-100 tracking-wide">
-            “{officialAnswer || '공식 표어 발표 전'}”
-          </h1>
+        <div className="flex items-center justify-center gap-4 sm:gap-8 py-1 text-center">
+          <img
+            src={CHEONGRANGI_SRC}
+            alt="청랑이"
+            className="hidden sm:block h-20 w-auto drop-shadow-lg"
+          />
+          <div>
+            <span className="text-xs font-bold text-[#fbe8a6] block mb-1">
+              {yearLabel} 공식 표어 기준 채점 완료 ({rankedEntries.length}명)
+            </span>
+            <h1 className="font-jua text-3xl sm:text-5xl text-white tracking-wide">
+              “<span className="text-[#fbe8a6]">{officialAnswer || '공식 표어 발표 전'}</span>”
+            </h1>
+          </div>
+          <img
+            src={CHEONGSUNI_SRC}
+            alt="청순이"
+            className="hidden sm:block h-21 w-auto drop-shadow-lg"
+          />
         </div>
 
         {/* Main 2-Mode Switcher for Stage Awarding */}
@@ -141,8 +154,8 @@ export const PastorView: React.FC<PastorViewProps> = ({
             onClick={() => setActiveTab('HIGH_SCORE')}
             className={`py-3.5 px-4 rounded-2xl font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 transition cursor-pointer ${
               activeTab === 'HIGH_SCORE'
-                ? 'bg-amber-400 text-amber-950 shadow-lg'
-                : 'bg-white/10 text-blue-100 hover:bg-white/20'
+                ? 'brand-gold-btn'
+                : 'bg-white/10 text-blue-100 hover:bg-white/20 border border-white/15'
             }`}
           >
             <Trophy className="w-5 h-5" />
@@ -153,8 +166,8 @@ export const PastorView: React.FC<PastorViewProps> = ({
             onClick={() => setActiveTab('SPECIAL_FUNNY')}
             className={`py-3.5 px-4 rounded-2xl font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 transition cursor-pointer ${
               activeTab === 'SPECIAL_FUNNY'
-                ? 'bg-amber-400 text-amber-950 shadow-lg'
-                : 'bg-white/10 text-blue-100 hover:bg-white/20'
+                ? 'brand-gold-btn'
+                : 'bg-white/10 text-blue-100 hover:bg-white/20 border border-white/15'
             }`}
           >
             <Sparkles className="w-5 h-5" />

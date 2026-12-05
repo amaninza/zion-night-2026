@@ -1,3 +1,4 @@
+import { CHEONGRANGI_DATA_URI, CHEONGSUNI_DATA_URI } from './mascots';
 import { DEPARTMENT_BADGE_STYLES, STICKER_FONTS, STICKER_THEMES } from './styles';
 import { DEPARTMENTS, type BannerAspectId, type BannerStyleId, type ParticipantRecord } from './types';
 
@@ -250,9 +251,9 @@ function renderConceptBNightSvg(
       @import url('https://fonts.googleapis.com/css2?family=Gaegu:wght@700&amp;family=Gowun+Batang:wght@700&amp;family=Gowun+Dodum&amp;family=Hi+Melody&amp;family=Jua&amp;family=Noto+Sans+KR:wght@600;700;800&amp;display=swap');
     </style>
     <linearGradient id="nightSky" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#071229" />
-      <stop offset="52%" stop-color="#0f234a" />
-      <stop offset="100%" stop-color="#19376b" />
+      <stop offset="0%" stop-color="#011840" />
+      <stop offset="52%" stop-color="#03317b" />
+      <stop offset="100%" stop-color="#063f8e" />
     </linearGradient>
     <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
       <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.24" />
@@ -291,25 +292,30 @@ function renderConceptBNightSvg(
   ${renderGlowCards(leftItems, 44, cx - badgeR - 44, 5)}
   ${renderGlowCards(rightItems, cx + badgeR + 44, W - 44, 13)}
 
-  <!-- Center Starry Halo Title -->
+  <!-- Center Starry Halo Title with Official Mascots Cheongrangi & Cheongsuni -->
   <g>
-    <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.02}" fill="#0b1b3b" fill-opacity="0.88" stroke="#fcd34d" stroke-width="2.6" stroke-dasharray="4 7" />
-    <circle cx="${cx}" cy="${cy}" r="${badgeR * 0.91}" fill="none" stroke="#fde68a" stroke-opacity="0.35" stroke-width="1.4" />
+    <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.04}" fill="#022056" fill-opacity="0.92" stroke="#f5d061" stroke-width="3" stroke-dasharray="5 7" />
+    <circle cx="${cx}" cy="${cy}" r="${badgeR * 0.93}" fill="none" stroke="#fbe8a6" stroke-opacity="0.42" stroke-width="1.5" />
 
-    <!-- Top Sparkling 4-Point Star -->
-    <path d="M ${cx} ${cy - badgeR * 0.82} L ${cx + 5} ${cy - badgeR * 0.68} L ${cx + 19} ${
-      cy - badgeR * 0.63
-    } L ${cx + 5} ${cy - badgeR * 0.58} L ${cx} ${cy - badgeR * 0.44} L ${cx - 5} ${
-      cy - badgeR * 0.58
-    } L ${cx - 19} ${cy - badgeR * 0.63} L ${cx - 5} ${cy - badgeR * 0.68} Z" fill="#fef08a" />
+    <!-- Official Mascots Cheongrangi (Left) & Cheongsuni (Right) on Top of Emblem -->
+    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 0.44).toFixed(1)}" y="${(
+      cy - badgeR * 0.88
+    ).toFixed(1)}" width="${(badgeR * 0.4).toFixed(1)}" height="${(badgeR * 0.56).toFixed(
+      1
+    )}" preserveAspectRatio="xMidYMid meet" />
+    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 0.02).toFixed(1)}" y="${(
+      cy - badgeR * 0.9
+    ).toFixed(1)}" width="${(badgeR * 0.44).toFixed(1)}" height="${(badgeR * 0.58).toFixed(
+      1
+    )}" preserveAspectRatio="xMidYMid meet" />
 
     ${titleParts
       .map((line, idx) => {
         const isFirst = idx === 0 && titleParts.length === 3;
         const isLast = idx === 2 && titleParts.length === 3;
-        const fSize = isFirst ? badgeR * 0.27 : isLast ? badgeR * 0.34 : badgeR * 0.25;
-        const fillCol = isFirst || isLast ? '#fde68a' : '#ffffff';
-        const yOffset = cy - badgeR * 0.22 + idx * (badgeR * 0.34);
+        const fSize = isFirst ? badgeR * 0.22 : isLast ? badgeR * 0.30 : badgeR * 0.22;
+        const fillCol = isFirst || isLast ? '#fbe8a6' : '#ffffff';
+        const yOffset = cy - badgeR * 0.06 + idx * (badgeR * 0.28);
         return `<text x="${cx}" y="${yOffset.toFixed(
           1
         )}" text-anchor="middle" fill="${fillCol}" font-family="'Jua', 'Noto Sans KR', sans-serif" font-size="${fSize.toFixed(
@@ -318,11 +324,11 @@ function renderConceptBNightSvg(
       })
       .join('\n')}
 
-    <text x="${cx}" y="${(cy + badgeR * 0.75).toFixed(
+    <text x="${cx}" y="${(cy + badgeR * 0.78).toFixed(
       1
-    )}" text-anchor="middle" fill="#fcd34d" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
+    )}" text-anchor="middle" fill="#fbe8a6" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
       12,
-      badgeR * 0.11
+      badgeR * 0.105
     ).toFixed(1)}" font-weight="600">${escapeXml(subTitle)}</text>
   </g>
 </svg>`;

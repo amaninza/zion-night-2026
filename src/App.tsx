@@ -29,10 +29,10 @@ import type {
 } from './lib/types';
 
 const STORAGE_KEYS = {
-  PARTICIPANTS: 'zion_night_2026_participants_v2',
-  CONFIG: 'zion_night_2026_config_v2',
-  DEVICE_LOCK: 'zion_night_2026_device_lock_v2',
-  DISPUTES: 'zion_night_2026_disputes_v2',
+  PARTICIPANTS: 'zion_night_2026_participants_v3',
+  CONFIG: 'zion_night_2026_config_v3',
+  DEVICE_LOCK: 'zion_night_2026_device_lock_v3',
+  DISPUTES: 'zion_night_2026_disputes_v3',
 };
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -446,14 +446,14 @@ export function App() {
                 <button
                   type="button"
                   onClick={() => setDemoBarCollapsed(false)}
-                  className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-stone-900/90 text-amber-300 text-xs font-extrabold shadow-lg border border-amber-400/40 cursor-pointer"
+                  className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#011c4a]/95 text-[#fbe8a6] text-xs font-extrabold shadow-lg border border-[#e2b040]/60 cursor-pointer"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
                   시연 메뉴 열기
                 </button>
               </div>
             ) : (
-              <div className="bg-stone-900 text-white border-b border-amber-500/40 px-3 py-2 shadow-md">
+              <div className="bg-[#011c4a] text-white border-b border-[#e2b040]/50 px-3 py-2 shadow-md">
                 <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
                     <button
@@ -461,8 +461,8 @@ export function App() {
                       onClick={() => setScenarioScreen('LAUNCHER')}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                         scenarioScreen === 'LAUNCHER'
-                          ? 'bg-amber-400 text-stone-950'
-                          : 'bg-amber-500 hover:bg-amber-400 text-stone-950'
+                          ? 'brand-gold-badge'
+                          : 'brand-gold-btn'
                       }`}
                     >
                       <Home className="w-3.5 h-3.5" />
@@ -472,7 +472,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={handleResetAllSampleData}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-amber-200 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-[#fbe8a6] border border-[#fbe8a6]/30 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       샘플 입력 리셋
@@ -487,7 +487,7 @@ export function App() {
                             c.officialMottoYearLabel === '신 43년' ? '신 44년' : '신 43년',
                         }))
                       }
-                      className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-sky-200 cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-blue-100 border border-white/15 cursor-pointer"
                     >
                       표기 전환: 현재 [{config.officialMottoYearLabel}]
                     </button>
@@ -497,16 +497,16 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => setQrOpen(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white border border-[#fbe8a6]/30 cursor-pointer"
                     >
-                      <QrCode className="w-3.5 h-3.5 text-amber-300" />
+                      <QrCode className="w-3.5 h-3.5 text-[#fbe8a6]" />
                       QR코드
                     </button>
                     <button
                       type="button"
                       onClick={() => setDemoBarCollapsed(true)}
                       aria-label="시연 상단바 접기"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-stone-300 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-blue-200 cursor-pointer"
                     >
                       <ChevronUp className="w-3.5 h-3.5" />
                       바 숨기기

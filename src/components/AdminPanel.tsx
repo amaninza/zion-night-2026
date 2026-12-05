@@ -149,19 +149,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   return (
     <div className="max-w-6xl mx-auto py-4 px-4 space-y-5 pb-16">
       {/* Admin Header */}
-      <header className="bg-stone-900 text-white rounded-3xl p-5 sm:p-6 shadow-xl flex flex-wrap items-center justify-between gap-4">
+      <header className="brand-royal-hero text-white rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <span className="px-3 py-1 rounded-full bg-amber-500 text-stone-950 font-extrabold text-xs">
+          <span className="px-3 py-1 rounded-full brand-gold-badge font-extrabold text-xs">
             🔒 관리자 전용 대시보드 (본인만 열람 및 다운로드 가능)
           </span>
-          <h1 className="font-jua text-2xl sm:text-3xl text-amber-100 mt-2">
-            시온의 밤 통합 관리 · 성전 본당 현수막 제작소
+          <h1 className="font-jua text-2xl sm:text-3xl text-white mt-2">
+            시온의 밤 통합 관리 · <span className="text-[#fbe8a6]">성전 본당 현수막 제작소</span>
           </h1>
-          <p className="text-xs sm:text-sm text-stone-300 mt-0.5">
+          <p className="text-xs sm:text-sm text-blue-100/90 mt-0.5">
             현재 참여 인원: <strong>{participants.length}명</strong> (한마디{' '}
             {participants.filter((p) => p.message).length}건 / 예상표어{' '}
             {participants.filter((p) => p.motto).length}건) · 현재 상태:{' '}
-            <strong className="text-amber-300">{effectivePhase}</strong>
+            <strong className="text-[#fbe8a6]">{effectivePhase}</strong>
           </p>
         </div>
 
@@ -176,7 +176,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 '거제교회_시온의밤_전체데이터.csv'
               )
             }
-            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs sm:text-sm font-extrabold text-white cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl brand-gold-btn text-xs sm:text-sm font-extrabold cursor-pointer"
           >
             <FileSpreadsheet className="w-4 h-4" />
             전체 엑셀(CSV) 다운로드
@@ -193,10 +193,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       </header>
 
       {/* Phase Quick Override Bar */}
-      <section className="bg-white rounded-2xl p-4 border border-stone-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <section className="bg-white rounded-2xl p-4 border border-[#03317b]/20 shadow-xs flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <Settings className="w-5 h-5 text-amber-700" />
-          <span className="font-extrabold text-sm text-stone-800">행사 진행 단계 제어:</span>
+          <Settings className="w-5 h-5 text-[#03317b]" />
+          <span className="font-extrabold text-sm text-[#021c47]">행사 진행 단계 제어:</span>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {(
@@ -214,8 +214,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               onClick={() => onUpdateConfig({ phaseMode: item.id })}
               className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
                 config.phaseMode === item.id
-                  ? 'bg-amber-600 text-white shadow-xs'
-                  : 'bg-stone-100 text-stone-700 hover:bg-stone-200'
+                  ? 'brand-royal-btn text-[#fbe8a6]'
+                  : 'bg-[#eef3fb] text-[#03317b] hover:bg-[#dce7f7]'
               }`}
             >
               {item.label}
@@ -231,8 +231,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClick={() => setAdminTab('BANNER')}
           className={`p-3.5 rounded-2xl font-extrabold text-sm border-2 transition cursor-pointer ${
             adminTab === 'BANNER'
-              ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-              : 'bg-white text-stone-700 border-stone-200 hover:border-amber-300'
+              ? 'brand-royal-btn text-[#fbe8a6]'
+              : 'bg-white text-slate-700 border-[#03317b]/15 hover:border-[#03317b]'
           }`}
         >
           🎨 1. 본당 현수막 이미지 생성
@@ -242,8 +242,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClick={() => setAdminTab('MESSAGES')}
           className={`p-3.5 rounded-2xl font-extrabold text-sm border-2 transition cursor-pointer ${
             adminTab === 'MESSAGES'
-              ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-              : 'bg-white text-stone-700 border-stone-200 hover:border-amber-300'
+              ? 'brand-royal-btn text-[#fbe8a6]'
+              : 'bg-white text-slate-700 border-[#03317b]/15 hover:border-[#03317b]'
           }`}
         >
           ✏️ 2. 한마디 선별·오타 수정
@@ -253,8 +253,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClick={() => setAdminTab('MOTTO_SCORING')}
           className={`p-3.5 rounded-2xl font-extrabold text-sm border-2 transition cursor-pointer ${
             adminTab === 'MOTTO_SCORING'
-              ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-              : 'bg-white text-stone-700 border-stone-200 hover:border-amber-300'
+              ? 'brand-royal-btn text-[#fbe8a6]'
+              : 'bg-white text-slate-700 border-[#03317b]/15 hover:border-[#03317b]'
           }`}
         >
           🏆 3. 공식 표어 채점·이색표어 추천
@@ -264,8 +264,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           onClick={() => setAdminTab('DISPUTES')}
           className={`p-3.5 rounded-2xl font-extrabold text-sm border-2 transition cursor-pointer ${
             adminTab === 'DISPUTES'
-              ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
-              : 'bg-white text-stone-700 border-stone-200 hover:border-amber-300'
+              ? 'brand-royal-btn text-[#fbe8a6]'
+              : 'bg-white text-slate-700 border-[#03317b]/15 hover:border-[#03317b]'
           }`}
         >
           🛡️ 4. 오입력 초기화 ({unresolvedDisputes.length})

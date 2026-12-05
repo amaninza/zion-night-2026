@@ -3,9 +3,17 @@
 :root {
   --target-size: 24px;
   --sticky-bar-offset: 6.25rem;
+  --brand-royal-deep: #011f52;
+  --brand-royal: #03317b;
+  --brand-royal-bright: #063f8e;
+  --brand-royal-soft: #eef3fb;
+  --brand-gold-light: #fbe8a6;
+  --brand-gold: #e2b040;
+  --brand-gold-deep: #b88418;
+
   font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  color: #2c241b;
-  background-color: #fbf7f0;
+  color: #10203b;
+  background-color: #f3f6fc;
 }
 
 @media (pointer: coarse) {
@@ -22,7 +30,10 @@ html {
 body {
   min-block-size: 100dvh;
   overflow-wrap: break-word;
-  background: radial-gradient(circle at 50% 0%, #fffdf9 0%, #f9f2e4 60%, #f3e8d2 100%);
+  background:
+    radial-gradient(circle at 15% 0%, rgba(226, 176, 64, 0.12) 0%, transparent 38%),
+    radial-gradient(circle at 85% 5%, rgba(3, 49, 123, 0.10) 0%, transparent 42%),
+    linear-gradient(180deg, #fafcff 0%, #f1f5fc 55%, #e7eef9 100%);
 }
 
 h1, h2, h3 {
@@ -53,8 +64,48 @@ textarea {
 }
 
 :where(button, input, select, textarea, a):focus-visible {
-  outline: 3px solid #d97706;
+  outline: 3px solid #d4a024;
   outline-offset: 2px;
+}
+
+/* Brand Royal Cobalt & Year-End Champagne Gold Surfaces */
+.brand-royal-hero {
+  background:
+    radial-gradient(circle at 82% 18%, rgba(251, 232, 166, 0.20) 0%, transparent 36%),
+    radial-gradient(circle at 12% 85%, rgba(6, 63, 142, 0.75) 0%, transparent 45%),
+    linear-gradient(135deg, #011c4a 0%, #03317b 52%, #07439c 100%);
+  border: 2px solid rgba(234, 185, 73, 0.68);
+  box-shadow:
+    0 18px 42px -12px rgba(2, 28, 74, 0.42),
+    inset 0 1px 0 rgba(255, 244, 204, 0.35);
+}
+
+.brand-gold-badge {
+  background: linear-gradient(135deg, #fcf0c2 0%, #f1c65b 50%, #d49d26 100%);
+  color: #021c47;
+  border: 1px solid rgba(255, 250, 225, 0.8);
+  box-shadow: 0 2px 10px rgba(212, 157, 38, 0.28);
+}
+
+.brand-royal-btn {
+  background: linear-gradient(135deg, #03317b 0%, #063f8e 60%, #094da8 100%);
+  color: #ffffff;
+  border: 1.5px solid rgba(241, 198, 91, 0.65);
+  box-shadow: 0 8px 20px -4px rgba(3, 49, 123, 0.38);
+}
+.brand-royal-btn:hover {
+  background: linear-gradient(135deg, #022663 0%, #03317b 60%, #063f8e 100%);
+  border-color: rgba(252, 240, 194, 0.95);
+}
+
+.brand-gold-btn {
+  background: linear-gradient(135deg, #fbe8a6 0%, #edc052 52%, #d69e26 100%);
+  color: #021c47;
+  border: 1.5px solid #fff5d1;
+  box-shadow: 0 8px 22px -4px rgba(214, 158, 38, 0.42);
+}
+.brand-gold-btn:hover {
+  background: linear-gradient(135deg, #fff1bd 0%, #f3cb65 52%, #dfaa32 100%);
 }
 
 /* Native <dialog> scroll containment & styling per modern-web-guidance */
@@ -76,8 +127,8 @@ dialog.dialog-wide:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(24, 19, 13, 0.62);
-  backdrop-filter: blur(4px);
+  background: rgba(1, 20, 54, 0.68);
+  backdrop-filter: blur(5px);
 }
 
 .safe-bottom-bar {
@@ -90,7 +141,7 @@ dialog::backdrop {
   padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
-/* Commercial-print-free Korean font classes for Concept A sticky notes */
+/* Commercial-print-free Korean font classes */
 .font-jua {
   font-family: 'Jua', 'Noto Sans KR', sans-serif;
 }
@@ -107,18 +158,18 @@ dialog::backdrop {
   font-family: 'Hi Melody', 'Noto Sans KR', cursive;
 }
 
-/* Concept B: Starry Night & Glowing Sky Lanterns Canvas Background */
+/* Concept B: Brand Royal Cobalt (#03317B) Starry Night & Golden Sky Lanterns */
 .zion-night-canvas {
-  background-color: #09152e;
+  background-color: #022054;
   background-image:
-    radial-gradient(circle at 20% 25%, rgba(251, 191, 36, 0.14) 0%, transparent 26%),
-    radial-gradient(circle at 80% 30%, rgba(245, 158, 11, 0.13) 0%, transparent 28%),
-    radial-gradient(circle at 50% 50%, rgba(30, 64, 130, 0.55) 0%, transparent 65%),
-    radial-gradient(#fde68a 1px, transparent 1.2px),
-    radial-gradient(rgba(253, 224, 71, 0.65) 0.8px, transparent 1px),
-    linear-gradient(180deg, #071126 0%, #0f2347 52%, #173363 100%);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 96px 96px, 64px 64px, 100% 100%;
-  background-position: 0 0, 0 0, 0 0, 12px 18px, 44px 52px, 0 0;
+    radial-gradient(circle at 18% 24%, rgba(251, 211, 96, 0.17) 0%, transparent 26%),
+    radial-gradient(circle at 82% 28%, rgba(245, 180, 51, 0.16) 0%, transparent 28%),
+    radial-gradient(circle at 50% 50%, rgba(6, 63, 142, 0.72) 0%, transparent 64%),
+    radial-gradient(#fde68a 1.1px, transparent 1.3px),
+    radial-gradient(rgba(252, 231, 156, 0.72) 0.85px, transparent 1.1px),
+    linear-gradient(180deg, #011840 0%, #03317b 52%, #063f8e 100%);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 92px 92px, 60px 60px, 100% 100%;
+  background-position: 0 0, 0 0, 0 0, 14px 20px, 46px 50px, 0 0;
 }
 
 @keyframes floatLantern {
@@ -134,8 +185,22 @@ dialog::backdrop {
   animation: floatLantern 5.5s ease-in-out infinite;
 }
 
+@keyframes gentleMascotBob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.mascot-bob {
+  animation: gentleMascotBob 3.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .lantern-float {
+  .lantern-float,
+  .mascot-bob {
     animation: none;
   }
 }
