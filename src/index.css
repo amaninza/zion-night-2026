@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+:root {
+  --target-size: 24px;
+  --sticky-bar-offset: 6.25rem;
+  font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  color: #2c241b;
+  background-color: #fbf7f0;
+}
+
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
+
+html {
+  scroll-padding-bottom: calc(var(--sticky-bar-offset) + env(safe-area-inset-bottom, 0px));
+  scroll-padding-top: 4.5rem;
+}
+
+body {
+  min-block-size: 100dvh;
+  overflow-wrap: break-word;
+  background: radial-gradient(circle at 50% 0%, #fffdf9 0%, #f9f2e4 60%, #f3e8d2 100%);
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p, li {
+  text-wrap: pretty;
+}
+
+:where(
+  button,
+  select,
+  textarea,
+  input:not([type="checkbox"], [type="radio"]),
+  [role="button"],
+  label:has(input[type="checkbox"], input[type="radio"])
+) {
+  min-block-size: var(--target-size);
+  min-inline-size: var(--target-size);
+}
+
+input:not([type="checkbox"], [type="radio"]),
+select,
+textarea {
+  font: inherit;
+  font-size: max(1rem, 1em);
+}
+
+:where(button, input, select, textarea, a):focus-visible {
+  outline: 3px solid #d97706;
+  outline-offset: 2px;
+}
+
+/* Native <dialog> scroll containment & styling per modern-web-guidance */
+dialog:modal {
+  overscroll-behavior: contain;
+  margin: auto;
+  max-inline-size: min(92vw, 32rem);
+  inline-size: 100%;
+  border: 0;
+  padding: 0;
+  border-radius: 1.5rem;
+  background: transparent;
+}
+
+dialog.dialog-wide:modal {
+  max-inline-size: min(94vw, 44rem);
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(24, 19, 13, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.safe-bottom-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
+  padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
+}
+
+/* Commercial-print-free Korean font classes for Concept A sticky notes */
+.font-jua {
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+}
+.font-gaegu {
+  font-family: 'Gaegu', 'Noto Sans KR', cursive;
+}
+.font-dodum {
+  font-family: 'Gowun Dodum', 'Noto Sans KR', sans-serif;
+}
+.font-batang {
+  font-family: 'Gowun Batang', 'Noto Sans KR', serif;
+}
+.font-melody {
+  font-family: 'Hi Melody', 'Noto Sans KR', cursive;
+}
+
+/* Subtle paper dot pattern for Concept A sticker canvas */
+.canvas-paper-bg {
+  background-color: #fdf9f0;
+  background-image:
+    radial-gradient(#e6d7bd 1.15px, transparent 1.15px),
+    radial-gradient(#f2e6cf 1.15px, #fdf9f0 1.15px);
+  background-size: 32px 32px;
+  background-position: 0 0, 16px 16px;
+}

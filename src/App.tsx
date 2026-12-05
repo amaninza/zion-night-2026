@@ -1,0 +1,661 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  ChevronUp,
+  Home,
+  Lock,
+  Mic,
+  QrCode,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
+import { AdminPanel } from './components/AdminPanel';
+import { DemoScenarioLauncher } from './components/DemoScenarioLauncher';
+import { MemberPortal } from './components/MemberPortal';
+import { PasscodeModal } from './components/PasscodeModal';
+import { PastorView } from './components/PastorView';
+import { QrModal } from './components/QrModal';
+import { createInitialSampleParticipants } from './lib/sampleData';
+import { computeRankedMottos, makeParticipantId, stripYearPrefix } from './lib/scoring';
+import type {
+  ActiveRoleView,
+  AppConfig,
+  Department,
+  DisputeRequest,
+  EventPhase,
+  ParticipantRecord,
+  SampleScenarioId,
+  StickerFontId,
+  StickerThemeId,
+} from './lib/types';
+
+const STORAGE_KEYS = {
+  PARTICIPANTS: 'zion_night_2026_participants_v1',
+  CONFIG: 'zion_night_2026_config_v1',
+  DEVICE_LOCK: 'zion_night_2026_device_lock_v1',
+  DISPUTES: 'zion_night_2026_disputes_v1',
+};
+
+const DEFAULT_CONFIG: AppConfig = {
+  mode: 'SAMPLE',
+  phaseMode: 'OPEN',
+  officialMottoYearLabel: '신 43년', // 샘플 시연 시 신 43년 기준, 본 행사 전환 시 '신 44년'
+  officialMottoAnswer: '사명완수의 해',
+  adminPasscode: '4344',
+  pastorPasscode: '1231',
+};
+
+function computeRealTimePhase(): EventPhase {
+  const now = new Date();
+  const openTime = new Date('2026-12-31T18:00:00+09:00');
+  const closeTime = new Date('2026-12-31T23:55:00+09:00');
+
+  if (now < openTime) return 'BEFORE_OPEN';
+  if (now <= closeTime) return 'OPEN';
+  return 'CLOSED_WAITING';
+}
+
+export function App() {
+  const [config, setConfig] = useState<AppConfig>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.CONFIG);
+      return saved ? { ...DEFAULT_CONFIG, ...JSON.parse(saved) } : DEFAULT_CONFIG;
+    } catch {
+      return DEFAULT_CONFIG;
+    }
+  });
+
+  const [participants, setParticipants] = useState<ParticipantRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.PARTICIPANTS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return createInitialSampleParticipants();
+  });
+
+  const [disputes, setDisputes] = useState<DisputeRequest[]>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.DISPUTES);
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const [deviceLockedUserId, setDeviceLockedUserId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(STORAGE_KEYS.DEVICE_LOCK);
+    } catch {
+      return null;
+    }
+  });
+
+  // Persist changes locally
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.PARTICIPANTS, JSON.stringify(participants));
+    } catch {
+      // ignore
+    }
+  }, [participants]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
+    } catch {
+      // ignore
+    }
+  }, [config]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.DISPUTES, JSON.stringify(disputes));
+    } catch {
+      // ignore
+    }
+  }, [disputes]);
+
+  useEffect(() => {
+    try {
+      if (deviceLockedUserId) {
+        localStorage.setItem(STORAGE_KEYS.DEVICE_LOCK, deviceLockedUserId);
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.DEVICE_LOCK);
+      }
+    } catch {
+      // ignore
+    }
+  }, [deviceLockedUserId]);
+
+  // Navigation & Scenario States
+  const [scenarioScreen, setScenarioScreen] = useState<'LAUNCHER' | 'APP'>('LAUNCHER');
+  const [roleView, setRoleView] = useState<ActiveRoleView>('MEMBER');
+  const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
+  const [loginPrefill, setLoginPrefill] = useState<{
+    department: Department;
+    name: string;
+    phoneLast4: string;
+  } | null>(null);
+
+  const [demoBarCollapsed, setDemoBarCollapsed] = useState(false);
+  const [qrOpen, setQrOpen] = useState(false);
+  const [passcodeTarget, setPasscodeTarget] = useState<'ADMIN' | 'PASTOR' | null>(null);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMsg(msg);
+    window.setTimeout(() => setToastMsg(null), 2800);
+  };
+
+  const effectivePhase: EventPhase = useMemo(() => {
+    if (config.phaseMode === 'AUTO') {
+      return computeRealTimePhase();
+    }
+    return config.phaseMode;
+  }, [config.phaseMode]);
+
+  const rankedEntries = useMemo(
+    () => computeRankedMottos(participants, config.officialMottoAnswer),
+    [participants, config.officialMottoAnswer]
+  );
+
+  // Scenario Switching Handler for Pastor Report Demo
+  const handleSelectScenario = (scenario: SampleScenarioId) => {
+    if (scenario === 'HOME_LAUNCHER') {
+      setScenarioScreen('LAUNCHER');
+      return;
+    }
+
+    setScenarioScreen('APP');
+
+    switch (scenario) {
+      case 'SCENARIO_1_BEFORE_OPEN': {
+        setRoleView('MEMBER');
+        setCurrentUser(null);
+        setConfig((c) => ({ ...c, phaseMode: 'BEFORE_OPEN', officialMottoYearLabel: '신 44년' }));
+        break;
+      }
+      case 'SCENARIO_2_NEW_USER': {
+        setRoleView('MEMBER');
+        setCurrentUser(null);
+        setDeviceLockedUserId(null); // Clear lock so presenter can freely submit!
+        setLoginPrefill({ department: '청년회', name: '김신규', phoneLast4: '5555' });
+        setConfig((c) => ({
+          ...c,
+          phaseMode: 'OPEN',
+          officialMottoYearLabel: '신 43년',
+          officialMottoAnswer: '사명완수의 해',
+        }));
+        break;
+      }
+      case 'SCENARIO_3_RETURNING_USER': {
+        setRoleView('MEMBER');
+        const hongId = makeParticipantId('홍길동', '1234');
+        const hong = participants.find((p) => p.id === hongId) ?? null;
+        setCurrentUser(hong);
+        setConfig((c) => ({
+          ...c,
+          phaseMode: 'OPEN',
+          officialMottoYearLabel: '신 43년',
+          officialMottoAnswer: '사명완수의 해',
+        }));
+        break;
+      }
+      case 'SCENARIO_4_UNREGISTERED_BLOCKED': {
+        setRoleView('MEMBER');
+        setCurrentUser(null);
+        setLoginPrefill({ department: '장년회', name: '박미참', phoneLast4: '9999' });
+        setConfig((c) => ({
+          ...c,
+          phaseMode: 'ANNOUNCED',
+          officialMottoYearLabel: '신 43년',
+          officialMottoAnswer: '사명완수의 해',
+        }));
+        break;
+      }
+      case 'SCENARIO_5_RANKING_RESULT': {
+        setRoleView('MEMBER');
+        const yohanId = makeParticipantId('이요한', '0124');
+        const yohan = participants.find((p) => p.id === yohanId) ?? null;
+        setCurrentUser(yohan);
+        setConfig((c) => ({
+          ...c,
+          phaseMode: 'ANNOUNCED',
+          officialMottoYearLabel: '신 43년',
+          officialMottoAnswer: '사명완수의 해',
+        }));
+        break;
+      }
+      case 'SCENARIO_6_PASTOR_AWARD': {
+        setRoleView('PASTOR');
+        setConfig((c) => ({
+          ...c,
+          phaseMode: 'ANNOUNCED',
+          officialMottoYearLabel: '신 43년',
+          officialMottoAnswer: '사명완수의 해',
+        }));
+        break;
+      }
+      case 'SCENARIO_7_ADMIN_BANNER': {
+        setRoleView('ADMIN');
+        setConfig((c) => ({
+          ...c,
+          officialMottoYearLabel: '신 43년',
+          officialMottoAnswer: '사명완수의 해',
+        }));
+        break;
+      }
+    }
+  };
+
+  const handleResetAllSampleData = () => {
+    const fresh = createInitialSampleParticipants();
+    setParticipants(fresh);
+    setDisputes([]);
+    setDeviceLockedUserId(null);
+    setCurrentUser(null);
+    setConfig(DEFAULT_CONFIG);
+    showToast('샘플 입력 내역과 기기 잠금이 초기 상태로 깔끔하게 리셋되었습니다!');
+  };
+
+  // Member Mutations
+  const handleSaveMessage = (payload: {
+    department: Department;
+    name: string;
+    phoneLast4: string;
+    text: string;
+    anonymous: boolean;
+    theme: StickerThemeId;
+    font: StickerFontId;
+    rotation: number;
+  }) => {
+    const pid = makeParticipantId(payload.name, payload.phoneLast4);
+    const nowIso = new Date().toISOString();
+
+    setParticipants((prev) => {
+      const idx = prev.findIndex((p) => p.id === pid);
+      if (idx !== -1) {
+        if (prev[idx].message) return prev; // Irreversible 1-time guard!
+        const updated: ParticipantRecord = {
+          ...prev[idx],
+          message: {
+            text: payload.text,
+            anonymous: payload.anonymous,
+            theme: payload.theme,
+            font: payload.font,
+            rotation: payload.rotation,
+            submittedAt: nowIso,
+          },
+        };
+        setCurrentUser(updated);
+        const copy = [...prev];
+        copy[idx] = updated;
+        return copy;
+      } else {
+        const created: ParticipantRecord = {
+          id: pid,
+          department: payload.department,
+          name: payload.name,
+          normalizedName: payload.name,
+          phoneLast4: payload.phoneLast4,
+          createdAt: nowIso,
+          message: {
+            text: payload.text,
+            anonymous: payload.anonymous,
+            theme: payload.theme,
+            font: payload.font,
+            rotation: payload.rotation,
+            submittedAt: nowIso,
+          },
+        };
+        setCurrentUser(created);
+        return [created, ...prev];
+      }
+    });
+
+    setDeviceLockedUserId(pid);
+    showToast('올해의 한마디가 최종 확정되어 스티커 캔버스에 등록되었습니다!');
+  };
+
+  const handleSaveMotto = (payload: {
+    department: Department;
+    name: string;
+    phoneLast4: string;
+    rawText: string;
+  }) => {
+    const pid = makeParticipantId(payload.name, payload.phoneLast4);
+    const nowIso = new Date().toISOString();
+    const cleanText = stripYearPrefix(payload.rawText);
+
+    setParticipants((prev) => {
+      const idx = prev.findIndex((p) => p.id === pid);
+      if (idx !== -1) {
+        if (prev[idx].motto) return prev; // Irreversible 1-time guard!
+        const updated: ParticipantRecord = {
+          ...prev[idx],
+          motto: {
+            rawText: cleanText,
+            normalizedText: cleanText,
+            submittedAt: nowIso,
+            likes: 0,
+          },
+        };
+        setCurrentUser(updated);
+        const copy = [...prev];
+        copy[idx] = updated;
+        return copy;
+      } else {
+        const created: ParticipantRecord = {
+          id: pid,
+          department: payload.department,
+          name: payload.name,
+          normalizedName: payload.name,
+          phoneLast4: payload.phoneLast4,
+          createdAt: nowIso,
+          motto: {
+            rawText: cleanText,
+            normalizedText: cleanText,
+            submittedAt: nowIso,
+            likes: 0,
+          },
+        };
+        setCurrentUser(created);
+        return [created, ...prev];
+      }
+    });
+
+    setDeviceLockedUserId(pid);
+    showToast('예상 표어가 최종 확정되었습니다! 성도님들의 예상 표어를 구경해 보세요.');
+  };
+
+  const handleToggleLikeMotto = (targetId: string) => {
+    setParticipants((prev) =>
+      prev.map((p) => {
+        if (p.id !== targetId || !p.motto) return p;
+        const already = Boolean(p.motto.likedByMe);
+        return {
+          ...p,
+          motto: {
+            ...p.motto,
+            likedByMe: !already,
+            likes: Math.max(0, (p.motto.likes || 0) + (already ? -1 : 1)),
+          },
+        };
+      })
+    );
+  };
+
+  const handleUpdateMessageAdmin = (
+    participantId: string,
+    patch: { editedText?: string; hidden?: boolean; featured?: boolean }
+  ) => {
+    setParticipants((prev) =>
+      prev.map((p) => {
+        if (p.id !== participantId || !p.message) return p;
+        return {
+          ...p,
+          message: {
+            ...p.message,
+            ...patch,
+          },
+        };
+      })
+    );
+    showToast('메시지 설정이 반영되었습니다.');
+  };
+
+  const handleTogglePastorField = (
+    participantId: string,
+    field: 'pastorStarred' | 'specialAwarded' | 'calledOnStage'
+  ) => {
+    setParticipants((prev) =>
+      prev.map((p) => {
+        if (p.id !== participantId || !p.motto) return p;
+        return {
+          ...p,
+          motto: {
+            ...p.motto,
+            [field]: !p.motto[field],
+          },
+        };
+      })
+    );
+  };
+
+  const handleResetParticipantRecord = (participantId: string) => {
+    setParticipants((prev) => prev.filter((p) => p.id !== participantId));
+    if (currentUser?.id === participantId) setCurrentUser(null);
+    if (deviceLockedUserId === participantId) setDeviceLockedUserId(null);
+    showToast('해당 성도님의 제출 기록이 초기화되어 다시 입력할 수 있습니다.');
+  };
+
+  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+
+  return (
+    <div className="min-h-[100dvh] flex flex-col justify-between">
+      <div>
+        {/* Floating Demo Scenario Control Bar (Collapsible so pure UI can also be inspected!) */}
+        {config.mode === 'SAMPLE' && (
+          <div className="sticky top-0 z-50">
+            {demoBarCollapsed ? (
+              <div className="flex justify-end p-2 pointer-events-none">
+                <button
+                  type="button"
+                  onClick={() => setDemoBarCollapsed(false)}
+                  className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-stone-900/90 text-amber-300 text-xs font-extrabold shadow-lg border border-amber-400/40 cursor-pointer"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  시연 메뉴 열기
+                </button>
+              </div>
+            ) : (
+              <div className="bg-stone-900 text-white border-b border-amber-500/40 px-3 py-2 shadow-md">
+                <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setScenarioScreen('LAUNCHER')}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold transition cursor-pointer ${
+                        scenarioScreen === 'LAUNCHER'
+                          ? 'bg-amber-400 text-stone-950'
+                          : 'bg-amber-500 hover:bg-amber-400 text-stone-950'
+                      }`}
+                    >
+                      <Home className="w-3.5 h-3.5" />
+                      첫 샘플 홈 (시나리오 선택)
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleResetAllSampleData}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-amber-200 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      샘플 입력 리셋
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig((c) => ({
+                          ...c,
+                          officialMottoYearLabel:
+                            c.officialMottoYearLabel === '신 43년' ? '신 44년' : '신 43년',
+                        }))
+                      }
+                      className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-sky-200 cursor-pointer"
+                    >
+                      표기 전환: 현재 [{config.officialMottoYearLabel}]
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setQrOpen(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer"
+                    >
+                      <QrCode className="w-3.5 h-3.5 text-amber-300" />
+                      QR코드
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDemoBarCollapsed(true)}
+                      aria-label="시연 상단바 접기"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-stone-300 cursor-pointer"
+                    >
+                      <ChevronUp className="w-3.5 h-3.5" />
+                      바 숨기기
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Toast Feedback */}
+        {toastMsg && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-stone-900 text-amber-200 px-5 py-3 rounded-2xl shadow-2xl border border-amber-400/50 text-xs sm:text-sm font-extrabold max-w-[92vw] text-center"
+          >
+            ✨ {toastMsg}
+          </div>
+        )}
+
+        {/* Main Content Area */}
+        <main>
+          {scenarioScreen === 'LAUNCHER' ? (
+            <DemoScenarioLauncher
+              participantCount={participants.length}
+              officialAnswer={config.officialMottoAnswer}
+              onSelectScenario={handleSelectScenario}
+              onResetAllSampleData={handleResetAllSampleData}
+              onOpenQr={() => setQrOpen(true)}
+            />
+          ) : roleView === 'PASTOR' ? (
+            <PastorView
+              yearLabel={config.officialMottoYearLabel}
+              officialAnswer={config.officialMottoAnswer}
+              rankedEntries={rankedEntries}
+              onToggleCalledOnStage={(id) => handleTogglePastorField(id, 'calledOnStage')}
+              onToggleSpecialAward={(id) => handleTogglePastorField(id, 'specialAwarded')}
+              onToggleStarred={(id) => handleTogglePastorField(id, 'pastorStarred')}
+              onExitRole={() => setRoleView('MEMBER')}
+            />
+          ) : roleView === 'ADMIN' ? (
+            <AdminPanel
+              config={config}
+              effectivePhase={effectivePhase}
+              participants={participants}
+              rankedEntries={rankedEntries}
+              disputes={disputes}
+              onUpdateConfig={(patch) => setConfig((prev) => ({ ...prev, ...patch }))}
+              onUpdateMessageAdmin={handleUpdateMessageAdmin}
+              onToggleStarredMotto={(id) => handleTogglePastorField(id, 'pastorStarred')}
+              onResetParticipantRecord={handleResetParticipantRecord}
+              onResolveDispute={(disputeId, alsoReset) => {
+                const target = disputes.find((d) => d.id === disputeId);
+                setDisputes((prev) =>
+                  prev.map((d) => (d.id === disputeId ? { ...d, resolved: true } : d))
+                );
+                if (alsoReset && target) {
+                  handleResetParticipantRecord(target.targetParticipantId);
+                }
+              }}
+              onExitRole={() => setRoleView('MEMBER')}
+            />
+          ) : (
+            <MemberPortal
+              phase={effectivePhase}
+              yearLabel={config.officialMottoYearLabel}
+              officialAnswer={config.officialMottoAnswer}
+              participants={participants}
+              rankedEntries={rankedEntries}
+              currentUser={currentUser}
+              deviceLockedUserId={deviceLockedUserId}
+              isSampleMode={config.mode === 'SAMPLE'}
+              loginPrefill={loginPrefill}
+              onLoginSuccess={(record) => setCurrentUser(record)}
+              onLogout={() => {
+                setCurrentUser(null);
+                setLoginPrefill(null);
+              }}
+              onSaveMessage={handleSaveMessage}
+              onSaveMotto={handleSaveMotto}
+              onToggleLikeMotto={handleToggleLikeMotto}
+              onSubmitDispute={(payload) => {
+                setDisputes((prev) => [
+                  {
+                    id: `disp-${Date.now()}`,
+                    ...payload,
+                    requestedAt: new Date().toISOString(),
+                    resolved: false,
+                  },
+                  ...prev,
+                ]);
+              }}
+              onEnterRoleByShortcut={(role) => setRoleView(role)}
+              adminPasscode={config.adminPasscode}
+              pastorPasscode={config.pastorPasscode}
+            />
+          )}
+        </main>
+      </div>
+
+      {/* Subtle Bottom Footer with Hidden Role Entry (A5 확정 사항 반영) */}
+      {scenarioScreen === 'APP' && roleView === 'MEMBER' && (
+        <footer className="py-6 px-4 text-center text-xs text-stone-400 space-y-2 mt-8">
+          <p>신 43년 거제교회 시온의 밤 · 성도 소통 공간</p>
+          <div className="flex items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setPasscodeTarget('PASTOR')}
+              className="inline-flex items-center gap-1 hover:text-stone-600 cursor-pointer"
+            >
+              <Mic className="w-3 h-3" />
+              강사님 단상 뷰
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => setPasscodeTarget('ADMIN')}
+              className="inline-flex items-center gap-1 hover:text-stone-600 cursor-pointer"
+            >
+              <Lock className="w-3 h-3" />
+              관리자
+            </button>
+          </div>
+        </footer>
+      )}
+
+      {/* QR Code Modal */}
+      <QrModal open={qrOpen} url={currentUrl} onClose={() => setQrOpen(false)} />
+
+      {/* Passcode Role Modal */}
+      <PasscodeModal
+        open={Boolean(passcodeTarget)}
+        targetRole={passcodeTarget}
+        expectedCode={
+          passcodeTarget === 'ADMIN' ? config.adminPasscode : config.pastorPasscode
+        }
+        isSampleMode={config.mode === 'SAMPLE'}
+        onClose={() => setPasscodeTarget(null)}
+        onSuccess={() => {
+          if (passcodeTarget) {
+            setRoleView(passcodeTarget);
+            setScenarioScreen('APP');
+          }
+          setPasscodeTarget(null);
+        }}
+      />
+    </div>
+  );
+}
+export default App;
