@@ -911,7 +911,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               <p className="text-lg sm:text-2xl xl:text-[1.7rem] text-blue-100/95 font-medium leading-relaxed">
                 청랑이·청순이와 함께 한 해의 감사를 등불로 띄우고
                 <br />
-                <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 표어</strong>를{'\u00A0'}맞춰보세요.
+                <strong className="text-[#fde9a7] font-extrabold">신 44년 표어</strong>를{'\u00A0'}맞춰보세요.
               </p>
             </div>
 
@@ -1014,7 +1014,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 스마트폰으로 화면의 QR코드를{'\u00A0'}스캔해
                 <br />
                 <strong>올해의 감사 한마디{'\u00A0'}등불</strong>과{' '}
-                <strong>{yearLabel} 예상{'\u00A0'}표어</strong>를{'\u00A0'}남겨주세요!
+                <strong className="text-[#fde9a7]">신 44년 예상{'\u00A0'}표어</strong>를{'\u00A0'}남겨주세요!
               </p>
 
               <div className="inline-flex items-center gap-6 bg-[#011538]/80 backdrop-blur-md border border-[#fde9a7]/35 rounded-3xl px-7 py-4.5 shadow-xl">

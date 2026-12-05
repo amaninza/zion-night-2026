@@ -32,7 +32,7 @@ import type {
 
 const STORAGE_KEYS = {
   PARTICIPANTS: 'zion_night_2026_participants_v3',
-  CONFIG: 'zion_night_2026_config_v3',
+  CONFIG: 'zion_night_2026_config_v4',
   DEVICE_LOCK: 'zion_night_2026_device_lock_v3',
   DISPUTES: 'zion_night_2026_disputes_v3',
 };
@@ -40,7 +40,7 @@ const STORAGE_KEYS = {
 const DEFAULT_CONFIG: AppConfig = {
   mode: 'SAMPLE',
   phaseMode: 'OPEN',
-  officialMottoYearLabel: '신 43년', // 샘플 시연 시 신 43년 기준, 본 행사 전환 시 '신 44년'
+  officialMottoYearLabel: '신 44년', // 다가올 새해 표어 맞추기 표기 기본값: '신 44년' (샘플 정답 데이터만 '사명완수의 해' 예시 활용)
   officialMottoAnswer: '사명완수의 해',
   adminPasscode: '4344',
   pastorPasscode: '1231',
@@ -189,7 +189,7 @@ export function App() {
         setConfig((c) => ({
           ...c,
           phaseMode: 'OPEN',
-          officialMottoYearLabel: '신 43년',
+          officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
         break;
@@ -202,7 +202,7 @@ export function App() {
         setConfig((c) => ({
           ...c,
           phaseMode: 'OPEN',
-          officialMottoYearLabel: '신 43년',
+          officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
         break;
@@ -214,7 +214,7 @@ export function App() {
         setConfig((c) => ({
           ...c,
           phaseMode: 'ANNOUNCED',
-          officialMottoYearLabel: '신 43년',
+          officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
         break;
@@ -227,7 +227,7 @@ export function App() {
         setConfig((c) => ({
           ...c,
           phaseMode: 'ANNOUNCED',
-          officialMottoYearLabel: '신 43년',
+          officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
         break;
@@ -237,7 +237,7 @@ export function App() {
         setConfig((c) => ({
           ...c,
           phaseMode: 'ANNOUNCED',
-          officialMottoYearLabel: '신 43년',
+          officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
         break;
@@ -246,7 +246,7 @@ export function App() {
         setRoleView('ADMIN');
         setConfig((c) => ({
           ...c,
-          officialMottoYearLabel: '신 43년',
+          officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
         break;
@@ -256,7 +256,7 @@ export function App() {
         setConfig((c) => ({
           ...c,
           phaseMode: 'ANNOUNCED',
-          officialMottoYearLabel: '신 43년',
+          officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
         break;
