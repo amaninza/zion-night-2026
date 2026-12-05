@@ -95,9 +95,9 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
     {
       id: 'SCENARIO_7_ADMIN_BANNER',
       badge: '시나리오 7 · 관리자 전용 (나만 가능)',
-      title: '메시지 선별 · 시안 A 본당 현수막 출력기',
-      desc: '성도들의 한마디 오타를 다듬고 성전 본당 게시용 대형 현수막(시안 A·B·C)을 초고화질 SVG/PNG로 즉시 생성합니다.',
-      sampleAccount: '관리자 전용 모드 (현수막 실시간 미리보기)',
+      title: '메시지 선별 · 시온의 밤 별빛·풍등 현수막 출력기',
+      desc: '성도들의 한마디 오타를 다듬고 성전 본당 게시용 대형 현수막(시안 B 별빛·풍등 기본)을 초고화질 SVG/PNG로 즉시 생성합니다.',
+      sampleAccount: '관리자 전용 모드 (별빛·풍등 현수막 실시간 미리보기)',
       icon: <ImageIcon className="w-6 h-6 text-stone-800" />,
       accent: 'border-stone-300 hover:border-stone-600',
     },

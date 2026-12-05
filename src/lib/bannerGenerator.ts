@@ -87,10 +87,12 @@ export function generateBannerSvg(params: {
   const H = dim.height;
 
   const visibleMessages = participants.filter(
-    (p) => p.message && !p.message.hidden && (p.message.editedText ?? p.message.text).trim().length > 0
+    (p) =>
+      p.message &&
+      !p.message.hidden &&
+      (p.message.editedText ?? p.message.text).trim().length > 0
   );
 
-  // Put featured messages slightly closer to center / prominent
   const ordered = [...visibleMessages].sort((a, b) => {
     const fa = a.message?.featured ? 1 : 0;
     const fb = b.message?.featured ? 1 : 0;
@@ -100,12 +102,235 @@ export function generateBannerSvg(params: {
   if (style === 'concept-c') {
     return renderConceptCGridSvg(ordered, W, H, centerTitle, subTitle);
   }
-  if (style === 'concept-b') {
-    return renderConceptBNightSvg(ordered, W, H, centerTitle, subTitle);
+  if (style === 'concept-a') {
+    return renderConceptACloudSvg(ordered, W, H, centerTitle, subTitle);
   }
-  return renderConceptACloudSvg(ordered, W, H, centerTitle, subTitle);
+  return renderConceptBNightSvg(ordered, W, H, centerTitle, subTitle);
 }
 
+/**
+ * Primary Flagship Style: Concept B (시온의 밤 별빛 · 풍등 감성형 + 우측 하단 동일 문체 '- 소속회 성함')
+ */
+function renderConceptBNightSvg(
+  items: ParticipantRecord[],
+  W: number,
+  H: number,
+  centerTitle: string,
+  subTitle: string
+): string {
+  const cx = W / 2;
+  const cy = H / 2;
+  const badgeR = Math.min(H * 0.39, W * 0.13);
+
+  const leftItems = items.filter((_, i) => i % 2 === 0);
+  const rightItems = items.filter((_, i) => i % 2 === 1);
+
+  // Floating glowing sky lanterns (풍등) scattered across top/bottom/center edges
+  const lanternCoords = [
+    { x: cx - badgeR * 0.85, y: H * 0.14, s: 1.05, r: -8 },
+    { x: cx + badgeR * 0.85, y: H * 0.15, s: 1.0, r: 7 },
+    { x: cx - badgeR * 0.92, y: H * 0.84, s: 0.88, r: 6 },
+    { x: cx + badgeR * 0.92, y: H * 0.85, s: 0.92, r: -6 },
+    { x: W * 0.08, y: H * 0.13, s: 0.95, r: -9 },
+    { x: W * 0.27, y: H * 0.09, s: 0.78, r: 6 },
+    { x: W * 0.73, y: H * 0.1, s: 0.82, r: -5 },
+    { x: W * 0.92, y: H * 0.14, s: 0.96, r: 8 },
+    { x: W * 0.16, y: H * 0.9, s: 0.76, r: 5 },
+    { x: W * 0.84, y: H * 0.9, s: 0.8, r: -7 },
+  ];
+
+  const lanternsSvg = lanternCoords
+    .map(
+      (ln) => `<g transform="translate(${ln.x.toFixed(1)}, ${ln.y.toFixed(
+        1
+      )}) scale(${ln.s}) rotate(${ln.r})">
+        <circle cx="0" cy="6" r="34" fill="url(#warmBokeh)" />
+        <path d="M-18,-22 C-18,-33 18,-33 18,-22 L13,16 C13,21 -13,21 -13,16 Z" fill="url(#lanternBody)" stroke="#f59e0b" stroke-width="1.4" />
+        <ellipse cx="0" cy="16" rx="13" ry="4" fill="#fef3c7" stroke="#d97706" stroke-width="1" />
+        <circle cx="0" cy="15" r="4.5" fill="#ffffff" />
+      </g>`
+    )
+    .join('\n');
+
+  // Twinkling background stars & golden bokeh
+  const starsSvg = Array.from({ length: 48 }, (_, idx) => {
+    const sx = ((idx * 197 + 83) % (W - 80)) + 40;
+    const sy = ((idx * 131 + 47) % (H - 60)) + 30;
+    const r = (idx % 3) + 1.4;
+    return `<circle cx="${sx}" cy="${sy}" r="${r}" fill="#fde68a" opacity="${(
+      0.35 +
+      (idx % 5) * 0.13
+    ).toFixed(2)}" />`;
+  }).join('\n');
+
+  function renderGlowCards(
+    wingItems: ParticipantRecord[],
+    x0: number,
+    x1: number,
+    seedOffset: number
+  ): string {
+    if (!wingItems.length) return '';
+    const availW = Math.max(200, x1 - x0);
+    const availH = H - 72;
+    const cols = Math.max(2, Math.ceil(Math.sqrt(wingItems.length * (availW / availH))));
+    const rows = Math.max(2, Math.ceil(wingItems.length / cols));
+    const cellW = availW / cols;
+    const cellH = availH / rows;
+    const cardW = Math.min(cellW * 0.91, 290);
+    const cardH = Math.min(cellH * 0.88, 204);
+    const fontSize = Math.max(13, Math.min(23, Math.floor(Math.min(cardW / 11.2, cardH / 6.6))));
+    const tagSize = Math.max(11, Math.floor(fontSize * 0.76));
+
+    return wingItems
+      .map((p, idx) => {
+        const msg = p.message!;
+        const text = msg.editedText ?? msg.text;
+        const theme = STICKER_THEMES[msg.theme] || STICKER_THEMES.butter;
+        const fontMeta = STICKER_FONTS[msg.font] || STICKER_FONTS.gaegu;
+
+        const r = Math.floor(idx / cols);
+        const c = idx % cols;
+        const jitterX = (((idx * 19 + seedOffset) % 9) - 4) * 2.2;
+        const jitterY = (((idx * 29 + seedOffset) % 9) - 4) * 2.0;
+        const nx = x0 + c * cellW + (cellW - cardW) / 2 + jitterX;
+        const ny = 36 + r * cellH + (cellH - cardH) / 2 + jitterY;
+        const rot = (msg.rotation || 0) * 0.85;
+
+        const lines = wrapKoreanLines(
+          text,
+          Math.max(10, Math.floor((cardW - 30) / (fontSize * 0.95)))
+        );
+        const authorLabel = `- ${p.department} ${p.name}`;
+
+        return `<g transform="translate(${nx.toFixed(1)}, ${ny.toFixed(1)}) rotate(${rot.toFixed(
+          1
+        )}, ${(cardW / 2).toFixed(1)}, ${(cardH / 2).toFixed(1)})" filter="url(#cardGlow)">
+          <rect width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="11" fill="${
+            theme.hexBg
+          }" stroke="${theme.hexBorder}" stroke-width="2.2" />
+          <rect x="6" y="6" width="${(cardW - 12).toFixed(1)}" height="${(cardH - 12).toFixed(
+            1
+          )}" rx="7" fill="none" stroke="#e5c06b" stroke-opacity="0.45" stroke-width="1" />
+          <text x="14" y="20" fill="#b47b26" opacity="0.55" font-size="11">${theme.ornament}</text>
+          <text x="${(cardW - 14).toFixed(
+            1
+          )}" y="20" text-anchor="end" fill="#b47b26" opacity="0.55" font-size="11">${
+            theme.ornament
+          }</text>
+          ${lines
+            .map(
+              (ln, li) =>
+                `<text x="${(cardW / 2).toFixed(1)}" y="${(
+                  cardH * 0.36 +
+                  li * (fontSize * 1.28)
+                ).toFixed(1)}" text-anchor="middle" fill="${theme.hexText}" font-family="${
+                  fontMeta.svgFontFamily
+                }" font-size="${fontSize}" font-weight="700">${escapeXml(ln)}</text>`
+            )
+            .join('')}
+          <!-- Bottom-right Department + Name in the EXACT SAME FONT, smaller size -->
+          <text x="${(cardW - 14).toFixed(1)}" y="${(cardH - 13).toFixed(
+            1
+          )}" text-anchor="end" fill="${theme.hexSubText}" font-family="${
+            fontMeta.svgFontFamily
+          }" font-size="${tagSize}" font-weight="700">${escapeXml(authorLabel)}</text>
+        </g>`;
+      })
+      .join('\n');
+  }
+
+  const titleParts = centerTitle.includes('한 해를')
+    ? ['거제교회', '한 해를 돌아보며', '한마디!']
+    : wrapKoreanLines(centerTitle, 10);
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Gaegu:wght@700&amp;family=Gowun+Batang:wght@700&amp;family=Gowun+Dodum&amp;family=Hi+Melody&amp;family=Jua&amp;family=Noto+Sans+KR:wght@600;700;800&amp;display=swap');
+    </style>
+    <linearGradient id="nightSky" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#071229" />
+      <stop offset="52%" stop-color="#0f234a" />
+      <stop offset="100%" stop-color="#19376b" />
+    </linearGradient>
+    <radialGradient id="centerGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fbbf24" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#0f234a" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="warmBokeh" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fde68a" stop-opacity="0.42" />
+      <stop offset="100%" stop-color="#f59e0b" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="lanternBody" cx="50%" cy="72%" r="62%">
+      <stop offset="0%" stop-color="#fffbeb" />
+      <stop offset="45%" stop-color="#fcd34d" />
+      <stop offset="100%" stop-color="#d97706" />
+    </radialGradient>
+    <filter id="cardGlow" x="-12%" y="-12%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#030917" flood-opacity="0.48" />
+    </filter>
+  </defs>
+
+  <!-- Deep Midnight Starry Sky Background -->
+  <rect width="${W}" height="${H}" fill="url(#nightSky)" rx="12" />
+  <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="10" fill="none" stroke="#fbbf24" stroke-opacity="0.28" stroke-width="1.8" />
+
+  <!-- Corner Banner Grommets -->
+  <circle cx="28" cy="28" r="7" fill="#0f234a" stroke="#94a3b8" stroke-width="2.5" />
+  <circle cx="${W - 28}" cy="28" r="7" fill="#0f234a" stroke="#94a3b8" stroke-width="2.5" />
+  <circle cx="28" cy="${H - 28}" r="7" fill="#0f234a" stroke="#94a3b8" stroke-width="2.5" />
+  <circle cx="${W - 28}" cy="${H - 28}" r="7" fill="#0f234a" stroke="#94a3b8" stroke-width="2.5" />
+
+  <!-- Twinkling Stars & Floating Sky Lanterns -->
+  ${starsSvg}
+  <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.45}" fill="url(#centerGlow)" />
+  ${lanternsSvg}
+
+  <!-- Left & Right Lantern Message Card Wings -->
+  ${renderGlowCards(leftItems, 44, cx - badgeR - 44, 5)}
+  ${renderGlowCards(rightItems, cx + badgeR + 44, W - 44, 13)}
+
+  <!-- Center Starry Halo Title -->
+  <g>
+    <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.02}" fill="#0b1b3b" fill-opacity="0.88" stroke="#fcd34d" stroke-width="2.6" stroke-dasharray="4 7" />
+    <circle cx="${cx}" cy="${cy}" r="${badgeR * 0.91}" fill="none" stroke="#fde68a" stroke-opacity="0.35" stroke-width="1.4" />
+
+    <!-- Top Sparkling 4-Point Star -->
+    <path d="M ${cx} ${cy - badgeR * 0.82} L ${cx + 5} ${cy - badgeR * 0.68} L ${cx + 19} ${
+      cy - badgeR * 0.63
+    } L ${cx + 5} ${cy - badgeR * 0.58} L ${cx} ${cy - badgeR * 0.44} L ${cx - 5} ${
+      cy - badgeR * 0.58
+    } L ${cx - 19} ${cy - badgeR * 0.63} L ${cx - 5} ${cy - badgeR * 0.68} Z" fill="#fef08a" />
+
+    ${titleParts
+      .map((line, idx) => {
+        const isFirst = idx === 0 && titleParts.length === 3;
+        const isLast = idx === 2 && titleParts.length === 3;
+        const fSize = isFirst ? badgeR * 0.27 : isLast ? badgeR * 0.34 : badgeR * 0.25;
+        const fillCol = isFirst || isLast ? '#fde68a' : '#ffffff';
+        const yOffset = cy - badgeR * 0.22 + idx * (badgeR * 0.34);
+        return `<text x="${cx}" y="${yOffset.toFixed(
+          1
+        )}" text-anchor="middle" fill="${fillCol}" font-family="'Jua', 'Noto Sans KR', sans-serif" font-size="${fSize.toFixed(
+          1
+        )}" font-weight="700">${escapeXml(line)}</text>`;
+      })
+      .join('\n')}
+
+    <text x="${cx}" y="${(cy + badgeR * 0.75).toFixed(
+      1
+    )}" text-anchor="middle" fill="#fcd34d" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
+      12,
+      badgeR * 0.11
+    ).toFixed(1)}" font-weight="600">${escapeXml(subTitle)}</text>
+  </g>
+</svg>`;
+}
+
+/**
+ * Alternate Style: Concept A (밝은 파스텔 포스트잇 클라우드형)
+ */
 function renderConceptACloudSvg(
   items: ParticipantRecord[],
   W: number,
@@ -117,18 +342,8 @@ function renderConceptACloudSvg(
   const cy = H / 2;
   const badgeR = Math.min(H * 0.39, W * 0.13);
 
-  // Split items evenly between left wing and right wing (plus top/bottom around center if tall)
-  const leftWingX0 = 48;
-  const leftWingX1 = cx - badgeR - 44;
-  const rightWingX0 = cx + badgeR + 44;
-  const rightWingX1 = W - 48;
-
-  const leftItems: ParticipantRecord[] = [];
-  const rightItems: ParticipantRecord[] = [];
-  items.forEach((p, idx) => {
-    if (idx % 2 === 0) leftItems.push(p);
-    else rightItems.push(p);
-  });
+  const leftItems = items.filter((_, i) => i % 2 === 0);
+  const rightItems = items.filter((_, i) => i % 2 === 1);
 
   function renderWingNotes(
     wingItems: ParticipantRecord[],
@@ -139,18 +354,14 @@ function renderConceptACloudSvg(
     if (wingItems.length === 0) return '';
     const availW = Math.max(200, x1 - x0);
     const availH = H - 76;
-    const count = wingItems.length;
-
-    const aspectWing = availW / availH;
-    const cols = Math.max(2, Math.ceil(Math.sqrt(count * aspectWing)));
-    const rows = Math.max(2, Math.ceil(count / cols));
-
+    const cols = Math.max(2, Math.ceil(Math.sqrt(wingItems.length * (availW / availH))));
+    const rows = Math.max(2, Math.ceil(wingItems.length / cols));
     const cellW = availW / cols;
     const cellH = availH / rows;
     const noteW = Math.min(cellW * 0.91, 290);
     const noteH = Math.min(cellH * 0.89, 210);
     const fontSize = Math.max(13, Math.min(24, Math.floor(Math.min(noteW / 11.2, noteH / 6.8))));
-    const tagSize = Math.max(11, Math.floor(fontSize * 0.74));
+    const tagSize = Math.max(11, Math.floor(fontSize * 0.76));
 
     return wingItems
       .map((p, idx) => {
@@ -161,67 +372,38 @@ function renderConceptACloudSvg(
 
         const r = Math.floor(idx / cols);
         const c = idx % cols;
-        const jitterX = (((idx * 17 + seedOffset) % 9) - 4) * 2.2;
-        const jitterY = (((idx * 23 + seedOffset) % 9) - 4) * 2.0;
-        const nx = x0 + c * cellW + (cellW - noteW) / 2 + jitterX;
-        const ny = 38 + r * cellH + (cellH - noteH) / 2 + jitterY;
+        const nx = x0 + c * cellW + (cellW - noteW) / 2 + (((idx * 17 + seedOffset) % 9) - 4) * 2;
+        const ny = 38 + r * cellH + (cellH - noteH) / 2 + (((idx * 23 + seedOffset) % 9) - 4) * 2;
         const rot = msg.rotation || 0;
+        const lines = wrapKoreanLines(
+          text,
+          Math.max(10, Math.floor((noteW - 28) / (fontSize * 0.95)))
+        );
+        const authorLabel = `- ${p.department} ${p.name}`;
 
-        const lines = wrapKoreanLines(text, Math.max(10, Math.floor((noteW - 28) / (fontSize * 0.95))));
-        const authorLabel = msg.anonymous ? `- ${p.department} 성도` : `- ${p.department} ${p.name}`;
-
-        const lineElements = lines
-          .map(
-            (ln, li) =>
-              `<text x="${noteW / 2}" y="${
-                noteH * 0.34 + li * (fontSize * 1.28)
-              }" text-anchor="middle" fill="${theme.hexText}" font-family="${
-                fontMeta.svgFontFamily
-              }" font-size="${fontSize}" font-weight="700">${escapeXml(ln)}</text>`
-          )
-          .join('');
-
-        const shapeMarkup = theme.isSpeechBubble
-          ? `<rect x="0" y="0" width="${noteW}" height="${noteH}" rx="${Math.min(
-              38,
-              noteH * 0.28
-            )}" fill="${theme.hexBg}" stroke="${theme.hexBorder}" stroke-width="2.5" />`
-          : `<rect x="0" y="0" width="${noteW}" height="${noteH}" rx="8" fill="${theme.hexBg}" stroke="${theme.hexBorder}" stroke-width="2" />
-             <rect x="${noteW * 0.33}" y="-9" width="${noteW * 0.34}" height="18" rx="3" fill="${theme.hexTape}" opacity="0.82" />`;
-
-        return `<g transform="translate(${nx.toFixed(1)}, ${ny.toFixed(
+        return `<g transform="translate(${nx.toFixed(1)}, ${ny.toFixed(1)}) rotate(${rot.toFixed(
           1
-        )}) rotate(${rot.toFixed(1)}, ${(noteW / 2).toFixed(1)}, ${(noteH / 2).toFixed(1)})" filter="url(#noteShadow)">
-          ${shapeMarkup}
-          ${lineElements}
+        )}, ${(noteW / 2).toFixed(1)}, ${(noteH / 2).toFixed(1)})">
+          <rect x="0" y="0" width="${noteW}" height="${noteH}" rx="9" fill="${theme.pastelHexBg}" stroke="${theme.pastelHexBorder}" stroke-width="2" />
+          ${lines
+            .map(
+              (ln, li) =>
+                `<text x="${noteW / 2}" y="${
+                  noteH * 0.35 + li * (fontSize * 1.28)
+                }" text-anchor="middle" fill="#26190b" font-family="${
+                  fontMeta.svgFontFamily
+                }" font-size="${fontSize}" font-weight="700">${escapeXml(ln)}</text>`
+            )
+            .join('')}
           <text x="${noteW - 14}" y="${
             noteH - 13
-          }" text-anchor="end" fill="${theme.hexText}" opacity="0.8" font-family="'Noto Sans KR', sans-serif" font-size="${tagSize}" font-weight="600">${escapeXml(
-            authorLabel
-          )}</text>
+          }" text-anchor="end" fill="#4a3720" font-family="${
+            fontMeta.svgFontFamily
+          }" font-size="${tagSize}" font-weight="700">${escapeXml(authorLabel)}</text>
         </g>`;
       })
       .join('\n');
   }
-
-  // Decorative stars & sparkles (NO crosses!)
-  const sparkles = [
-    { x: cx - badgeR * 0.92, y: cy - badgeR * 0.72, s: 1.1 },
-    { x: cx + badgeR * 0.92, y: cy - badgeR * 0.68, s: 1.0 },
-    { x: cx - badgeR * 0.95, y: cy + badgeR * 0.65, s: 0.9 },
-    { x: cx + badgeR * 0.95, y: cy + badgeR * 0.68, s: 1.05 },
-    { x: 34, y: 42, s: 0.8 },
-    { x: W - 34, y: 42, s: 0.8 },
-  ]
-    .map(
-      (sp) =>
-        `<polygon points="0,-16 4.5,-5 16,-4 7,3.5 9.8,15 0,9 -9.8,15 -7,3.5 -16,-4 -4.5,-5" fill="#facc15" stroke="#b45309" stroke-width="1.8" transform="translate(${sp.x}, ${sp.y}) scale(${sp.s})" />`
-    )
-    .join('\n');
-
-  const titleParts = centerTitle.includes('한 해를')
-    ? ['거제교회', '한 해를', '돌아보며', '한마디!']
-    : wrapKoreanLines(centerTitle, 9);
 
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
@@ -229,156 +411,27 @@ function renderConceptACloudSvg(
     <style>
       @import url('https://fonts.googleapis.com/css2?family=Gaegu:wght@700&amp;family=Gowun+Batang:wght@700&amp;family=Gowun+Dodum&amp;family=Hi+Melody&amp;family=Jua&amp;family=Noto+Sans+KR:wght@600;700;800&amp;display=swap');
     </style>
-    <radialGradient id="creamBg" cx="50%" cy="50%" r="65%">
-      <stop offset="0%" stop-color="#fffdf8" />
-      <stop offset="100%" stop-color="#f7eedb" />
-    </radialGradient>
-    <filter id="noteShadow" x="-10%" y="-10%" width="124%" height="128%">
-      <feDropShadow dx="0" dy="5" stdDeviation="5" flood-color="#5c4726" flood-opacity="0.14" />
-    </filter>
-    <filter id="badgeShadow" x="-15%" y="-15%" width="130%" height="130%">
-      <feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#5c4018" flood-opacity="0.18" />
-    </filter>
   </defs>
-
-  <!-- Warm Cream Canvas Background -->
-  <rect width="${W}" height="${H}" fill="url(#creamBg)" rx="12" />
-  <rect x="14" y="14" width="${W - 28}" height="${H - 28}" rx="10" fill="none" stroke="#e5d5b5" stroke-width="2" stroke-dasharray="8 6" />
-
-  <!-- Corner Banner Grommets -->
-  <circle cx="28" cy="28" r="8" fill="#ffffff" stroke="#b8a990" stroke-width="3" />
-  <circle cx="${W - 28}" cy="28" r="8" fill="#ffffff" stroke="#b8a990" stroke-width="3" />
-  <circle cx="28" cy="${H - 28}" r="8" fill="#ffffff" stroke="#b8a990" stroke-width="3" />
-  <circle cx="${W - 28}" cy="${H - 28}" r="8" fill="#ffffff" stroke="#b8a990" stroke-width="3" />
-
-  <!-- Left & Right Pastel Sticky Note Clouds -->
-  ${renderWingNotes(leftItems, leftWingX0, leftWingX1, 3)}
-  ${renderWingNotes(rightItems, rightWingX0, rightWingX1, 11)}
-
-  <!-- Decorative Golden Stars -->
-  ${sparkles}
-
-  <!-- Center Concept A Emblem Badge (Star Crest, NO crosses) -->
-  <g filter="url(#badgeShadow)">
-    <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.04}" fill="#fdf6e7" stroke="#dfc496" stroke-width="4" />
-    <circle cx="${cx}" cy="${cy}" r="${badgeR * 0.93}" fill="#fffdf9" stroke="#e9cfa4" stroke-width="2.5" stroke-dasharray="6 5" />
-
-    <!-- Cute Golden Star Crest on Top -->
-    <polygon points="0,-24 6.8,-7.5 24,-6 10.5,5.2 14.8,22 0,13 -14.8,22 -10.5,5.2 -24,-6 -6.8,-7.5" fill="#fbbf24" stroke="#92400e" stroke-width="2.5" transform="translate(${cx}, ${
-      cy - badgeR * 0.72
-    })" />
-
-    ${titleParts
-      .map((line, idx) => {
-        const isSmallTop = idx === 0 && titleParts.length === 4;
-        const fSize = isSmallTop ? badgeR * 0.21 : badgeR * 0.31;
-        const yOffset =
-          titleParts.length === 4
-            ? cy - badgeR * 0.34 + idx * (badgeR * 0.32)
-            : cy - ((titleParts.length - 1) * badgeR * 0.16) + idx * (badgeR * 0.33);
-        return `<text x="${cx}" y="${yOffset}" text-anchor="middle" fill="#4a2c16" font-family="'Jua', 'Noto Sans KR', sans-serif" font-size="${fSize.toFixed(
-          1
-        )}" font-weight="700">${escapeXml(line)}</text>`;
-      })
-      .join('\n')}
-
-    <text x="${cx}" y="${
-      cy + badgeR * 0.8
-    }" text-anchor="middle" fill="#8c6239" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
-      12,
-      badgeR * 0.11
-    ).toFixed(1)}" font-weight="600">${escapeXml(subTitle)}</text>
-  </g>
-</svg>`;
-}
-
-function renderConceptBNightSvg(
-  items: ParticipantRecord[],
-  W: number,
-  H: number,
-  centerTitle: string,
-  subTitle: string
-): string {
-  const cx = W / 2;
-  const cy = H / 2;
-  const badgeR = Math.min(H * 0.34, W * 0.12);
-
-  const leftItems = items.filter((_, i) => i % 2 === 0);
-  const rightItems = items.filter((_, i) => i % 2 === 1);
-
-  function renderGlowCards(wingItems: ParticipantRecord[], x0: number, x1: number): string {
-    if (!wingItems.length) return '';
-    const availW = Math.max(200, x1 - x0);
-    const availH = H - 80;
-    const cols = Math.max(2, Math.ceil(Math.sqrt(wingItems.length * (availW / availH))));
-    const rows = Math.max(2, Math.ceil(wingItems.length / cols));
-    const cellW = availW / cols;
-    const cellH = availH / rows;
-    const cardW = Math.min(cellW * 0.9, 285);
-    const cardH = Math.min(cellH * 0.86, 195);
-    const fontSize = Math.max(13, Math.min(22, Math.floor(Math.min(cardW / 11.5, cardH / 6.5))));
-
-    return wingItems
-      .map((p, idx) => {
-        const msg = p.message!;
-        const text = msg.editedText ?? msg.text;
-        const r = Math.floor(idx / cols);
-        const c = idx % cols;
-        const nx = x0 + c * cellW + (cellW - cardW) / 2;
-        const ny = 40 + r * cellH + (cellH - cardH) / 2;
-        const lines = wrapKoreanLines(text, Math.max(10, Math.floor((cardW - 26) / fontSize)));
-        const tag = msg.anonymous ? p.department : `${p.department} ${p.name}`;
-
-        return `<g transform="translate(${nx.toFixed(1)}, ${ny.toFixed(1)}) rotate(${(
-          (msg.rotation || 0) * 0.7
-        ).toFixed(1)}, ${cardW / 2}, ${cardH / 2})">
-          <rect width="${cardW}" height="${cardH}" rx="12" fill="#fff7e2" fill-opacity="0.95" stroke="#f6c768" stroke-width="2" />
-          ${lines
-            .map(
-              (ln, li) =>
-                `<text x="${cardW / 2}" y="${
-                  cardH * 0.35 + li * (fontSize * 1.28)
-                }" text-anchor="middle" fill="#2c1e0f" font-family="'Gowun Batang', serif" font-size="${fontSize}" font-weight="700">${escapeXml(
-                  ln
-                )}</text>`
-            )
-            .join('')}
-          <text x="${cardW - 12}" y="${
-            cardH - 12
-          }" text-anchor="end" fill="#7c5624" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
-            11,
-            fontSize * 0.72
-          )}">${escapeXml(tag)}</text>
-        </g>`;
-      })
-      .join('\n');
-  }
-
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
-  <defs>
-    <linearGradient id="nightSky" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#09152e" />
-      <stop offset="100%" stop-color="#162f5c" />
-    </linearGradient>
-  </defs>
-  <rect width="${W}" height="${H}" fill="url(#nightSky)" rx="12" />
-  ${renderGlowCards(leftItems, 44, cx - badgeR - 48)}
-  ${renderGlowCards(rightItems, cx + badgeR + 48, W - 44)}
-  <circle cx="${cx}" cy="${cy}" r="${badgeR}" fill="#102347" stroke="#facc15" stroke-width="3" stroke-dasharray="5 5" />
-  <text x="${cx}" y="${cy - badgeR * 0.16}" text-anchor="middle" fill="#fde68a" font-family="'Jua', sans-serif" font-size="${(
-    badgeR * 0.26
+  <rect width="${W}" height="${H}" fill="#fdf8ec" rx="12" />
+  ${renderWingNotes(leftItems, 48, cx - badgeR - 44, 3)}
+  ${renderWingNotes(rightItems, cx + badgeR + 44, W - 48, 11)}
+  <circle cx="${cx}" cy="${cy}" r="${badgeR}" fill="#fffdf9" stroke="#dfc496" stroke-width="4" />
+  <text x="${cx}" y="${cy - badgeR * 0.14}" text-anchor="middle" fill="#8c5a2b" font-family="'Jua', sans-serif" font-size="${(
+    badgeR * 0.24
   ).toFixed(1)}">거제교회</text>
-  <text x="${cx}" y="${cy + badgeR * 0.16}" text-anchor="middle" fill="#ffffff" font-family="'Jua', sans-serif" font-size="${(
+  <text x="${cx}" y="${cy + badgeR * 0.16}" text-anchor="middle" fill="#4a2c16" font-family="'Jua', sans-serif" font-size="${(
     badgeR * 0.25
   ).toFixed(1)}">${escapeXml(centerTitle.replace('거제교회 ', ''))}</text>
-  <text x="${cx}" y="${cy + badgeR * 0.52}" text-anchor="middle" fill="#fcd34d" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
-    13,
-    badgeR * 0.12
+  <text x="${cx}" y="${cy + badgeR * 0.54}" text-anchor="middle" fill="#8c6239" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
+    12,
+    badgeR * 0.11
   )}">${escapeXml(subTitle)}</text>
 </svg>`;
 }
 
+/**
+ * Alternate Style: Concept C (8개 소속 회별 정돈 타일 벽보형)
+ */
 function renderConceptCGridSvg(
   items: ParticipantRecord[],
   W: number,
@@ -408,9 +461,13 @@ function renderConceptCGridSvg(
         .map((p, rIdx) => {
           const msg = p.message!;
           const text = msg.editedText ?? msg.text;
+          const fontMeta = STICKER_FONTS[msg.font] || STICKER_FONTS.gaegu;
           const y = headerH + 54 + rIdx * (cardH + cardGap);
-          const lines = wrapKoreanLines(text, Math.max(11, Math.floor((colW - 20) / fontSize))).slice(0, 2);
-          const nameLabel = msg.anonymous ? '익명 성도' : p.name;
+          const lines = wrapKoreanLines(
+            text,
+            Math.max(11, Math.floor((colW - 20) / fontSize))
+          ).slice(0, 2);
+
           return `<g transform="translate(${x.toFixed(1)}, ${y.toFixed(1)})">
             <rect width="${colW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="10" fill="${
               badgeStyle.hexBg
@@ -420,19 +477,18 @@ function renderConceptCGridSvg(
                 (ln, li) =>
                   `<text x="${(colW / 2).toFixed(1)}" y="${
                     cardH * 0.38 + li * (fontSize * 1.22)
-                  }" text-anchor="middle" fill="#1f2937" font-family="'Noto Sans KR', sans-serif" font-size="${fontSize}" font-weight="600">${escapeXml(
-                    ln
-                  )}</text>`
+                  }" text-anchor="middle" fill="#1f2937" font-family="${
+                    fontMeta.svgFontFamily
+                  }" font-size="${fontSize}" font-weight="700">${escapeXml(ln)}</text>`
               )
               .join('')}
             <text x="${(colW - 10).toFixed(1)}" y="${(cardH - 8).toFixed(
               1
-            )}" text-anchor="end" fill="${
-              badgeStyle.hexText
-            }" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
-              10,
-              fontSize * 0.78
-            )}" font-weight="700">- ${escapeXml(nameLabel)}</text>
+            )}" text-anchor="end" fill="${badgeStyle.hexText}" font-family="${
+              fontMeta.svgFontFamily
+            }" font-size="${Math.max(10, fontSize * 0.78)}" font-weight="700">- ${escapeXml(
+              `${p.department} ${p.name}`
+            )}</text>
           </g>`;
         })
         .join('\n');
@@ -483,7 +539,7 @@ export async function downloadPngFromSvg(
   height: number,
   filename: string
 ): Promise<void> {
-  const scale = 2; // Ultra crisp print-grade PNG (e.g. 6000x1440)
+  const scale = 2;
   const canvas = document.createElement('canvas');
   canvas.width = width * scale;
   canvas.height = height * scale;
@@ -534,7 +590,7 @@ export function downloadParticipantsCsv(
     '성함',
     '한마디 원문',
     '한마디 수정본(현수막용)',
-    '한마디 익명여부',
+    '표기 서명',
     '현수막 숨김여부',
     '예상 표어',
     `채점 점수(기준:${officialAnswer || '미발표'})`,
@@ -552,7 +608,7 @@ export function downloadParticipantsCsv(
       p.name,
       p.message?.text ?? '',
       p.message?.editedText ?? p.message?.text ?? '',
-      p.message ? (p.message.anonymous ? '익명(소속만)' : '실명표시') : '-',
+      p.message ? `- ${p.department} ${p.name}` : '-',
       p.message?.hidden ? '숨김' : '노출',
       p.motto?.normalizedText ?? '',
       r ? String(r.total) : '-',
@@ -564,7 +620,6 @@ export function downloadParticipantsCsv(
     return cols.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',');
   });
 
-  // UTF-8 BOM for clean Korean display in Microsoft Excel
   const csv = '\uFEFF' + [headers.join(','), ...rows].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);

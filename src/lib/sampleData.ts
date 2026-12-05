@@ -420,7 +420,7 @@ export function createInitialSampleParticipants(): ParticipantRecord[] {
     if (seed.msg) {
       record.message = {
         text: seed.msg,
-        anonymous: Boolean(seed.anon),
+        anonymous: false,
         theme: style.theme,
         font: style.font,
         rotation: style.rotation,

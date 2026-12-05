@@ -623,16 +623,30 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 1. 거제교회 한 해를 돌아보며 한마디
               </span>
               {liveRecord.message ? (
-                <div className="p-5 rounded-2xl bg-[#fff5b8] border-2 border-[#ebd978] space-y-2">
-                  <p className="font-gaegu font-bold text-2xl text-stone-900">
-                    “{liveRecord.message.editedText ?? liveRecord.message.text}”
-                  </p>
-                  <p className="text-xs font-bold text-stone-600 text-right">
-                    표시 방식:{' '}
-                    {liveRecord.message.anonymous
-                      ? `${liveRecord.department} 성도 (익명)`
-                      : `${liveRecord.department} ${liveRecord.name}`}
-                  </p>
+                <div className="zion-night-canvas rounded-2xl p-5 flex justify-center">
+                  <div
+                    className={`w-full max-w-sm p-4 rounded-xl border-2 shadow-lg ${
+                      STICKER_THEMES[liveRecord.message.theme]?.cardBg ?? STICKER_THEMES.butter.cardBg
+                    } ${
+                      STICKER_THEMES[liveRecord.message.theme]?.cardBorder ??
+                      STICKER_THEMES.butter.cardBorder
+                    }`}
+                  >
+                    <p
+                      className={`${
+                        STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
+                      } text-2xl text-[#26190b] text-center`}
+                    >
+                      {liveRecord.message.editedText ?? liveRecord.message.text}
+                    </p>
+                    <p
+                      className={`${
+                        STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
+                      } text-base text-[#5c3f1c] text-right mt-3`}
+                    >
+                      - {liveRecord.department} {liveRecord.name}
+                    </p>
+                  </div>
                 </div>
               ) : (
                 <p className="text-sm text-stone-500 py-6 text-center">작성하지 않으셨습니다.</p>
@@ -771,22 +785,37 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 거제교회 한 해를 돌아보며 한마디!
               </h2>
               <p className="text-sm text-stone-600 leading-relaxed">
-                올 한 해 감사했던 일, 식구들에게 전하고 싶은 따뜻한 마음을 남겨주세요. 성도님들의 스티커가 모여 <strong>성전 본당 대형 현수막</strong>으로 게시됩니다!
+                올 한 해 감사했던 일, 식구들에게 전하고 싶은 따뜻한 마음을 남겨주세요. 성도님들의 등불 카드가 밤하늘에 모여 <strong>성전 본당 대형 현수막</strong>으로 게시됩니다!
               </p>
 
               {liveRecord.message && (
-                <div className="mt-3 p-4 rounded-2xl bg-[#fff5b8] border border-[#ebd978] space-y-1">
-                  <span className="text-[11px] font-extrabold text-amber-900/70 block">
-                    내가 남긴 한마디 (확정됨)
-                  </span>
-                  <p className="font-gaegu font-bold text-xl text-stone-900">
-                    “{liveRecord.message.editedText ?? liveRecord.message.text}”
-                  </p>
-                  <p className="text-xs text-right font-bold text-stone-600">
-                    {liveRecord.message.anonymous
-                      ? `- ${liveRecord.department} 성도`
-                      : `- ${liveRecord.department} ${liveRecord.name}`}
-                  </p>
+                <div className="mt-3 zion-night-canvas p-4 rounded-2xl">
+                  <div
+                    className={`p-4 rounded-xl border-2 shadow-md space-y-1.5 ${
+                      STICKER_THEMES[liveRecord.message.theme]?.cardBg ?? STICKER_THEMES.butter.cardBg
+                    } ${
+                      STICKER_THEMES[liveRecord.message.theme]?.cardBorder ??
+                      STICKER_THEMES.butter.cardBorder
+                    }`}
+                  >
+                    <span className="text-[11px] font-extrabold text-amber-900/70 block">
+                      내가 남긴 한마디 (확정됨)
+                    </span>
+                    <p
+                      className={`${
+                        STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
+                      } text-xl text-[#26190b] text-center`}
+                    >
+                      {liveRecord.message.editedText ?? liveRecord.message.text}
+                    </p>
+                    <p
+                      className={`${
+                        STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
+                      } text-sm text-right text-[#5c3f1c]`}
+                    >
+                      - {liveRecord.department} {liveRecord.name}
+                    </p>
+                  </div>
                 </div>
               )}
             </div>
@@ -804,9 +833,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 <button
                   type="button"
                   onClick={() => setOpenView('CANVAS')}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-base shadow-sm transition cursor-pointer"
+                  className="w-full py-3.5 px-4 rounded-2xl bg-[#102348] hover:bg-[#19356b] text-amber-200 font-extrabold text-base shadow-sm transition cursor-pointer"
                 >
-                  성도님들의 한마디 캔버스 전체 보기 🎨
+                  시온의 밤 별빛·풍등 캔버스 전체 보기 🏮
                 </button>
               )}
             </div>
@@ -917,59 +946,59 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             />
           </div>
 
-          {/* Live Concept A Sticker Preview + 1-click Mood Shuffle */}
-          <div className="bg-amber-50/70 rounded-2xl p-4 border border-amber-200/80 space-y-3">
+          {/* Live Concept B Starry Lantern Card Preview + 1-click Font/Tone Shuffle */}
+          <div className="zion-night-canvas rounded-2xl p-4 sm:p-5 border-2 border-amber-400/50 space-y-3.5">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-xs font-extrabold text-amber-950">
-                ✨ 내 스티커 미리보기 ({previewStickerTheme.label} · {previewStickerFont.label})
+              <span className="text-xs font-extrabold text-amber-200">
+                🏮 내 등불 카드 미리보기 ({previewStickerTheme.label} · {previewStickerFont.label})
               </span>
               <button
                 type="button"
                 onClick={() => setStyleIdx((prev) => prev + 1)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-amber-300 hover:bg-amber-100 text-xs font-extrabold text-amber-900 shadow-xs cursor-pointer transition"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 border border-amber-300/40 hover:bg-white/25 text-xs font-extrabold text-amber-200 cursor-pointer transition"
               >
                 <Dice5 className="w-4 h-4" />
-                스티커 분위기 바꾸기
+                문체 · 등불 빛깔 바꾸기
               </button>
             </div>
 
             <div className="flex justify-center py-2">
               <div
-                className={`relative w-[240px] min-h-[146px] p-4 border-2 shadow-md flex flex-col justify-between ${
-                  previewStickerTheme.cardBg
-                } ${previewStickerTheme.cardBorder} ${
-                  previewStickerTheme.isSpeechBubble ? 'rounded-[2rem] rounded-br-md' : 'rounded-xl'
-                }`}
+                className={`relative w-[256px] min-h-[152px] rounded-xl p-3.5 border-2 shadow-[0_8px_28px_rgba(0,0,0,0.45),0_0_20px_rgba(251,191,36,0.22)] ${previewStickerTheme.cardBg} ${previewStickerTheme.cardBorder}`}
               >
-                {!previewStickerTheme.isSpeechBubble && (
-                  <div
-                    className={`absolute -top-2.5 left-1/2 -translate-x-1/2 w-16 h-4 rounded-sm ${previewStickerTheme.tapeBg}`}
-                  />
-                )}
-                <p
-                  className={`${previewStickerFont.className} text-xl leading-snug ${previewStickerTheme.textColor} text-center my-auto break-words`}
+                <div
+                  className={`w-full h-full min-h-[124px] rounded-lg border ${previewStickerTheme.innerBorder} px-3.5 py-2.5 flex flex-col justify-between relative`}
                 >
-                  {msgText.trim() || '여기에 입력하신 따뜻한 한마디가 표시됩니다!'}
-                </p>
-                <div className={`text-right text-xs font-bold mt-2 ${previewStickerTheme.subTextColor}`}>
-                  {msgAnon
-                    ? `- ${liveRecord.department} 성도`
-                    : `- ${liveRecord.department} ${liveRecord.name}`}
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 left-2 text-[10px] text-amber-700/45"
+                  >
+                    {previewStickerTheme.ornament}
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-2 text-[10px] text-amber-700/45"
+                  >
+                    {previewStickerTheme.ornament}
+                  </span>
+
+                  <p
+                    className={`${previewStickerFont.className} ${previewStickerFont.fontSizeClass} ${previewStickerTheme.textColor} text-center my-auto break-words pt-2`}
+                  >
+                    {msgText.trim() || '여기에 입력하신 따뜻한 한마디가 등불 카드에 담깁니다!'}
+                  </p>
+                  <div
+                    className={`text-right mt-2 ${previewStickerFont.className} ${previewStickerFont.authorSizeClass} ${previewStickerTheme.subTextColor}`}
+                  >
+                    - {liveRecord.department} {liveRecord.name}
+                  </div>
                 </div>
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 pt-1 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={msgAnon}
-                onChange={(e) => setMsgAnon(e.target.checked)}
-                className="w-4 h-4 accent-amber-600"
-              />
-              <span className="text-xs sm:text-sm font-bold text-stone-700">
-                이름 대신 소속 회만 표시하기 (익명: &lsquo;{liveRecord.department} 성도&rsquo;로 게시)
-              </span>
-            </label>
+            <p className="text-xs text-center text-amber-200/85 font-medium">
+              ※ 카드 우측 하단에 본문과 동일한 문체로 <strong>- {liveRecord.department} {liveRecord.name}</strong> 서명이 함께 새겨집니다.
+            </p>
           </div>
 
           {msgError && (
@@ -1139,16 +1168,15 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       <ConfirmDialog
         open={confirmMsgOpen}
         title="잠깐! 이제 수정이 안 됩니다. 진짜 확정하시겠습니까?"
-        warningText="한 번 확정을 누르시면 작성하신 한마디와 이름 표시 설정을 다시는 고치거나 지울 수 없습니다."
-        previewLabel="최종 제출될 나의 한마디 확인"
+        warningText="한 번 확정을 누르시면 작성하신 한마디를 다시는 고치거나 지울 수 없습니다."
+        previewLabel="최종 제출될 나의 등불 카드 확인"
         previewContent={
-          <div className="space-y-1.5">
-            <p className="font-gaegu font-bold text-2xl text-stone-900">“{msgText.trim()}”</p>
-            <p className="text-xs font-bold text-stone-600">
-              표시 이름:{' '}
-              {msgAnon
-                ? `${liveRecord.department} 성도 (익명 표시)`
-                : `${liveRecord.department} ${liveRecord.name}`}
+          <div className="space-y-2">
+            <p className={`${previewStickerFont.className} text-2xl text-stone-900 text-center`}>
+              {msgText.trim()}
+            </p>
+            <p className={`${previewStickerFont.className} text-base text-stone-600 text-right`}>
+              - {liveRecord.department} {liveRecord.name}
             </p>
           </div>
         }
@@ -1163,7 +1191,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             name: liveRecord.name,
             phoneLast4: liveRecord.phoneLast4,
             text: msgText.trim(),
-            anonymous: msgAnon,
+            anonymous: false,
             theme: activeStickerTheme,
             font: activeStickerFont,
             rotation: defaultStyle.rotation,

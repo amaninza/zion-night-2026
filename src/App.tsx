@@ -29,10 +29,10 @@ import type {
 } from './lib/types';
 
 const STORAGE_KEYS = {
-  PARTICIPANTS: 'zion_night_2026_participants_v1',
-  CONFIG: 'zion_night_2026_config_v1',
-  DEVICE_LOCK: 'zion_night_2026_device_lock_v1',
-  DISPUTES: 'zion_night_2026_disputes_v1',
+  PARTICIPANTS: 'zion_night_2026_participants_v2',
+  CONFIG: 'zion_night_2026_config_v2',
+  DEVICE_LOCK: 'zion_night_2026_device_lock_v2',
+  DISPUTES: 'zion_night_2026_disputes_v2',
 };
 
 const DEFAULT_CONFIG: AppConfig = {

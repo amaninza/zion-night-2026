@@ -68,8 +68,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     'BANNER'
   );
 
-  // Banner Generator States (Default: Concept A per user selection!)
-  const [bannerStyle, setBannerStyle] = useState<BannerStyleId>('concept-a');
+  // Banner Generator States (Default: Concept B Starry Lanterns per user selection!)
+  const [bannerStyle, setBannerStyle] = useState<BannerStyleId>('concept-b');
   const [bannerAspect, setBannerAspect] = useState<BannerAspectId>('500x120');
   const [bannerTitle, setBannerTitle] = useState('거제교회 한 해를 돌아보며 한마디!');
   const [bannerSubTitle, setBannerSubTitle] = useState(
@@ -281,7 +281,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 성전 본당 게시용 대형 현수막 실시간 디자인 & 출력
               </h2>
               <p className="text-sm text-stone-600 mt-0.5">
-                선택하신 <strong>시안 A(파스텔 포스트잇 클라우드형)</strong>를 기본으로 현수막 비율과 디자인 구성을 자유롭게 전환해 고화질 인쇄 파일로 추출할 수 있습니다.
+                선택하신 <strong>시안 B(시온의 밤 별빛·풍등 감성형 + 하단 소속·성함 서명)</strong>를 기본으로 현수막 비율과 디자인 구성을 전환해 고화질 인쇄 파일로 추출할 수 있습니다.
               </p>
             </div>
 
@@ -320,8 +320,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {(
                   [
-                    { id: 'concept-a', label: '⭐ 시안 A (스티커 클라우드)' },
-                    { id: 'concept-b', label: '🌙 시안 B (시온의밤 별빛)' },
+                    { id: 'concept-b', label: '🏮 시안 B (시온의밤 별빛·풍등)' },
+                    { id: 'concept-a', label: '⭐ 시안 A (파스텔 클라우드)' },
                     { id: 'concept-c', label: '📋 시안 C (각 회별 타일)' },
                   ] as const
                 ).map((st) => (

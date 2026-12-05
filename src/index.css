@@ -107,12 +107,35 @@ dialog::backdrop {
   font-family: 'Hi Melody', 'Noto Sans KR', cursive;
 }
 
-/* Subtle paper dot pattern for Concept A sticker canvas */
-.canvas-paper-bg {
-  background-color: #fdf9f0;
+/* Concept B: Starry Night & Glowing Sky Lanterns Canvas Background */
+.zion-night-canvas {
+  background-color: #09152e;
   background-image:
-    radial-gradient(#e6d7bd 1.15px, transparent 1.15px),
-    radial-gradient(#f2e6cf 1.15px, #fdf9f0 1.15px);
-  background-size: 32px 32px;
-  background-position: 0 0, 16px 16px;
+    radial-gradient(circle at 20% 25%, rgba(251, 191, 36, 0.14) 0%, transparent 26%),
+    radial-gradient(circle at 80% 30%, rgba(245, 158, 11, 0.13) 0%, transparent 28%),
+    radial-gradient(circle at 50% 50%, rgba(30, 64, 130, 0.55) 0%, transparent 65%),
+    radial-gradient(#fde68a 1px, transparent 1.2px),
+    radial-gradient(rgba(253, 224, 71, 0.65) 0.8px, transparent 1px),
+    linear-gradient(180deg, #071126 0%, #0f2347 52%, #173363 100%);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 96px 96px, 64px 64px, 100% 100%;
+  background-position: 0 0, 0 0, 0 0, 12px 18px, 44px 52px, 0 0;
+}
+
+@keyframes floatLantern {
+  0%, 100% {
+    transform: translateY(0px) rotate(-1.5deg);
+  }
+  50% {
+    transform: translateY(-9px) rotate(1.5deg);
+  }
+}
+
+.lantern-float {
+  animation: floatLantern 5.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lantern-float {
+    animation: none;
+  }
 }
