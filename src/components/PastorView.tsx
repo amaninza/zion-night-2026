@@ -124,7 +124,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
           </div>
         </div>
 
-        <div className="relative z-20 text-center py-2 max-w-xl mx-auto">
+        <div className="relative z-20 text-center py-2 max-w-xl mx-auto lg:px-10">
           <span className="text-xs font-bold text-[#fde9a7] block mb-1">
             {yearLabel} 공식 표어 기준 ({rankedEntries.length}명)
           </span>
@@ -133,45 +133,47 @@ export const PastorView: React.FC<PastorViewProps> = ({
           </h1>
         </div>
 
-        {/* Main 2-Mode Switcher */}
-        <div className="relative z-20 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab('HIGH_SCORE')}
-            className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
-              activeTab === 'HIGH_SCORE'
-                ? 'brand-gold-btn'
-                : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
-            }`}
-          >
-            <Trophy className="w-5 h-5" />
-            1. 고득점 순위 시상 (1위~)
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('SPECIAL_FUNNY')}
-            className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
-              activeTab === 'SPECIAL_FUNNY'
-                ? 'brand-gold-btn'
-                : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
-            }`}
-          >
-            <Sparkles className="w-5 h-5" />
-            2. 이색·재밌는 표어 특별상 ({awardedCount})
-          </button>
+        {/* Main 2-Mode Switcher — padded on lg so flanking mascots never cover buttons */}
+        <div className="relative z-20 lg:px-40">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto">
+            <button
+              type="button"
+              onClick={() => setActiveTab('HIGH_SCORE')}
+              className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
+                activeTab === 'HIGH_SCORE'
+                  ? 'brand-gold-btn'
+                  : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
+              }`}
+            >
+              <Trophy className="w-5 h-5" />
+              1. 고득점 순위 시상 (1위~)
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('SPECIAL_FUNNY')}
+              className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
+                activeTab === 'SPECIAL_FUNNY'
+                  ? 'brand-gold-btn'
+                  : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
+              }`}
+            >
+              <Sparkles className="w-5 h-5" />
+              2. 이색·재밌는 표어 특별상 ({awardedCount})
+            </button>
+          </div>
         </div>
 
         <img
           src={CHEONGRANGI_AWARD_SRC}
           alt=""
           aria-hidden="true"
-          className="hidden md:block pointer-events-none select-none absolute -bottom-3 left-3 h-40 w-auto drop-shadow-2xl z-10"
+          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 left-3 h-36 w-auto drop-shadow-2xl z-10"
         />
         <img
           src={CHEONGSUNI_SRC}
           alt=""
           aria-hidden="true"
-          className="hidden md:block pointer-events-none select-none absolute -bottom-3 right-3 h-40 w-auto drop-shadow-2xl z-10"
+          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 right-3 h-36 w-auto drop-shadow-2xl z-10"
         />
       </header>
 

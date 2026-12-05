@@ -339,7 +339,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         {/* Trendy Left/Right Bleed Mascot Hero Banner */}
         <section
           aria-label="시온의 밤 환영 배너"
-          className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-6 pb-28 sm:pb-32 px-6 text-center"
+          className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-6 pb-32 sm:pb-36 px-6 text-center"
         >
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full brand-gold-badge text-[11px] font-extrabold tracking-wide mb-3">
             <Sparkles className="w-3 h-3" />
@@ -375,13 +375,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             src={CHEONGRANGI_SRC}
             alt="청랑이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -left-4 h-30 sm:h-38 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -left-4 h-28 sm:h-34 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt="청순이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -right-4 h-30 sm:h-38 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -right-4 h-28 sm:h-34 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
           />
         </section>
 
@@ -954,10 +954,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               src={CHEONGRANGI_AWARD_SRC}
               alt="트로피를 든 청랑이"
               draggable={false}
-              className="pointer-events-none select-none absolute -bottom-4 -right-4 h-34 sm:h-40 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)] opacity-95 z-10"
+              className="pointer-events-none select-none absolute -bottom-3 -right-3 h-28 sm:h-34 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)] opacity-95 z-10"
             />
 
-            <div className="space-y-3 relative z-20 pr-16 sm:pr-24">
+            <div className="space-y-3 relative z-20 pr-24 sm:pr-30">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 rounded-lg brand-gold-badge font-extrabold text-xs">
                   STEP 02 · 현장 시상
@@ -986,7 +986,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               )}
             </div>
 
-            <div className="pt-2 relative z-20 pr-20 sm:pr-28">
+            <div className="pt-2 relative z-20 pr-24 sm:pr-30">
               {!hasMotto ? (
                 <button
                   type="button"

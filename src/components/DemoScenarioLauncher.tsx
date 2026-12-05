@@ -116,10 +116,10 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
     {
       id: 'SCENARIO_8_BROADCAST_PROJECTOR',
       num: '08',
-      phaseTag: '방송실 컴퓨터 · 프로젝터 전용 (키보드 ← → 조작)',
-      title: '본당 스크린 송출 연출 (대기화면 · 10초 오프닝 · 5초 등불큐 · 랭킹 레이스 · 표어 엔딩)',
-      desc: '키보드 ← → 만으로 전 순서 진행! ① 오픈 전 대기화면(현재시각) → ② 18시 오픈 QR → ③ 등불 5초 도착큐 & 전체 파노라마 → ④ 시상식 10초 오프닝 & 1위 폭죽 → ⑤ 화제표어 랭킹 레이스 → ⑥ 공식 표어 그랜드 엔딩!',
-      sampleAccount: '16:9 프로젝터 송출 스튜디오 열기 (F: 전체화면 · End: 표어 엔딩)',
+      phaseTag: '방송실 컴퓨터 · 프로젝터 전용 (BGM 자동연동 · ← → 조작)',
+      title: '본당 스크린 송출 연출 (대기화면 · BGM · 10초 오프닝 · 5초 등불큐 · 랭킹 레이스 · 표어 엔딩)',
+      desc: '‘함께 달려간다’ 반복 BGM → 10초 시상식 오프닝 팡파르 → 잔잔한 시상 배경음악까지 큐별로 자동 전환! ① 대기화면(현재시각) → ② 오픈 QR → ③ 5초 등불큐 → ④ 시상식 → ⑤ 랭킹 레이스 → ⑥ 공식 표어 엔딩!',
+      sampleAccount: '16:9 프로젝터 송출 스튜디오 열기 (F: 전체화면 · M: 음악토글)',
       icon: <Tv className="w-5 h-5" />,
       highlight: 'GOLD',
       spanWide: true,
@@ -157,8 +157,8 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
           </div>
         </div>
 
-        {/* Center Editorial Copy */}
-        <div className="relative z-20 max-w-xl mx-auto text-center space-y-3 sm:pb-4">
+        {/* Center Editorial Copy — padded horizontally on sm+ so flanking mascots never touch text */}
+        <div className="relative z-20 max-w-3xl mx-auto sm:px-36 lg:px-48 text-center space-y-3 sm:pb-4">
           <p className="text-xs sm:text-sm font-bold tracking-[0.18em] text-[#fde9a7]/90 uppercase">
             신 43년 거제교회 송구영신 프로젝트
           </p>
@@ -177,7 +177,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
           src={CHEONGRANGI_SRC}
           alt="청랑이 일러스트"
           draggable={false}
-          className="pointer-events-none select-none absolute -bottom-3 -left-4 sm:left-2 h-36 sm:h-48 lg:h-56 w-auto object-contain drop-shadow-[0_14px_28px_rgba(1,12,36,0.55)] z-10"
+          className="pointer-events-none select-none absolute -bottom-3 -left-4 sm:left-2 h-32 sm:h-44 lg:h-52 w-auto object-contain drop-shadow-[0_14px_28px_rgba(1,12,36,0.55)] z-10"
         />
 
         {/* RIGHT LARGE UPPER-BODY BLEED: 2D Cheongsuni with Sky Lantern */}
@@ -185,7 +185,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
           src={CHEONGSUNI_SRC}
           alt="청순이 일러스트"
           draggable={false}
-          className="pointer-events-none select-none absolute -bottom-3 -right-4 sm:right-2 h-36 sm:h-48 lg:h-56 w-auto object-contain drop-shadow-[0_14px_28px_rgba(1,12,36,0.55)] z-10"
+          className="pointer-events-none select-none absolute -bottom-3 -right-4 sm:right-2 h-32 sm:h-44 lg:h-52 w-auto object-contain drop-shadow-[0_14px_28px_rgba(1,12,36,0.55)] z-10"
         />
       </section>
 
@@ -223,9 +223,13 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
                 />
               )}
 
-              <div className={`space-y-2.5 relative z-10 ${isWide ? 'sm:pr-36' : ''}`}>
+              <div
+                className={`space-y-2.5 relative z-10 ${
+                  isWide ? 'sm:pr-36' : isRoyal ? 'sm:pr-24' : ''
+                }`}
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="text-xs font-black tracking-wider text-[#03317b] bg-[#e9effb] px-2.5 py-1 rounded-lg">
                       {sc.num}
                     </span>
@@ -240,7 +244,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
                     </span>
                   </div>
 
-                  <span className="w-9 h-9 rounded-2xl bg-[#f2f5fb] text-[#03317b] group-hover:bg-[#03317b] group-hover:text-[#fde9a7] flex items-center justify-center transition-colors">
+                  <span className="w-9 h-9 rounded-2xl bg-[#f2f5fb] text-[#03317b] group-hover:bg-[#03317b] group-hover:text-[#fde9a7] flex items-center justify-center transition-colors shrink-0">
                     <ArrowUpRight className="w-4 h-4" />
                   </span>
                 </div>
@@ -253,7 +257,11 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
                 </p>
               </div>
 
-              <div className="relative z-10 flex items-center justify-between pt-3 border-t border-slate-100">
+              <div
+                className={`relative z-10 flex items-center justify-between pt-3 border-t border-slate-100 ${
+                  isWide ? 'sm:pr-36' : isRoyal ? 'sm:pr-24' : ''
+                }`}
+              >
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#03317b]">
                   {sc.icon}
                   {sc.sampleAccount ?? '클릭하여 바로 열기'}

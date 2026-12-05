@@ -55,7 +55,7 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
   if (phase !== 'ANNOUNCED' || !officialAnswer.trim()) {
     return (
       <div className="space-y-6">
-        <div className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-8 pb-32 sm:pb-12 px-6 sm:px-10 text-center space-y-3">
+        <div className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-8 pb-32 sm:pb-12 px-6 sm:px-36 md:px-44 text-center space-y-3">
           <div className="relative z-20 max-w-lg mx-auto space-y-2.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-1 rounded-full brand-gold-badge">
               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
@@ -74,13 +74,13 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
             src={CHEONGRANGI_SRC}
             alt="청랑이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -left-3 h-28 sm:h-36 w-auto drop-shadow-xl z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -left-3 sm:left-3 h-28 sm:h-34 w-auto drop-shadow-xl z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt="청순이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -right-3 h-28 sm:h-36 w-auto drop-shadow-xl z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -right-3 sm:right-3 h-28 sm:h-34 w-auto drop-shadow-xl z-10"
           />
         </div>
 
@@ -108,7 +108,7 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
       {/* Editorial Gala Official Motto Banner with Large Left/Right 2D Mascot Bleed */}
       <section
         aria-label={`${yearLabel} 공식 표어 공지`}
-        className="relative overflow-hidden brand-royal-hero text-white rounded-[2rem] pt-7 pb-28 sm:py-10 px-6 sm:px-12 text-center"
+        className="relative overflow-hidden brand-royal-hero text-white rounded-[2rem] pt-7 pb-28 sm:py-10 px-6 sm:px-36 md:px-44 text-center"
       >
         <div className="relative z-20 max-w-xl mx-auto">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge font-extrabold text-xs mb-3">
@@ -128,13 +128,13 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
           src={CHEONGRANGI_AWARD_SRC}
           alt="트로피를 든 청랑이"
           draggable={false}
-          className="pointer-events-none select-none absolute -bottom-3 -left-2 sm:left-4 h-30 sm:h-42 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+          className="pointer-events-none select-none absolute -bottom-3 -left-2 sm:left-3 h-28 sm:h-38 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
         />
         <img
           src={CHEONGSUNI_SRC}
           alt="풍등을 든 청순이"
           draggable={false}
-          className="pointer-events-none select-none absolute -bottom-3 -right-2 sm:right-4 h-30 sm:h-42 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+          className="pointer-events-none select-none absolute -bottom-3 -right-2 sm:right-3 h-28 sm:h-38 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
         />
       </section>
 
