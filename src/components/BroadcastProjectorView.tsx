@@ -2,15 +2,14 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   Award,
+  Film,
   Flame,
   Maximize,
   Minimize,
-  Pause,
-  Play,
+  PlusCircle,
   Radio,
   RotateCcw,
   Sparkles,
-  Trophy,
   Tv,
   X,
 } from 'lucide-react';
@@ -20,7 +19,7 @@ import {
   CHEONGSUNI_PEEK_SRC,
   CHEONGSUNI_SRC,
 } from '../lib/mascots';
-import { DEPARTMENT_BADGE_STYLES, STICKER_FONTS, STICKER_THEMES } from '../lib/styles';
+import { STICKER_FONTS, STICKER_THEMES } from '../lib/styles';
 import type { ParticipantRecord, RankedMottoEntry } from '../lib/types';
 
 interface BroadcastProjectorViewProps {
@@ -29,6 +28,7 @@ interface BroadcastProjectorViewProps {
   participants: ParticipantRecord[];
   rankedEntries: RankedMottoEntry[];
   joinUrl: string;
+  onPlayIntroVideo: () => void;
   onExit: () => void;
 }
 
@@ -36,7 +36,152 @@ type BroadcastScene =
   | 'SCENE_1_OPENING'
   | 'SCENE_2_LANTERN_WALL'
   | 'SCENE_3_SCORE_AWARD'
-  | 'SCENE_4_ELECTION_RACE';
+  | 'SCENE_4_RANKING_RACE';
+
+/**
+ * Full-Screen HTML5 Canvas Golden Fireworks & Confetti Overlay for 1st Place Finale!
+ */
+const FullscreenFireworksCanvas: React.FC<{ active: boolean }> = ({ active }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    if (!active) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    interface Particle {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      size: number;
+      color: string;
+      alpha: number;
+      decay: number;
+      isConfetti?: boolean;
+      rot: number;
+      vRot: number;
+    }
+
+    const colors = ['#fde9a7', '#f5c451', '#ffffff', '#ff85a2', '#60a5fa', '#fbbf24'];
+    const particles: Particle[] = [];
+
+    const spawnBurst = (bx: number, by: number, count: number) => {
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
+        const speed = 3.5 + Math.random() * 9.5;
+        particles.push({
+          x: bx,
+          y: by,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 1.5,
+          size: 3 + Math.random() * 5,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 1,
+          decay: 0.011 + Math.random() * 0.01,
+          rot: Math.random() * Math.PI,
+          vRot: (Math.random() - 0.5) * 0.2,
+        });
+      }
+    };
+
+    // Initial grand multi-burst across the whole screen!
+    spawnBurst(canvas.width * 0.5, canvas.height * 0.42, 95);
+    spawnBurst(canvas.width * 0.22, canvas.height * 0.35, 70);
+    spawnBurst(canvas.width * 0.78, canvas.height * 0.35, 70);
+
+    let frame = 0;
+    let rafId = 0;
+
+    const loop = () => {
+      frame++;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      if (frame % 26 === 0) {
+        spawnBurst(
+          canvas.width * (0.15 + Math.random() * 0.7),
+          canvas.height * (0.2 + Math.random() * 0.4),
+          60
+        );
+      }
+
+      // Falling golden confetti ribbons
+      if (frame % 3 === 0 && particles.length < 420) {
+        particles.push({
+          x: Math.random() * canvas.width,
+          y: -15,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: 2.5 + Math.random() * 3.5,
+          size: 7 + Math.random() * 6,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          alpha: 0.95,
+          decay: 0.003,
+          isConfetti: true,
+          rot: Math.random() * Math.PI,
+          vRot: (Math.random() - 0.5) * 0.16,
+        });
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        if (!p.isConfetti) {
+          p.vy += 0.14;
+          p.vx *= 0.985;
+        }
+        p.rot += p.vRot;
+        p.alpha -= p.decay;
+
+        if (p.alpha <= 0 || p.y > canvas.height + 30) {
+          particles.splice(i, 1);
+          continue;
+        }
+
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        if (p.isConfetti) {
+          ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
+      rafId = requestAnimationFrame(loop);
+    };
+
+    rafId = requestAnimationFrame(loop);
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, [active]);
+
+  if (!active) return null;
+
+  return (
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="fixed inset-0 pointer-events-none z-50"
+    />
+  );
+};
 
 export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   yearLabel,
@@ -44,6 +189,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   participants,
   rankedEntries,
   joinUrl,
+  onPlayIntroVideo,
   onExit,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -51,12 +197,9 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
 
-  // ---------------------------------------------------------------------------
-  // QR generation for Scene 1 Opening Screen
-  // ---------------------------------------------------------------------------
   useEffect(() => {
     QRCode.toDataURL(joinUrl || window.location.href, {
-      width: 340,
+      width: 380,
       margin: 2,
       color: { dark: '#03317b', light: '#ffffff' },
     })
@@ -78,9 +221,9 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     }
   };
 
-  // ---------------------------------------------------------------------------
-  // SCENE 2: Live Floating Lantern Wall & Auto-Spotlight
-  // ---------------------------------------------------------------------------
+  // ===========================================================================
+  // SCENE 2: Arrival Queue (5.0s sequential spotlight) <-> Full Panorama View!
+  // ===========================================================================
   const visibleMessages = useMemo(
     () =>
       participants.filter(
@@ -92,31 +235,74 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     [participants]
   );
 
-  const [spotlightIdx, setSpotlightIdx] = useState(0);
-  const [autoSpotlight, setAutoSpotlight] = useState(true);
-  const [newArrivalFlash, setNewArrivalFlash] = useState(false);
+  const [arrivalQueue, setArrivalQueue] = useState<ParticipantRecord[]>([]);
+  const [activeArrival, setActiveArrival] = useState<ParticipantRecord | null>(null);
+  const [arrivalProgressMs, setArrivalProgressMs] = useState(0); // 0 -> 5000ms
+  const prevMsgCountRef = useRef<number>(visibleMessages.length);
+  const simCursorRef = useRef<number>(0);
 
+  // Automatically enqueue newly submitted messages in real time!
   useEffect(() => {
-    if (scene !== 'SCENE_2_LANTERN_WALL' || !autoSpotlight || visibleMessages.length === 0) return;
-    const timer = window.setInterval(() => {
-      setSpotlightIdx((prev) => (prev + 1) % visibleMessages.length);
-    }, 3600);
-    return () => window.clearInterval(timer);
-  }, [scene, autoSpotlight, visibleMessages.length]);
+    if (visibleMessages.length > prevMsgCountRef.current) {
+      const addedCount = visibleMessages.length - prevMsgCountRef.current;
+      const newlyAdded = visibleMessages.slice(0, addedCount);
+      setArrivalQueue((q) => [...q, ...newlyAdded]);
+    }
+    prevMsgCountRef.current = visibleMessages.length;
+  }, [visibleMessages]);
 
-  const triggerNewLanternArrival = () => {
-    setNewArrivalFlash(true);
-    setSpotlightIdx((prev) => (prev + 1) % Math.max(1, visibleMessages.length));
-    window.setTimeout(() => setNewArrivalFlash(false), 1800);
+  // Pop next arrived message when idle
+  useEffect(() => {
+    if (!activeArrival && arrivalQueue.length > 0) {
+      const [next, ...rest] = arrivalQueue;
+      setActiveArrival(next);
+      setArrivalQueue(rest);
+      setArrivalProgressMs(0);
+    }
+  }, [activeArrival, arrivalQueue]);
+
+  // Run exact 5.0-second timer for activeArrival, then return to Full Panorama if queue is empty!
+  useEffect(() => {
+    if (!activeArrival) return;
+    const DURATION = 5000;
+    const start = performance.now();
+    let rafId = 0;
+
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      if (elapsed >= DURATION) {
+        setArrivalProgressMs(DURATION);
+        setActiveArrival(null);
+        return;
+      }
+      setArrivalProgressMs(elapsed);
+      rafId = requestAnimationFrame(tick);
+    };
+
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [activeArrival]);
+
+  const simulateIncomingLanterns = (count: number) => {
+    if (visibleMessages.length === 0) return;
+    const batch: ParticipantRecord[] = [];
+    for (let i = 0; i < count; i++) {
+      const item = visibleMessages[(simCursorRef.current + i) % visibleMessages.length];
+      batch.push(item);
+    }
+    simCursorRef.current = (simCursorRef.current + count) % visibleMessages.length;
+    setArrivalQueue((q) => [...q, ...batch]);
   };
 
-  // ---------------------------------------------------------------------------
-  // SCENE 3: Official Score Award — Slot/Whirlwind Draw Animation!
-  // ---------------------------------------------------------------------------
-  const [awardCutoffCount, setAwardCutoffCount] = useState<number>(3); // TOP 1 / 3 / 5 / 10
-  const [drawPhase, setDrawPhase] = useState<'IDLE' | 'ROLLING' | 'REVEALED'>('IDLE');
+  // ===========================================================================
+  // SCENE 3: High-Score Motto Slot Draw + Full-Screen 1st Place Explosion!
+  // ===========================================================================
+  const [awardCutoffCount, setAwardCutoffCount] = useState<number>(3);
+  const [drawPhase, setDrawPhase] = useState<
+    'IDLE' | 'ROLLING' | 'CHAMPION_EXPLOSION' | 'REVEALED'
+  >('IDLE');
   const [rollingMottoIdx, setRollingMottoIdx] = useState(0);
-  const [currentTargetIdx, setCurrentTargetIdx] = useState<number>(2); // e.g. start from #3 -> #2 -> #1!
+  const [currentTargetIdx, setCurrentTargetIdx] = useState<number>(2);
   const [revealedIndices, setRevealedIndices] = useState<number[]>([]);
 
   const topWinners = useMemo(
@@ -125,7 +311,8 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   );
 
   const startSlotDraw = (winnerIndex: number) => {
-    if (!topWinners[winnerIndex]) return;
+    const target = topWinners[winnerIndex];
+    if (!target) return;
     setCurrentTargetIdx(winnerIndex);
     setDrawPhase('ROLLING');
 
@@ -135,10 +322,21 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       setRollingMottoIdx((prev) => (prev + 1) % Math.max(1, rankedEntries.length));
       if (ticks >= 26) {
         window.clearInterval(interval);
-        setDrawPhase('REVEALED');
-        setRevealedIndices((prev) =>
-          prev.includes(winnerIndex) ? prev : [...prev, winnerIndex]
-        );
+        // For 1st Place (rank === 1): erupt into a 2.5s FULL-SCREEN GOLDEN SUPERNOVA first!
+        if (target.rank === 1) {
+          setDrawPhase('CHAMPION_EXPLOSION');
+          window.setTimeout(() => {
+            setDrawPhase('REVEALED');
+            setRevealedIndices((prev) =>
+              prev.includes(winnerIndex) ? prev : [...prev, winnerIndex]
+            );
+          }, 2500);
+        } else {
+          setDrawPhase('REVEALED');
+          setRevealedIndices((prev) =>
+            prev.includes(winnerIndex) ? prev : [...prev, winnerIndex]
+          );
+        }
       }
     }, 85);
   };
@@ -150,24 +348,22 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     setCurrentTargetIdx(Math.max(0, Math.min(cut, rankedEntries.length) - 1));
   };
 
-  // ---------------------------------------------------------------------------
-  // SCENE 4: Election Broadcast Style Popular / Wacky Motto Lead-Change Race!
-  // ---------------------------------------------------------------------------
-  const [electionCutoff, setElectionCutoff] = useState<number>(5); // 회의에서 결정할 수상 인원 수!
-  const [countingPct, setCountingPct] = useState<number>(0); // 0 ~ 100% 개표율
+  // ===========================================================================
+  // SCENE 4: Live Ranking Race (공감·화제의 표어 실시간 차트 레이스 — 대외비 특별코너)
+  // ===========================================================================
+  const [raceCutoff, setRaceCutoff] = useState<number>(5);
+  const [countingPct, setCountingPct] = useState<number>(0);
   const [raceRunning, setRaceRunning] = useState(false);
-  const [spotlightFunnyEntry, setSpotlightFunnyEntry] = useState<RankedMottoEntry | null>(null);
+  const [spotlightEntry, setSpotlightEntry] = useState<RankedMottoEntry | null>(null);
 
-  // Top 10 popular/wacky motto candidates for the Election Race
-  const electionCandidates = useMemo(() => {
-    const pool = [...rankedEntries]
+  const raceCandidates = useMemo(() => {
+    return [...rankedEntries]
       .sort((a, b) => {
         const scoreA = (a.pastorStarred ? 18 : 0) + a.likes * 2;
         const scoreB = (b.pastorStarred ? 18 : 0) + b.likes * 2;
         return scoreB - scoreA;
       })
       .slice(0, 8);
-    return pool;
   }, [rankedEntries]);
 
   useEffect(() => {
@@ -184,12 +380,10 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     return () => window.clearInterval(timer);
   }, [raceRunning]);
 
-  // Dramatic deterministic lead-swapping curve as countingPct goes 0 -> 100!
-  const liveElectionStandings = useMemo(() => {
+  const liveRaceStandings = useMemo(() => {
     const progress = countingPct / 100;
-    const computed = electionCandidates.map((cand, baseIdx) => {
-      const finalVotes = Math.max(12, cand.likes * 3 + (cand.pastorStarred ? 15 : 0));
-      // Out-of-phase sinusoidal surges during 10%~88% so candidates overtake each other dramatically!
+    const computed = raceCandidates.map((cand, baseIdx) => {
+      const finalPoints = Math.max(12, cand.likes * 3 + (cand.pastorStarred ? 15 : 0));
       const surgeWave =
         progress === 0
           ? 0
@@ -206,50 +400,63 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                   (baseIdx >= 3 ? Math.sin(progress * Math.PI) * 0.18 : 0)
               )
             );
-      const currentVotes = Math.round(finalVotes * surgeWave);
+      const currentPoints = Math.round(finalPoints * surgeWave);
       return {
         ...cand,
-        finalVotes,
-        currentVotes,
+        finalPoints,
+        currentPoints,
         baseIdx,
       };
     });
 
-    computed.sort((a, b) => b.currentVotes - a.currentVotes || a.baseIdx - b.baseIdx);
+    computed.sort((a, b) => b.currentPoints - a.currentPoints || a.baseIdx - b.baseIdx);
     return computed;
-  }, [electionCandidates, countingPct]);
+  }, [raceCandidates, countingPct]);
 
-  const maxElectionVotes = Math.max(
+  const maxRacePoints = Math.max(
     1,
-    ...liveElectionStandings.map((c) => Math.max(c.currentVotes, c.finalVotes))
+    ...liveRaceStandings.map((c) => Math.max(c.currentPoints, c.finalPoints))
   );
+
+  const isFirstPlaceFireworksActive =
+    (scene === 'SCENE_3_SCORE_AWARD' &&
+      (drawPhase === 'CHAMPION_EXPLOSION' ||
+        (drawPhase === 'REVEALED' && topWinners[currentTargetIdx]?.rank === 1))) ||
+    (scene === 'SCENE_4_RANKING_RACE' && countingPct >= 100);
 
   return (
     <div
       ref={stageRef}
       className="min-h-[calc(100dvh-3rem)] bg-[#010e26] text-white flex flex-col justify-between relative overflow-hidden select-none"
     >
-      {/* Top Broadcast Switcher Bar (Operator Controls for Projector) */}
-      <header className="relative z-40 bg-[#010b1f]/90 backdrop-blur-md border-b border-white/10 px-4 py-2.5">
-        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+      {/* Fullscreen Fireworks Canvas whenever 1st Place explodes or Race completes! */}
+      <FullscreenFireworksCanvas active={isFirstPlaceFireworksActive} />
+
+      {/* Top Broadcast Switcher Bar */}
+      <header className="relative z-40 bg-[#010b1f]/92 backdrop-blur-md border-b border-white/10 px-4 py-2.5">
+        <div className="max-w-[96vw] mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black tracking-wider">
               <Radio className="w-3.5 h-3.5 animate-pulse" />
-              PROJECTOR LIVE
+              PROJECTOR SCREEN
             </span>
-            <span className="text-xs font-bold text-blue-200 hidden sm:inline">
-              방송실 프로젝터 16:9 송출 연출 샘플
-            </span>
+            <button
+              type="button"
+              onClick={onPlayIntroVideo}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/12 hover:bg-white/22 text-xs font-extrabold text-[#fde9a7] border border-[#fde9a7]/35 cursor-pointer"
+            >
+              <Film className="w-3.5 h-3.5" />
+              10초 오프닝 영상 재생
+            </button>
           </div>
 
-          {/* 4 Broadcast Scene Tabs */}
           <nav aria-label="프로젝터 연출 장면 전환" className="flex flex-wrap items-center gap-1.5">
             {(
               [
                 { id: 'SCENE_1_OPENING', label: '1. 오프닝 배경·QR' },
-                { id: 'SCENE_2_LANTERN_WALL', label: '2. 실시간 한마디 등불월' },
-                { id: 'SCENE_3_SCORE_AWARD', label: '3. 본상 추첨 시상식' },
-                { id: 'SCENE_4_ELECTION_RACE', label: '4. 개표방송 인기·이색 레이스' },
+                { id: 'SCENE_2_LANTERN_WALL', label: '2. 한마디 등불월 (5초 도착큐)' },
+                { id: 'SCENE_3_SCORE_AWARD', label: '3. 본상 추첨·1위 폭발 시상식' },
+                { id: 'SCENE_4_RANKING_RACE', label: '4. 화제·이색표어 실시간 레이스 (대외비)' },
               ] as const
             ).map((tab) => (
               <button
@@ -274,7 +481,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-[#fde9a7] cursor-pointer"
             >
               {isFullscreen ? <Minimize className="w-3.5 h-3.5" /> : <Maximize className="w-3.5 h-3.5" />}
-              {isFullscreen ? '전체화면 해제' : '프로젝터 전체화면'}
+              {isFullscreen ? '전체화면 해제' : '전체화면'}
             </button>
             <button
               type="button"
@@ -289,177 +496,201 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       </header>
 
       {/* ===================================================================== */}
-      {/* SCENE 1: OPENING AMBIENT WALLPAPER + LIVE QR & COUNTER                */}
+      {/* SCENE 1: OPENING AMBIENT WALLPAPER + GIANT QR & COUNTER               */}
       {/* ===================================================================== */}
       {scene === 'SCENE_1_OPENING' && (
-        <section className="flex-1 zion-night-canvas relative flex items-center justify-center p-6 sm:p-12 overflow-hidden">
-          <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-20">
-            <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
-              <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full brand-gold-badge text-xs sm:text-sm font-black tracking-wide">
+        <section className="flex-1 zion-night-canvas relative flex items-center justify-center p-6 sm:p-14 overflow-hidden">
+          <div className="max-w-[90vw] 2xl:max-w-[1540px] w-full grid grid-cols-1 lg:grid-cols-12 gap-10 items-center relative z-20">
+            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+              <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-sm sm:text-base font-black tracking-wide">
                 <Sparkles className="w-4 h-4" />
                 2026 YEAR-END ZION NIGHT · 거제교회
               </span>
 
-              <h1 className="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight leading-[1.12]">
+              <h1 className="text-5xl sm:text-7xl xl:text-8xl font-black tracking-tight leading-[1.1]">
                 별빛으로 수놓는
                 <br />
                 <span className="text-gold-gradient">신 43년 시온의 밤</span>
               </h1>
 
-              <p className="text-base sm:text-xl text-blue-100/90 leading-relaxed font-medium max-w-xl mx-auto lg:mx-0">
+              <p className="text-lg sm:text-2xl text-blue-100/90 leading-relaxed font-medium max-w-2xl mx-auto lg:mx-0">
                 스마트폰으로 화면의 QR코드를 스캔해
                 <br />
                 <strong>올해의 감사 한마디 등불</strong>과 <strong>{yearLabel} 예상 표어</strong>를 남겨주세요!
               </p>
 
-              <div className="inline-flex items-center gap-4 bg-[#011538]/75 backdrop-blur-md border border-[#fde9a7]/35 rounded-2xl px-6 py-4">
+              <div className="inline-flex items-center gap-6 bg-[#011538]/75 backdrop-blur-md border border-[#fde9a7]/35 rounded-3xl px-8 py-5">
                 <div>
-                  <span className="text-xs font-bold text-blue-200 block">실시간 참여 성도</span>
-                  <strong className="text-2xl sm:text-3xl font-black text-[#fde9a7]">
+                  <span className="text-xs sm:text-sm font-bold text-blue-200 block">실시간 참여 성도</span>
+                  <strong className="text-3xl sm:text-4xl font-black text-[#fde9a7]">
                     {participants.length}명 참여 중
                   </strong>
                 </div>
-                <div className="w-px h-10 bg-white/15" />
+                <div className="w-px h-12 bg-white/15" />
                 <div>
-                  <span className="text-xs font-bold text-blue-200 block">입력 마감 시각</span>
-                  <strong className="text-xl sm:text-2xl font-black text-white">23:55 마감</strong>
+                  <span className="text-xs sm:text-sm font-bold text-blue-200 block">입력 마감 시각</span>
+                  <strong className="text-2xl sm:text-3xl font-black text-white">23:55 마감</strong>
                 </div>
               </div>
             </div>
 
-            {/* Large Scan QR Card for Sanctuary Audience */}
             <div className="lg:col-span-5 flex justify-center">
-              <div className="bg-white/95 text-[#0b1933] rounded-[2.25rem] p-6 sm:p-8 shadow-[0_24px_60px_rgba(0,0,0,0.55)] border-2 border-[#f2c75c] text-center space-y-3 max-w-sm w-full">
-                <span className="inline-block px-3.5 py-1 rounded-full bg-[#eef3fb] text-[#03317b] font-extrabold text-xs">
+              <div className="bg-white/95 text-[#0b1933] rounded-[2.5rem] p-8 sm:p-10 shadow-[0_28px_70px_rgba(0,0,0,0.6)] border-2 border-[#f2c75c] text-center space-y-4 max-w-md w-full">
+                <span className="inline-block px-4 py-1.5 rounded-full bg-[#eef3fb] text-[#03317b] font-extrabold text-sm">
                   📱 카메라로 스캔하여 바로 입장
                 </span>
                 {qrDataUrl && (
                   <img
                     src={qrDataUrl}
                     alt="현장 참여 QR코드"
-                    className="w-52 sm:w-60 h-auto mx-auto rounded-2xl"
+                    className="w-60 sm:w-72 h-auto mx-auto rounded-2xl"
                   />
                 )}
-                <p className="font-extrabold text-sm sm:text-base text-[#03317b]">
+                <p className="font-extrabold text-base sm:text-lg text-[#03317b]">
                   1인 1회 확정 · 송구영신예배 현장 시상
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Left & Right Giant Mascots */}
           <img
             src={CHEONGRANGI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden xl:block pointer-events-none absolute -bottom-6 left-4 h-72 w-auto opacity-95 drop-shadow-2xl z-10 mascot-bob"
+            className="hidden xl:block pointer-events-none absolute -bottom-6 left-6 h-80 w-auto opacity-95 drop-shadow-2xl z-10 mascot-bob"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden xl:block pointer-events-none absolute -bottom-6 right-4 h-72 w-auto opacity-95 drop-shadow-2xl z-10 mascot-bob"
+            className="hidden xl:block pointer-events-none absolute -bottom-6 right-6 h-80 w-auto opacity-95 drop-shadow-2xl z-10 mascot-bob"
             style={{ animationDelay: '1.1s' }}
           />
         </section>
       )}
 
       {/* ===================================================================== */}
-      {/* SCENE 2: LIVE FLOATING LANTERN WALL WITH AUTO-SPOTLIGHT               */}
+      {/* SCENE 2: 5-SEC SEQUENTIAL ARRIVAL QUEUE <-> FULL ALL-LANTERNS VIEW    */}
       {/* ===================================================================== */}
       {scene === 'SCENE_2_LANTERN_WALL' && (
         <section className="flex-1 zion-night-canvas relative flex flex-col justify-between p-5 sm:p-8 overflow-hidden">
-          {/* Top Subtle Background Title + Operator Mini Trigger */}
-          <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 max-w-7xl mx-auto w-full">
-            <div>
-              <span className="text-xs font-extrabold tracking-widest text-[#fde9a7] uppercase">
-                LIVE MESSAGE LANTERNS · 총 {visibleMessages.length}개의 등불
-              </span>
-              <h1 className="font-jua text-2xl sm:text-4xl text-white">
-                거제교회 한 해를 돌아보며 <span className="text-gold-gradient">한마디!</span>
-              </h1>
+          {/* Top Bar */}
+          <div className="relative z-20 flex flex-wrap items-center justify-between gap-3 max-w-[94vw] mx-auto w-full">
+            <div className="flex items-center gap-4">
+              <div>
+                <span className="text-xs font-extrabold tracking-widest text-[#fde9a7] uppercase block">
+                  {activeArrival
+                    ? `🏮 새 등불 도착 클로즈업 중 (대기열 ${arrivalQueue.length}건 남음)`
+                    : `✨ 전체 등불 파노라마 모드 (총 ${visibleMessages.length}건 게시 중)`}
+                </span>
+                <h1 className="font-jua text-2xl sm:text-4xl text-white">
+                  거제교회 한 해를 돌아보며 <span className="text-gold-gradient">한마디!</span>
+                </h1>
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={triggerNewLanternArrival}
-                className="px-3.5 py-2 rounded-xl brand-gold-btn text-xs font-extrabold cursor-pointer"
+                onClick={() => simulateIncomingLanterns(1)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl brand-gold-btn text-xs font-extrabold cursor-pointer"
               >
-                ✨ 새 등불 도착 연출 시연
+                <PlusCircle className="w-3.5 h-3.5" />새 등불 1건 도착 시연 (5초)
               </button>
               <button
                 type="button"
-                onClick={() => setAutoSpotlight((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/12 hover:bg-white/20 border border-white/20 text-xs font-bold text-white cursor-pointer"
+                onClick={() => simulateIncomingLanterns(3)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/14 hover:bg-white/22 border border-[#fde9a7]/45 text-xs font-extrabold text-[#fde9a7] cursor-pointer"
               >
-                {autoSpotlight ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-                {autoSpotlight ? '자동 클로즈업 중' : '일시정지됨'}
+                <Sparkles className="w-3.5 h-3.5" />
+                3건 연속 도착 시연 (5초×3 순차 후 전체화면 복귀)
               </button>
             </div>
           </div>
 
-          {/* Center Spotlighted Lantern Card + Background Cloud */}
-          <div className="relative flex-1 flex items-center justify-center my-4">
-            {/* Ambient Background Mini Cards Grid */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3.5 opacity-35 scale-95 pointer-events-none max-w-7xl w-full">
-              {visibleMessages.slice(0, 18).map((p) => {
+          {/* MAIN BODY: Full All-Lanterns Panorama View (Dims softly ONLY while a newly arrived message is playing its 5s spotlight!) */}
+          <div className="relative flex-1 flex items-center justify-center my-3 max-w-[95vw] mx-auto w-full">
+            <div
+              className={`w-full grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3.5 transition-all duration-500 ${
+                activeArrival ? 'opacity-20 scale-[0.98] blur-[2px]' : 'opacity-100 scale-100'
+              }`}
+            >
+              {visibleMessages.slice(0, 24).map((p) => {
                 const m = p.message!;
                 const th = STICKER_THEMES[m.theme] || STICKER_THEMES.butter;
                 const fn = STICKER_FONTS[m.font] || STICKER_FONTS.gaegu;
                 return (
-                  <div
+                  <article
                     key={p.id}
-                    className={`p-3 rounded-xl border ${th.cardBg} ${th.cardBorder} min-h-[105px] flex flex-col justify-between`}
+                    className={`p-3.5 rounded-2xl border-2 shadow-lg ${th.cardBg} ${th.cardBorder} min-h-[126px] flex flex-col justify-between`}
                   >
-                    <p className={`${fn.className} text-sm ${th.textColor} line-clamp-2 text-center`}>
+                    <p
+                      className={`${fn.className} text-base sm:text-lg leading-snug ${th.textColor} text-center my-auto`}
+                    >
                       {m.editedText ?? m.text}
                     </p>
-                    <span className={`${fn.className} text-xs ${th.subTextColor} text-right`}>
+                    <span className={`${fn.className} text-xs sm:text-sm ${th.subTextColor} text-right mt-2`}>
                       - {p.department} {p.name}
                     </span>
-                  </div>
+                  </article>
                 );
               })}
             </div>
 
-            {/* Foreground Featured Spotlight Lantern Card! */}
-            {visibleMessages[spotlightIdx] && (() => {
-              const p = visibleMessages[spotlightIdx];
-              const m = p.message!;
+            {/* 5.0-SECOND SEQUENTIAL NEW ARRIVAL SPOTLIGHT OVERLAY */}
+            {activeArrival && activeArrival.message && (() => {
+              const m = activeArrival.message;
               const th = STICKER_THEMES[m.theme] || STICKER_THEMES.butter;
               const fn = STICKER_FONTS[m.font] || STICKER_FONTS.gaegu;
+              const remainSec = Math.max(0, (5000 - arrivalProgressMs) / 1000);
 
               return (
                 <div
-                  key={`${p.id}-${spotlightIdx}`}
-                  className={`absolute z-30 max-w-xl w-[92%] rounded-[2rem] p-6 sm:p-9 border-3 shadow-[0_24px_80px_rgba(0,0,0,0.75),0_0_60px_rgba(253,233,167,0.38)] transition-all duration-500 ${
-                    th.cardBg
-                  } ${th.cardBorder} ${newArrivalFlash ? 'scale-105 ring-4 ring-[#fde9a7]' : 'scale-100'}`}
+                  key={`${activeArrival.id}-${arrivalQueue.length}`}
+                  className="absolute inset-0 z-30 flex items-center justify-center p-4"
                 >
-                  {newArrivalFlash && (
-                    <span className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full brand-gold-badge text-xs font-black shadow-lg">
-                      🏮 방금 새로운 감사 등불이 떠올랐습니다!
-                    </span>
-                  )}
-                  <img
-                    src={CHEONGSUNI_PEEK_SRC}
-                    alt=""
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-14 right-8 h-20 w-auto drop-shadow-lg"
-                  />
+                  <div
+                    className={`relative max-w-3xl w-full rounded-[2.5rem] p-8 sm:p-12 border-4 shadow-[0_30px_90px_rgba(0,0,0,0.8),0_0_80px_rgba(253,233,167,0.45)] ${th.cardBg} ${th.cardBorder}`}
+                  >
+                    <div className="absolute -top-5 left-1/2 -translate-x-1/2 px-5 py-1.5 rounded-full brand-gold-badge text-sm font-black shadow-xl flex items-center gap-2 whitespace-nowrap">
+                      <span>🏮 방금 도착한 따뜻한 한마디 등불!</span>
+                      <span className="px-2 py-0.5 rounded-full bg-[#03317b] text-[#fde9a7] text-xs tabular-nums">
+                        {remainSec.toFixed(1)}s
+                      </span>
+                      {arrivalQueue.length > 0 && (
+                        <span className="text-xs font-extrabold opacity-80">
+                          (다음 대기 {arrivalQueue.length}건)
+                        </span>
+                      )}
+                    </div>
 
-                  <div className={`rounded-2xl border ${th.innerBorder} p-6 sm:p-8 space-y-5`}>
-                    <p
-                      className={`${fn.className} text-2xl sm:text-4xl leading-snug ${th.textColor} text-center`}
-                    >
-                      “{m.editedText ?? m.text}”
-                    </p>
-                    <p
-                      className={`${fn.className} text-lg sm:text-2xl ${th.subTextColor} text-right`}
-                    >
-                      - {p.department} {p.name}
-                    </p>
+                    <img
+                      src={CHEONGSUNI_PEEK_SRC}
+                      alt=""
+                      aria-hidden="true"
+                      className="pointer-events-none absolute -top-16 right-10 h-24 w-auto drop-shadow-xl"
+                    />
+
+                    <div className={`rounded-3xl border-2 ${th.innerBorder} p-8 sm:p-12 space-y-6`}>
+                      <p
+                        className={`${fn.className} text-3xl sm:text-5xl leading-snug ${th.textColor} text-center`}
+                      >
+                        “{m.editedText ?? m.text}”
+                      </p>
+                      <p
+                        className={`${fn.className} text-xl sm:text-3xl ${th.subTextColor} text-right`}
+                      >
+                        - {activeArrival.department} {activeArrival.name}
+                      </p>
+                    </div>
+
+                    {/* 5-Second Countdown Bar */}
+                    <div className="mt-5 h-2 w-full rounded-full bg-black/10 overflow-hidden">
+                      <div
+                        className="h-full bg-[#03317b] transition-none"
+                        style={{ width: `${Math.max(0, 100 - (arrivalProgressMs / 5000) * 100)}%` }}
+                      />
+                    </div>
                   </div>
                 </div>
               );
@@ -469,23 +700,22 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* SCENE 3: HIGH-SCORE MOTTO WHIRLWIND / SLOT CHARACTER AWARD SHOW       */}
+      {/* SCENE 3: GIANT ARENA SCORE AWARD + FULLSCREEN 1ST PLACE EXPLOSION!    */}
       {/* ===================================================================== */}
       {scene === 'SCENE_3_SCORE_AWARD' && (
-        <section className="flex-1 zion-night-canvas relative flex flex-col justify-between p-5 sm:p-8 overflow-hidden">
+        <section className="flex-1 zion-night-canvas relative flex flex-col justify-between p-6 sm:p-10 overflow-hidden">
           {/* Top Award Control Header */}
-          <div className="max-w-6xl mx-auto w-full flex flex-wrap items-center justify-between gap-3 relative z-20">
+          <div className="max-w-[92vw] 2xl:max-w-[1560px] mx-auto w-full flex flex-wrap items-center justify-between gap-3 relative z-20">
             <div>
-              <span className="text-xs font-extrabold text-[#fde9a7] tracking-wider uppercase">
+              <span className="text-xs sm:text-sm font-extrabold text-[#fde9a7] tracking-wider uppercase">
                 OFFICIAL MOTTO AWARD · {yearLabel} 공식 표어: “{officialAnswer}”
               </span>
-              <h1 className="text-2xl sm:text-4xl font-black text-white mt-0.5">
+              <h1 className="text-3xl sm:text-5xl font-black text-white mt-0.5">
                 {yearLabel} 표어를 맞춰라! <span className="text-gold-gradient">영광의 수상자 발표</span>
               </h1>
             </div>
 
-            {/* Configurable Winner Cutoff Selector (회의 결과에 맞춰 조정 가능!) */}
-            <div className="flex items-center gap-2 bg-[#011538]/80 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-white/15">
+            <div className="flex items-center gap-2 bg-[#011538]/80 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/15">
               <span className="text-xs font-bold text-blue-200">시상 인원:</span>
               {[1, 3, 5, 10].map((n) => (
                 <button
@@ -495,7 +725,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                     setAwardCutoffCount(n);
                     resetScene3(n);
                   }}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                  className={`px-3 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
                     awardCutoffCount === n
                       ? 'brand-gold-badge'
                       : 'text-blue-100 hover:bg-white/10'
@@ -510,40 +740,67 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-blue-200 cursor-pointer ml-1"
                 aria-label="시상 연출 초기화"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
+                <RotateCcw className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          {/* Main Center Slot / Character Draw Stage */}
-          <div className="max-w-5xl mx-auto w-full my-auto py-6 relative z-20">
-            <div className="brand-royal-hero rounded-[2.5rem] p-7 sm:p-12 text-center relative overflow-hidden min-h-[320px] flex flex-col items-center justify-center">
+          {/* FULL-SCREEN 1ST PLACE GOLDEN SUPERNOVA EXPLOSION TAKEOVER! */}
+          {drawPhase === 'CHAMPION_EXPLOSION' && (
+            <div className="fixed inset-0 z-40 bg-[#01112e]/95 flex flex-col items-center justify-center text-center p-8 overflow-hidden">
+              {/* Rotating Giant Golden Sunburst Rays */}
+              <div
+                aria-hidden="true"
+                className="absolute w-[180vmax] h-[180vmax] opacity-30 animate-[spin_14s_linear_infinite]"
+                style={{
+                  background:
+                    'repeating-conic-gradient(from 0deg, rgba(253,233,167,0.45) 0deg 10deg, transparent 10deg 24deg)',
+                }}
+              />
+              <div className="relative z-20 space-y-6 animate-bounce">
+                <span className="inline-block px-7 py-2.5 rounded-full brand-gold-badge text-xl sm:text-3xl font-black tracking-widest shadow-2xl">
+                  👑 GRAND CHAMPION · 영광의 1위 탄생!! 👑
+                </span>
+                <h2 className="text-6xl sm:text-9xl font-black text-gold-gradient drop-shadow-[0_10px_40px_rgba(253,233,167,0.65)]">
+                  100점 만점 주인공!
+                </h2>
+              </div>
+              <div className="relative z-20 flex items-center justify-center gap-12 mt-6">
+                <img src={CHEONGRANGI_AWARD_SRC} alt="" className="h-56 sm:h-72 w-auto drop-shadow-2xl" />
+                <img src={CHEONGSUNI_SRC} alt="" className="h-56 sm:h-72 w-auto drop-shadow-2xl" />
+              </div>
+            </div>
+          )}
+
+          {/* Giant Arena Stage Card for PC / Projector */}
+          <div className="max-w-[90vw] 2xl:max-w-[1480px] mx-auto w-full my-auto py-4 relative z-20">
+            <div className="brand-royal-hero rounded-[3rem] p-8 sm:p-14 xl:p-16 text-center relative overflow-hidden min-h-[420px] xl:min-h-[490px] flex flex-col items-center justify-center">
               {drawPhase === 'IDLE' && (
-                <div className="space-y-4 max-w-lg mx-auto relative z-20">
-                  <span className="inline-block px-4 py-1 rounded-full brand-gold-badge text-xs font-black">
+                <div className="space-y-5 max-w-3xl mx-auto relative z-20">
+                  <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-sm font-black">
                     READY TO ANNOUNCE
                   </span>
-                  <h2 className="text-2xl sm:text-4xl font-black text-white leading-tight">
+                  <h2 className="text-4xl sm:text-6xl xl:text-7xl font-black text-white leading-tight">
                     총 <span className="text-[#fde9a7]">{rankedEntries.length}개</span>의 예상 표어 중
                     <br />
-                    최고 득점 주인공을 뽑아볼까요?
+                    최고 득점 주인공을 발표합니다!
                   </h2>
-                  <p className="text-xs sm:text-sm text-blue-200">
-                    아래에서 발표할 등수 버튼을 누르면 수많은 표어들이 회전한 뒤 수상자가 공개됩니다!
+                  <p className="text-base sm:text-xl text-blue-200 font-medium">
+                    아래 등수 발표 버튼을 누르면 표어 슬롯 회전 후 영광의 주인공이 대형 화면에 공개됩니다.
                   </p>
                 </div>
               )}
 
               {drawPhase === 'ROLLING' && rankedEntries[rollingMottoIdx] && (
-                <div className="space-y-4 max-w-2xl mx-auto relative z-20">
-                  <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-400 text-slate-950 font-black text-sm animate-bounce">
+                <div className="space-y-6 max-w-4xl w-full mx-auto relative z-20">
+                  <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-amber-400 text-slate-950 font-black text-base sm:text-xl animate-bounce">
                     🥁 두구두구... {topWinners[currentTargetIdx]?.rank}위 주인공 검색 중!!
                   </span>
-                  <div className="bg-[#011230]/85 border-2 border-[#fde9a7] rounded-3xl px-8 py-7 shadow-2xl">
-                    <p className="font-jua text-2xl sm:text-4xl text-[#fde9a7] tracking-wide">
+                  <div className="bg-[#011230]/90 border-3 border-[#fde9a7] rounded-[2.25rem] px-10 py-12 shadow-2xl">
+                    <p className="font-jua text-4xl sm:text-6xl xl:text-7xl text-[#fde9a7] tracking-wide">
                       “{rankedEntries[rollingMottoIdx].mottoText}”
                     </p>
-                    <p className="text-sm text-blue-200 mt-2 font-bold">
+                    <p className="text-lg sm:text-2xl text-blue-200 mt-4 font-bold">
                       {rankedEntries[rollingMottoIdx].department} · ???
                     </p>
                   </div>
@@ -552,39 +809,50 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
 
               {drawPhase === 'REVEALED' && topWinners[currentTargetIdx] && (() => {
                 const w = topWinners[currentTargetIdx];
-                const medal = w.rank === 1 ? '🥇' : w.rank === 2 ? '🥈' : w.rank === 3 ? '🥉' : '🏅';
+                const isFirst = w.rank === 1;
+                const medal = isFirst ? '🥇' : w.rank === 2 ? '🥈' : w.rank === 3 ? '🥉' : '🏅';
                 return (
-                  <div className="space-y-4 max-w-2xl mx-auto relative z-20">
-                    <div className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full brand-gold-badge text-sm sm:text-base font-black shadow-lg">
-                      {medal} 축하합니다! {w.isTied ? `공동 ${w.rank}위` : `영광의 ${w.rank}위`} ({w.score.total}점)
+                  <div className="space-y-6 max-w-4xl w-full mx-auto relative z-20">
+                    <div
+                      className={`inline-flex items-center gap-2 px-7 py-2.5 rounded-full brand-gold-badge font-black shadow-2xl ${
+                        isFirst ? 'text-lg sm:text-2xl scale-105' : 'text-base sm:text-xl'
+                      }`}
+                    >
+                      {medal} 축하합니다! {w.isTied ? `공동 ${w.rank}위` : `영광의 ${w.rank}위`} ·{' '}
+                      {w.score.total}점
                     </div>
 
-                    <div className="bg-white text-[#0b1933] rounded-3xl p-6 sm:p-8 shadow-[0_20px_60px_rgba(0,0,0,0.5)] border-2 border-[#f2c75c] space-y-2">
-                      <div className="flex items-center justify-center gap-2">
-                        <span className="px-3 py-1 rounded-full bg-[#03317b] text-[#fde9a7] text-sm font-extrabold">
+                    <div
+                      className={`bg-white text-[#0b1933] rounded-[2.5rem] p-8 sm:p-12 xl:p-14 shadow-[0_28px_80px_rgba(0,0,0,0.65)] border-4 ${
+                        isFirst ? 'border-[#f2c75c] ring-8 ring-[#fde9a7]/35' : 'border-[#e5b446]'
+                      } space-y-4`}
+                    >
+                      <div className="flex items-center justify-center gap-3 flex-wrap">
+                        <span className="px-5 py-1.5 rounded-full bg-[#03317b] text-[#fde9a7] text-lg sm:text-2xl font-extrabold">
                           {w.department}
                         </span>
-                        <strong className="text-2xl sm:text-4xl font-black text-[#0b1933]">
+                        <strong className="text-4xl sm:text-6xl xl:text-7xl font-black text-[#0b1933]">
                           {w.name} 성도님
                         </strong>
                       </div>
-                      <p className="font-jua text-2xl sm:text-4xl text-[#03317b] pt-2">
+                      <p className="font-jua text-3xl sm:text-5xl xl:text-6xl text-[#03317b] pt-2">
                         “{w.mottoText}”
                       </p>
-                      <p className="text-xs sm:text-sm text-slate-500 font-bold pt-1">
-                        핵심어 {w.score.keywordScore} · 어순 {w.score.orderScore} · 조사 {w.score.particleScore} · 띄어쓰기 {w.score.spacingScore}
+                      <p className="text-sm sm:text-lg text-slate-500 font-extrabold pt-2">
+                        핵심어 {w.score.keywordScore}/45 · 어순 {w.score.orderScore}/25 · 조사{' '}
+                        {w.score.particleScore}/15 · 띄어쓰기 {w.score.spacingScore}/15
                       </p>
                     </div>
                   </div>
                 );
               })()}
 
-              {/* Animated Stage Mascots */}
+              {/* Giant Flanking 2D Mascots */}
               <img
                 src={CHEONGRANGI_AWARD_SRC}
                 alt=""
                 aria-hidden="true"
-                className={`hidden sm:block pointer-events-none absolute -bottom-4 left-4 h-44 w-auto drop-shadow-2xl z-10 ${
+                className={`hidden lg:block pointer-events-none absolute -bottom-5 left-5 h-60 xl:h-72 w-auto drop-shadow-2xl z-10 ${
                   drawPhase === 'ROLLING' ? 'animate-bounce' : 'mascot-bob'
                 }`}
               />
@@ -592,14 +860,14 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 src={CHEONGSUNI_SRC}
                 alt=""
                 aria-hidden="true"
-                className={`hidden sm:block pointer-events-none absolute -bottom-4 right-4 h-44 w-auto drop-shadow-2xl z-10 ${
+                className={`hidden lg:block pointer-events-none absolute -bottom-5 right-5 h-60 xl:h-72 w-auto drop-shadow-2xl z-10 ${
                   drawPhase === 'ROLLING' ? 'animate-bounce' : 'mascot-bob'
                 }`}
               />
             </div>
 
-            {/* Trigger Buttons for Each Winner Slot (e.g. 3위 -> 2위 -> 1위 역순 발표!) */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+            {/* Bottom Winner Trigger Bar */}
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               {[...topWinners]
                 .map((w, idx) => ({ w, idx }))
                 .reverse()
@@ -609,18 +877,18 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                     <button
                       key={w.participantId}
                       type="button"
-                      disabled={drawPhase === 'ROLLING'}
+                      disabled={drawPhase === 'ROLLING' || drawPhase === 'CHAMPION_EXPLOSION'}
                       onClick={() => startSlotDraw(idx)}
-                      className={`px-5 py-3 rounded-2xl font-extrabold text-sm transition cursor-pointer ${
+                      className={`px-6 py-3.5 rounded-2xl font-extrabold text-sm sm:text-base transition cursor-pointer ${
                         isDone
                           ? 'bg-white/15 text-[#fde9a7] border border-[#fde9a7]/50'
-                          : idx === 0
-                          ? 'brand-gold-btn text-base'
+                          : w.rank === 1
+                          ? 'brand-gold-btn text-base sm:text-lg px-8'
                           : 'brand-royal-btn'
                       }`}
                     >
                       {isDone
-                        ? `✓ ${idx + 1}번째 (${w.name})`
+                        ? `✓ ${w.rank}위 (${w.name})`
                         : `🎬 ${w.isTied ? `공동 ${w.rank}위` : `${w.rank}위`} 추첨 발표!`}
                     </button>
                   );
@@ -631,51 +899,49 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* SCENE 4: ELECTION BROADCAST STYLE POPULAR / WACKY MOTTO RACE!         */}
+      {/* SCENE 4: LIVE CHART RANKING RACE (화제·이색 표어 실시간 랭킹 레이스)    */}
       {/* ===================================================================== */}
-      {scene === 'SCENE_4_ELECTION_RACE' && (
-        <section className="flex-1 bg-gradient-to-b from-[#040d21] via-[#07193d] to-[#040d21] relative flex flex-col justify-between p-4 sm:p-7 overflow-hidden">
-          {/* Broadcast Election Header */}
-          <div className="max-w-6xl mx-auto w-full bg-[#0a1e47]/90 border border-[#f2c75c]/45 rounded-3xl p-4 sm:px-6 flex flex-wrap items-center justify-between gap-4 shadow-2xl">
-            <div className="flex items-center gap-3.5">
-              <div className="px-3.5 py-2 rounded-2xl bg-rose-600 text-white font-black text-xs sm:text-sm tracking-wider flex items-center gap-1.5 shadow-lg">
+      {scene === 'SCENE_4_RANKING_RACE' && (
+        <section className="flex-1 bg-gradient-to-b from-[#040d21] via-[#07193d] to-[#040d21] relative flex flex-col justify-between p-5 sm:p-8 overflow-hidden">
+          {/* Chart Show Live Header (Zero "개표/투표" terminology!) */}
+          <div className="max-w-[92vw] 2xl:max-w-[1560px] mx-auto w-full bg-[#0a1e47]/90 border border-[#f2c75c]/45 rounded-3xl p-5 sm:px-7 flex flex-wrap items-center justify-between gap-4 shadow-2xl">
+            <div className="flex items-center gap-4">
+              <div className="px-4 py-2 rounded-2xl bg-rose-600 text-white font-black text-xs sm:text-sm tracking-wider flex items-center gap-1.5 shadow-lg">
                 <Tv className="w-4 h-4" />
-                개표방송 LIVE
+                RANKING SHOW LIVE
               </div>
               <div>
-                <h1 className="text-lg sm:text-2xl font-black text-white">
-                  성도 공감 <span className="text-gold-gradient">인기·이색 표어 특별상</span> 실시간 개표 현황
+                <h1 className="text-xl sm:text-3xl font-black text-white">
+                  시온의 밤 깜짝 코너 · <span className="text-gold-gradient">화제 & 센스 표어 실시간 랭킹 레이스</span>
                 </h1>
-                <p className="text-xs text-blue-200 font-medium">
-                  카드를 클릭하면 강사님 즉석 호명용 대형 스포트라이트 창이 열립니다
+                <p className="text-xs sm:text-sm text-blue-200 font-medium">
+                  [사전 비공개 깜짝 시상] 카드를 클릭하면 단상 호명용 대형 스포트라이트가 켜집니다
                 </p>
               </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
-              {/* Configurable Cutoff Selector */}
-              <div className="flex items-center gap-1.5 bg-[#041029] px-3 py-1.5 rounded-xl border border-white/10">
-                <span className="text-[11px] font-bold text-blue-200">당선권:</span>
+              <div className="flex items-center gap-1.5 bg-[#041029] px-3.5 py-2 rounded-xl border border-white/10">
+                <span className="text-xs font-bold text-blue-200">수상권 인원:</span>
                 {[3, 5, 7].map((cnt) => (
                   <button
                     key={cnt}
                     type="button"
-                    onClick={() => setElectionCutoff(cnt)}
-                    className={`px-2 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
-                      electionCutoff === cnt
+                    onClick={() => setRaceCutoff(cnt)}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-extrabold cursor-pointer ${
+                      raceCutoff === cnt
                         ? 'brand-gold-badge'
                         : 'text-blue-200 hover:bg-white/10'
                     }`}
                   >
-                    상위 {cnt}명
+                    TOP {cnt}
                   </button>
                 ))}
               </div>
 
-              {/* Counting Gauge */}
-              <div className="bg-[#041029] px-4 py-1.5 rounded-xl border border-[#fde9a7]/35 text-right min-w-[7.5rem]">
-                <span className="text-[10px] font-bold text-blue-300 block">실시간 개표율</span>
-                <strong className="text-lg sm:text-xl font-black text-[#fde9a7] tabular-nums">
+              <div className="bg-[#041029] px-4 py-1.5 rounded-xl border border-[#fde9a7]/35 text-right min-w-[8rem]">
+                <span className="text-[10px] font-bold text-blue-300 block">실시간 집계 진행률</span>
+                <strong className="text-xl sm:text-2xl font-black text-[#fde9a7] tabular-nums">
                   {countingPct.toFixed(1)}%
                 </strong>
               </div>
@@ -686,45 +952,45 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                   setCountingPct(0);
                   setRaceRunning(true);
                 }}
-                className="px-4 py-2.5 rounded-2xl brand-gold-btn font-black text-xs sm:text-sm cursor-pointer"
+                className="px-5 py-3 rounded-2xl brand-gold-btn font-black text-sm cursor-pointer"
               >
-                🗳️ {countingPct > 0 ? '개표 레이스 다시 시작!' : '개표 레이스 시작!'}
+                🔥 {countingPct > 0 ? '랭킹 레이스 다시 시작!' : '실시간 랭킹 레이스 시작!'}
               </button>
             </div>
           </div>
 
-          {/* Animated Overtaking Election Bar Chart Race */}
-          <div className="max-w-6xl mx-auto w-full my-auto py-4 space-y-2.5">
-            {liveElectionStandings.map((cand, idx) => {
+          {/* Animated Overtaking Ranking Bar Chart */}
+          <div className="max-w-[92vw] 2xl:max-w-[1560px] mx-auto w-full my-auto py-4 space-y-2.5">
+            {liveRaceStandings.map((cand, idx) => {
               const rank = idx + 1;
-              const inWinnerZone = rank <= electionCutoff;
+              const inWinnerZone = rank <= raceCutoff;
               const isConfirmed = countingPct >= 100 && inWinnerZone;
               const widthPct =
                 countingPct === 0
                   ? 8
-                  : Math.max(12, Math.min(100, (cand.currentVotes / maxElectionVotes) * 100));
+                  : Math.max(12, Math.min(100, (cand.currentPoints / maxRacePoints) * 100));
               const isCloseBattle =
                 countingPct > 10 &&
                 countingPct < 100 &&
                 idx > 0 &&
-                Math.abs(liveElectionStandings[idx - 1].currentVotes - cand.currentVotes) <= 4;
+                Math.abs(liveRaceStandings[idx - 1].currentPoints - cand.currentPoints) <= 4;
 
               return (
                 <React.Fragment key={cand.participantId}>
-                  {idx === electionCutoff && (
+                  {idx === raceCutoff && (
                     <div className="flex items-center gap-3 py-1">
-                      <div className="flex-1 border-t border-dashed border-rose-400/60" />
-                      <span className="text-[11px] font-black text-rose-300 px-3 py-0.5 rounded-full bg-rose-950/80 border border-rose-400/40">
-                        ▲ 특별상 당선권 커트라인 (상위 {electionCutoff}명) ▲
+                      <div className="flex-1 border-t border-dashed border-amber-400/60" />
+                      <span className="text-xs font-black text-[#fde9a7] px-4 py-0.5 rounded-full bg-[#091e47] border border-[#fde9a7]/40">
+                        ▲ 특별 시상권 커트라인 (TOP {raceCutoff}) ▲
                       </span>
-                      <div className="flex-1 border-t border-dashed border-rose-400/60" />
+                      <div className="flex-1 border-t border-dashed border-amber-400/60" />
                     </div>
                   )}
 
                   <button
                     type="button"
-                    onClick={() => setSpotlightFunnyEntry(cand)}
-                    className={`w-full text-left rounded-2xl p-3 sm:px-5 border transition-all duration-300 cursor-pointer relative overflow-hidden ${
+                    onClick={() => setSpotlightEntry(cand)}
+                    className={`w-full text-left rounded-2xl p-3.5 sm:px-6 border transition-all duration-300 cursor-pointer relative overflow-hidden ${
                       isConfirmed
                         ? 'bg-[#0d275c] border-[#f2c75c] ring-2 ring-[#f2c75c]/50'
                         : inWinnerZone
@@ -732,11 +998,10 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                         : 'bg-[#06132e]/80 border-white/10 opacity-80 hover:opacity-100'
                     }`}
                   >
-                    {/* Animated Election Progress Bar Background */}
                     <div
                       className={`absolute inset-y-0 left-0 transition-all duration-300 ${
                         rank === 1
-                          ? 'bg-gradient-to-r from-[#03317b] via-[#0b4eb8] to-[#d89f26]/55'
+                          ? 'bg-gradient-to-r from-[#03317b] via-[#0b4eb8] to-[#d89f26]/65'
                           : inWinnerZone
                           ? 'bg-gradient-to-r from-[#03317b]/90 to-[#0847a6]/60'
                           : 'bg-white/6'
@@ -744,10 +1009,10 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                       style={{ width: `${widthPct}%` }}
                     />
 
-                    <div className="relative z-10 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
+                    <div className="relative z-10 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-4 min-w-0">
                         <span
-                          className={`w-9 h-9 rounded-xl font-black text-sm flex items-center justify-center shrink-0 ${
+                          className={`w-10 h-10 rounded-xl font-black text-base flex items-center justify-center shrink-0 ${
                             rank === 1
                               ? 'brand-gold-badge'
                               : inWinnerZone
@@ -760,31 +1025,31 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
 
                         <div className="min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-extrabold text-[#fde9a7]">
+                            <span className="text-xs sm:text-sm font-extrabold text-[#fde9a7]">
                               {cand.department} · {cand.name}
                             </span>
                             {isCloseBattle && (
-                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black animate-pulse">
-                                <Flame className="w-3 h-3" /> 초접전 역전중!
+                              <span className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black animate-pulse">
+                                <Flame className="w-3.5 h-3.5" /> 순위 대역전 접전중!
                               </span>
                             )}
                             {isConfirmed && (
-                              <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black shadow">
-                                💮 특별상 유력·당선!
+                              <span className="px-3 py-0.5 rounded-full brand-gold-badge text-[11px] font-black">
+                                🏆 베스트 화제표어 선정!
                               </span>
                             )}
                           </div>
-                          <p className="font-jua text-base sm:text-2xl text-white truncate mt-0.5">
+                          <p className="font-jua text-lg sm:text-3xl text-white truncate mt-0.5">
                             “{cand.mottoText}”
                           </p>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <strong className="text-lg sm:text-2xl font-black text-[#fde9a7] tabular-nums">
-                          {countingPct === 0 ? '0' : cand.currentVotes}
+                        <strong className="text-xl sm:text-3xl font-black text-[#fde9a7] tabular-nums">
+                          {countingPct === 0 ? '0' : cand.currentPoints}
                         </strong>
-                        <span className="text-xs text-blue-200 block font-bold">공감지수</span>
+                        <span className="text-xs text-blue-200 block font-bold">화제지수</span>
                       </div>
                     </div>
                   </button>
@@ -793,60 +1058,62 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             })}
           </div>
 
-          {/* Bottom TV News Breaking Ticker */}
-          <div className="max-w-6xl mx-auto w-full bg-[#03112b] border border-white/15 rounded-2xl px-4 py-2.5 flex items-center gap-3 text-xs sm:text-sm">
-            <span className="px-2.5 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-xs shrink-0">
-              현장 속보
+          {/* Bottom Chart Show Ticker */}
+          <div className="max-w-[92vw] 2xl:max-w-[1560px] mx-auto w-full bg-[#03112b] border border-white/15 rounded-2xl px-5 py-3 flex items-center gap-3 text-xs sm:text-base">
+            <span className="px-3 py-0.5 rounded bg-amber-400 text-slate-950 font-black text-xs shrink-0">
+              실시간 중계
             </span>
             <p className="text-blue-100 font-bold truncate">
               {countingPct === 0
-                ? '개표 시작 버튼을 누르면 성도님들의 센스 공감 득표가 실시간으로 집계되며 순위 역전 드라마가 펼쳐집니다!'
+                ? '레이스 시작 버튼을 누르면 예상치 못한 화제의 표어들이 엎치락뒤치락 역전을 거듭하며 최종 베스트 순위가 공개됩니다!'
                 : countingPct < 100
-                ? `실시간 집계 중 (${countingPct.toFixed(0)}%) — 현재 1위 ‘${
-                    liveElectionStandings[0]?.mottoText ?? ''
-                  }’ (${liveElectionStandings[0]?.department} ${liveElectionStandings[0]?.name}) 선두 질주!`
-                : `개표 100% 완료! 상위 ${electionCutoff}명의 재치 만점 이색 표어 주인공이 결정되었습니다! 카드를 클릭해 크게 띄워 시상하세요.`}
+                ? `집계 진행 중 (${countingPct.toFixed(0)}%) — 현재 선두 ‘${
+                    liveRaceStandings[0]?.mottoText ?? ''
+                  }’ (${liveRaceStandings[0]?.department} ${liveRaceStandings[0]?.name}) 질주 중!`
+                : `집계 100% 완료! 영광의 1위 ‘${
+                    liveRaceStandings[0]?.mottoText ?? ''
+                  }’ 외 상위 ${raceCutoff}건 확정! 항목을 클릭하면 크게 확대됩니다.`}
             </p>
           </div>
 
-          {/* Pastor Instant Spotlight Overlay when clicking any funny motto */}
-          {spotlightFunnyEntry && (
+          {/* Giant Stage Spotlight Overlay */}
+          {spotlightEntry && (
             <div
-              onClick={() => setSpotlightFunnyEntry(null)}
-              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-6 cursor-pointer"
+              onClick={() => setSpotlightEntry(null)}
+              className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-6 cursor-pointer"
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="max-w-3xl w-full brand-royal-hero rounded-[2.5rem] p-8 sm:p-12 text-center relative overflow-hidden space-y-5 cursor-default"
+                className="max-w-5xl w-full brand-royal-hero rounded-[3rem] p-10 sm:p-16 text-center relative overflow-hidden space-y-6 cursor-default"
               >
-                <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full brand-gold-badge text-sm font-black">
-                  <Award className="w-4 h-4" /> 이색·인기 표어 특별상 스포트라이트
+                <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-base font-black">
+                  <Award className="w-5 h-5" /> 화제 · 센스 표어 깜짝 특별상
                 </span>
-                <p className="font-jua text-3xl sm:text-5xl text-white leading-snug py-2">
-                  “<span className="text-gold-gradient">{spotlightFunnyEntry.mottoText}</span>”
+                <p className="font-jua text-4xl sm:text-6xl xl:text-7xl text-white leading-snug py-3">
+                  “<span className="text-gold-gradient">{spotlightEntry.mottoText}</span>”
                 </p>
-                <div className="text-xl sm:text-3xl font-black text-[#fde9a7]">
-                  {spotlightFunnyEntry.department} · {spotlightFunnyEntry.name} 성도님
+                <div className="text-2xl sm:text-4xl font-black text-[#fde9a7]">
+                  {spotlightEntry.department} · {spotlightEntry.name} 성도님
                 </div>
                 <button
                   type="button"
-                  onClick={() => setSpotlightFunnyEntry(null)}
-                  className="mt-4 px-6 py-3 rounded-2xl bg-white/15 hover:bg-white/25 text-sm font-extrabold text-white cursor-pointer"
+                  onClick={() => setSpotlightEntry(null)}
+                  className="mt-4 px-7 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-base font-extrabold text-white cursor-pointer"
                 >
-                  개표 현황판으로 돌아가기
+                  랭킹 보드로 돌아가기
                 </button>
 
                 <img
                   src={CHEONGRANGI_AWARD_SRC}
                   alt=""
                   aria-hidden="true"
-                  className="hidden sm:block pointer-events-none absolute -bottom-4 left-4 h-40 w-auto"
+                  className="hidden sm:block pointer-events-none absolute -bottom-4 left-4 h-48 w-auto"
                 />
                 <img
                   src={CHEONGSUNI_SRC}
                   alt=""
                   aria-hidden="true"
-                  className="hidden sm:block pointer-events-none absolute -bottom-4 right-4 h-40 w-auto"
+                  className="hidden sm:block pointer-events-none absolute -bottom-4 right-4 h-48 w-auto"
                 />
               </div>
             </div>

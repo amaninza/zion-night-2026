@@ -186,13 +186,11 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <span className="text-gold-gradient">시온의 밤</span>이 열립니다
           </h1>
 
-          {/* Exact 3-line poetic break requested by user */}
-          <p className="text-blue-100/95 text-base sm:text-lg font-medium leading-relaxed mt-4">
+          {/* Clean 2-line poetic break at top */}
+          <p className="text-blue-100/95 text-base sm:text-xl font-medium leading-relaxed mt-4">
             청랑이·청순이와 함께 한 해의 감사를 등불로 띄우고
             <br />
             <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 표어</strong>를 맞춰보세요.
-            <br />
-            <span className="inline-block mt-1 text-white font-bold">조금만 기다려 주세요!</span>
           </p>
 
           {/* Enlarged, bold, easy-to-read center info card */}
@@ -217,18 +215,25 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
           </div>
 
+          {/* Large '조금만 기다려 주세요!' centered right in the open space between Cheongrangi & Cheongsuni! */}
+          <div className="relative z-20 mt-10 sm:mt-14 px-20 sm:px-36">
+            <p className="font-jua text-2xl sm:text-4xl text-gold-gradient drop-shadow-[0_4px_14px_rgba(0,0,0,0.5)]">
+              조금만 기다려 주세요! ✨
+            </p>
+          </div>
+
           {/* Left & Right Large Cropped 2D Mascots */}
           <img
             src={CHEONGRANGI_SRC}
             alt="청랑이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -left-3 h-40 sm:h-52 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -left-3 h-36 sm:h-52 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt="청순이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -right-3 h-40 sm:h-52 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -right-3 h-36 sm:h-52 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
         </div>
       </div>
@@ -729,7 +734,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     “{stripYearPrefix(liveRecord.motto.rawText)}”
                   </p>
                   <p className="text-xs font-bold text-[#03317b]">
-                    성도 센스 공감 {liveRecord.motto.likes || 0}회
+                    받은 공감 {liveRecord.motto.likes || 0}회
                   </p>
                 </div>
               ) : (
@@ -931,7 +936,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 <span className="text-gold-gradient">{yearLabel} 표어</span>를 맞춰라!
               </h2>
               <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed">
-                단어·어순·조사·띄어쓰기 정밀 채점 고득점자와 기발한 이색 표어 주인공께 예배 직후 강사님께서 직접 시상하십니다!
+                다가오는 새해 표어를 진지하게 상상해 적어보세요! 핵심 단어·배열 순서·조사·띄어쓰기 정밀 채점 고득점자께 송구영신예배 직후 강사님께서 직접 시상하십니다.
               </p>
 
               {liveRecord.motto && (
@@ -1113,7 +1118,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 <span className="text-gold-gradient">{yearLabel} 표어</span>를 맞춰라!
               </h2>
               <p className="text-xs sm:text-sm text-blue-100/85">
-                이색적이고 재치 넘치는 표어를 적어주신 분께도 특별상이 수여됩니다!
+                새로운 한 해 우리에게 허락될 약속의 표어를 마음껏 상상해 도전해 보세요!
               </p>
             </div>
             <img

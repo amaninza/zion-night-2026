@@ -208,10 +208,10 @@ function renderConceptBNightSvg(
         )}, ${(cardW / 2).toFixed(1)}, ${(cardH / 2).toFixed(1)})" filter="url(#cardGlow)">
           <rect width="${cardW.toFixed(1)}" height="${cardH.toFixed(1)}" rx="11" fill="${
             theme.hexBg
-          }" stroke="${theme.hexBorder}" stroke-width="2.2" />
+          }" stroke="${theme.hexBorder}" stroke-width="2.4" />
           <rect x="6" y="6" width="${(cardW - 12).toFixed(1)}" height="${(cardH - 12).toFixed(
             1
-          )}" rx="7" fill="none" stroke="#e5c06b" stroke-opacity="0.45" stroke-width="1" />
+          )}" rx="7" fill="none" stroke="#e5c06b" stroke-opacity="0.5" stroke-width="1.2" />
           <text x="14" y="20" fill="#b47b26" opacity="0.55" font-size="11">${theme.ornament}</text>
           <text x="${(cardW - 14).toFixed(
             1
@@ -224,17 +224,17 @@ function renderConceptBNightSvg(
                 `<text x="${(cardW / 2).toFixed(1)}" y="${(
                   cardH * 0.36 +
                   li * (fontSize * 1.28)
-                ).toFixed(1)}" text-anchor="middle" fill="${theme.hexText}" font-family="${
+                ).toFixed(1)}" text-anchor="middle" fill="#170e05" stroke="#170e05" stroke-width="0.35" font-family="${
                   fontMeta.svgFontFamily
-                }" font-size="${fontSize}" font-weight="700">${escapeXml(ln)}</text>`
+                }" font-size="${fontSize}" font-weight="800">${escapeXml(ln)}</text>`
             )
             .join('')}
-          <!-- Bottom-right Department + Name in the EXACT SAME FONT, smaller size -->
+          <!-- Bottom-right Department + Name in the EXACT SAME FONT, crisp dark print contrast -->
           <text x="${(cardW - 14).toFixed(1)}" y="${(cardH - 13).toFixed(
             1
-          )}" text-anchor="end" fill="${theme.hexSubText}" font-family="${
+          )}" text-anchor="end" fill="#3d2710" stroke="#3d2710" stroke-width="0.2" font-family="${
             fontMeta.svgFontFamily
-          }" font-size="${tagSize}" font-weight="700">${escapeXml(authorLabel)}</text>
+          }" font-size="${tagSize}" font-weight="800">${escapeXml(authorLabel)}</text>
         </g>`;
       })
       .join('\n');
@@ -288,37 +288,38 @@ function renderConceptBNightSvg(
   <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.45}" fill="url(#centerGlow)" />
   ${lanternsSvg}
 
-  <!-- Left & Right Lantern Message Card Wings (Generous center clearing so zero cards overlap!) -->
-  ${renderGlowCards(leftItems, 44, cx - badgeR * 1.34 - 28, 5)}
-  ${renderGlowCards(rightItems, cx + badgeR * 1.34 + 28, W - 44, 13)}
+  <!-- Left & Right Lantern Message Card Wings (Wide center safe zone so mascots & text never collide!) -->
+  ${renderGlowCards(leftItems, 44, cx - badgeR * 1.78 - 28, 5)}
+  ${renderGlowCards(rightItems, cx + badgeR * 1.78 + 28, W - 44, 13)}
 
-  <!-- Seamless Background-Blended Center Title & 2D Mascots (No opaque dark box!) -->
+  <!-- Seamless Background-Blended Center Title & Wide-Flanking 2D Mascots (Zero overlap with text!) -->
   <g>
-    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.28).toFixed(1)}" ry="${(
-      badgeR * 0.88
+    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.65).toFixed(1)}" ry="${(
+      badgeR * 0.92
     ).toFixed(1)}" fill="url(#centerGlow)" />
-    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.18).toFixed(1)}" ry="${(
-      badgeR * 0.8
-    ).toFixed(1)}" fill="none" stroke="#fde9a7" stroke-opacity="0.32" stroke-width="1.6" stroke-dasharray="6 8" />
+    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.56).toFixed(1)}" ry="${(
+      badgeR * 0.84
+    ).toFixed(1)}" fill="none" stroke="#fde9a7" stroke-opacity="0.30" stroke-width="1.6" stroke-dasharray="6 8" />
 
-    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.24).toFixed(1)}" y="${(
-      cy - badgeR * 0.14
-    ).toFixed(1)}" width="${(badgeR * 0.78).toFixed(1)}" height="${(badgeR * 0.88).toFixed(
+    <!-- Mascots pushed far left & far right outside the central text column -->
+    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.68).toFixed(1)}" y="${(
+      cy - badgeR * 0.38
+    ).toFixed(1)}" width="${(badgeR * 0.76).toFixed(1)}" height="${(badgeR * 0.86).toFixed(
       1
-    )}" opacity="0.96" preserveAspectRatio="xMidYMax meet" />
-    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 0.46).toFixed(1)}" y="${(
-      cy - badgeR * 0.14
-    ).toFixed(1)}" width="${(badgeR * 0.78).toFixed(1)}" height="${(badgeR * 0.88).toFixed(
+    )}" opacity="0.98" preserveAspectRatio="xMidYMax meet" />
+    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 0.92).toFixed(1)}" y="${(
+      cy - badgeR * 0.38
+    ).toFixed(1)}" width="${(badgeR * 0.76).toFixed(1)}" height="${(badgeR * 0.86).toFixed(
       1
-    )}" opacity="0.96" preserveAspectRatio="xMidYMax meet" />
+    )}" opacity="0.98" preserveAspectRatio="xMidYMax meet" />
 
     ${titleParts
       .map((line, idx) => {
         const isFirst = idx === 0 && titleParts.length === 3;
         const isLast = idx === 2 && titleParts.length === 3;
-        const fSize = isFirst ? badgeR * 0.23 : isLast ? badgeR * 0.34 : badgeR * 0.25;
+        const fSize = isFirst ? badgeR * 0.22 : isLast ? badgeR * 0.33 : badgeR * 0.24;
         const fillCol = isFirst || isLast ? '#fde9a7' : '#ffffff';
-        const yOffset = cy - badgeR * 0.32 + idx * (badgeR * 0.33);
+        const yOffset = cy - badgeR * 0.36 + idx * (badgeR * 0.32);
         return `<text x="${cx}" y="${yOffset.toFixed(
           1
         )}" text-anchor="middle" fill="${fillCol}" font-family="'Jua', 'Noto Sans KR', sans-serif" font-size="${fSize.toFixed(
@@ -327,12 +328,18 @@ function renderConceptBNightSvg(
       })
       .join('\n')}
 
-    <text x="${cx}" y="${(cy + badgeR * 0.64).toFixed(
+    <!-- Crisp high-visibility subtitle Pill in the clean center gap between mascots -->
+    <rect x="${(cx - badgeR * 0.84).toFixed(1)}" y="${(cy + badgeR * 0.46).toFixed(
       1
-    )}" text-anchor="middle" fill="#fde9a7" opacity="0.88" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
-      11,
-      badgeR * 0.095
-    ).toFixed(1)}" font-weight="600">${escapeXml(subTitle)}</text>
+    )}" width="${(badgeR * 1.68).toFixed(1)}" height="${(badgeR * 0.24).toFixed(
+      1
+    )}" rx="${(badgeR * 0.12).toFixed(1)}" fill="#011333" fill-opacity="0.82" stroke="#fde9a7" stroke-opacity="0.45" stroke-width="1.2" />
+    <text x="${cx}" y="${(cy + badgeR * 0.62).toFixed(
+      1
+    )}" text-anchor="middle" fill="#fde9a7" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
+      12,
+      badgeR * 0.102
+    ).toFixed(1)}" font-weight="700">${escapeXml(subTitle)}</text>
   </g>
 </svg>`;
 }

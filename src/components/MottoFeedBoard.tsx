@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Laugh, MessageSquareHeart, Sparkles } from 'lucide-react';
+import { ArrowRight, Heart, MessageSquareHeart, Sparkles } from 'lucide-react';
 import { CHEONGRANGI_SRC } from '../lib/mascots';
 import { stripYearPrefix } from '../lib/scoring';
 import { DEPARTMENT_BADGE_STYLES } from '../lib/styles';
@@ -79,7 +79,7 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
               성도님들이 상상한 {yearLabel} 예상 표어 ({mottoItems.length}건)
             </h3>
             <p className="text-xs sm:text-sm text-blue-100/90 mt-0.5">
-              발표 전까지는 <strong>소속 회와 예상 표어 문구만</strong> 공개됩니다! 재치 있거나 공감되는 표어에 응원 버튼을 눌러보세요.
+              발표 전까지는 <strong>소속 회와 예상 표어 문구만</strong> 공개됩니다! 마음에 와닿는 예상 표어에 공감을 눌러보세요.
             </p>
           </div>
         </div>
@@ -105,7 +105,7 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
                 : 'text-blue-100 hover:bg-white/10'
             }`}
           >
-            센스 공감순 🤣
+            공감순 ❤️
           </button>
         </div>
       </div>
@@ -156,8 +156,8 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
                       : 'bg-[#f4f7fc] border-[#03317b]/15 text-[#03317b] hover:bg-[#e7eef9]'
                   }`}
                 >
-                  <Laugh className="w-4 h-4" aria-hidden="true" />
-                  센스만점 {motto.likes || 0}
+                  <Heart className={`w-3.5 h-3.5 ${motto.likedByMe ? 'fill-current' : ''}`} aria-hidden="true" />
+                  공감 {motto.likes || 0}
                 </button>
               </div>
             </article>

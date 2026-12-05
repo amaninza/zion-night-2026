@@ -111,33 +111,50 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
     );
   }, [participants]);
 
-  // Leave a wide, clean open clearing in the center so ZERO cards ever overlap the background title!
+  // Strict Center Protected Safe Zone so ZERO cards ever touch the center oval, title, or mascots!
   const placedStickers: PlacedSticker[] = useMemo(() => {
     const result: PlacedSticker[] = [];
     let ringIndex = 0;
     let slotInRing = 0;
-    let ringCapacity = 10;
+    let ringCapacity = 12;
+
+    // Protected center stadium half-extents (including card half-size 120x85 + safety margin):
+    // Center artwork spans roughly x: [-290, +290], y: [-165, +165].
+    // Adding card half-extents (120, 88) + 35px buffer => min center-to-card-center clearance:
+    const MIN_SAFE_X = 455;
+    const MIN_SAFE_Y = 295;
 
     for (let i = 0; i < visibleItems.length; i++) {
       if (slotInRing >= ringCapacity) {
         ringIndex++;
         slotInRing = 0;
-        ringCapacity = Math.floor(10 + ringIndex * 6.5);
+        ringCapacity = Math.floor(12 + ringIndex * 7);
       }
 
-      // Inner clearing: 485px horizontal radius, 345px vertical radius -> completely clear of center art!
-      const radiusX = 485 + ringIndex * 255;
-      const radiusY = 345 + ringIndex * 220;
+      const radiusX = 610 + ringIndex * 270;
+      const radiusY = 425 + ringIndex * 235;
       const angleOffset = (ringIndex % 2) * (Math.PI / ringCapacity);
       const angle = (slotInRing / ringCapacity) * Math.PI * 2 + angleOffset - Math.PI / 2;
 
-      const jitterX = (((i * 37) % 15) - 7) * 2.8;
-      const jitterY = (((i * 53) % 15) - 7) * 2.5;
+      const jitterX = (((i * 37) % 13) - 6) * 2.5;
+      const jitterY = (((i * 53) % 13) - 6) * 2.2;
+
+      let x = Math.cos(angle) * radiusX + jitterX;
+      let y = Math.sin(angle) * radiusY + jitterY;
+
+      // Hard mathematical bounding-box guard: if inside protected rectangle, push radially outward!
+      const normX = Math.abs(x) / MIN_SAFE_X;
+      const normY = Math.abs(y) / MIN_SAFE_Y;
+      if (normX < 1 && normY < 1) {
+        const scaleOut = 1.06 / Math.max(0.2, Math.max(normX, normY));
+        x *= scaleOut;
+        y *= scaleOut;
+      }
 
       result.push({
         participant: visibleItems[i],
-        x: Math.cos(angle) * radiusX + jitterX,
-        y: Math.sin(angle) * radiusY + jitterY,
+        x,
+        y,
       });
 
       slotInRing++;
@@ -304,39 +321,39 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                     'radial-gradient(ellipse at 50% 50%, rgba(253, 233, 167, 0.16) 0%, rgba(8, 71, 166, 0.28) 45%, transparent 72%)',
                 }}
               >
-                {/* Delicate Stardust Orbit Ring */}
-                <div className="w-[460px] h-[270px] rounded-full border border-dashed border-[#fde9a7]/30 flex flex-col items-center justify-center relative">
+                {/* Delicate Stardust Orbit Ring — Mascots positioned cleanly outside the text width! */}
+                <div className="w-[500px] h-[270px] rounded-full border border-dashed border-[#fde9a7]/28 flex flex-col items-center justify-center relative">
                   <span className="text-xs font-extrabold tracking-[0.25em] text-[#fde9a7]/80 uppercase mb-1.5">
                     2026 ZION NIGHT
                   </span>
                   <span className="font-jua text-2xl text-[#fde9a7] tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]">
                     거제교회
                   </span>
-                  <h2 className="font-jua text-[2.45rem] leading-[1.18] text-white mt-0.5 drop-shadow-[0_4px_18px_rgba(0,0,0,0.65)]">
+                  <h2 className="font-jua text-[2.35rem] leading-[1.18] text-white mt-0.5 drop-shadow-[0_4px_18px_rgba(0,0,0,0.65)]">
                     한 해를 돌아보며
                     <br />
-                    <span className="text-gold-gradient text-[2.85rem]">한마디!</span>
+                    <span className="text-gold-gradient text-[2.75rem]">한마디!</span>
                   </h2>
 
-                  {/* Left & Right 2D Mascots softly feathered at bottom so they blend into the night sky */}
+                  {/* Mascots shifted further outward (-left-14 / -right-14) so they never touch title letters */}
                   <img
                     src={CHEONGRANGI_SRC}
                     alt=""
                     draggable={false}
-                    className="absolute -bottom-3 -left-8 h-36 w-auto opacity-95 drop-shadow-[0_8px_20px_rgba(1,16,44,0.6)]"
+                    className="absolute -bottom-2 -left-14 h-34 w-auto opacity-95 drop-shadow-[0_8px_20px_rgba(1,16,44,0.6)]"
                     style={{
-                      maskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
-                      WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                      maskImage: 'linear-gradient(to bottom, black 75%, transparent 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, black 75%, transparent 100%)',
                     }}
                   />
                   <img
                     src={CHEONGSUNI_SRC}
                     alt=""
                     draggable={false}
-                    className="absolute -bottom-3 -right-8 h-36 w-auto opacity-95 drop-shadow-[0_8px_20px_rgba(1,16,44,0.6)]"
+                    className="absolute -bottom-2 -right-14 h-34 w-auto opacity-95 drop-shadow-[0_8px_20px_rgba(1,16,44,0.6)]"
                     style={{
-                      maskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
-                      WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                      maskImage: 'linear-gradient(to bottom, black 75%, transparent 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, black 75%, transparent 100%)',
                     }}
                   />
                 </div>
