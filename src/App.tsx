@@ -153,12 +153,19 @@ export function App() {
     window.setTimeout(() => setToastMsg(null), 2800);
   };
 
-  const effectivePhase: EventPhase = useMemo(() => {
-    if (config.phaseMode === 'AUTO') {
-      return computeRealTimePhase();
-    }
-    return config.phaseMode;
+  // Real-time 1-second phase watcher so 18:00:00 OPEN and 23:55:00 CLOSE trigger automatically!
+  const [autoPhase, setAutoPhase] = useState<EventPhase>(() => computeRealTimePhase());
+
+  useEffect(() => {
+    if (config.phaseMode !== 'AUTO') return;
+    setAutoPhase(computeRealTimePhase());
+    const id = window.setInterval(() => {
+      setAutoPhase(computeRealTimePhase());
+    }, 1000);
+    return () => window.clearInterval(id);
   }, [config.phaseMode]);
+
+  const effectivePhase: EventPhase = config.phaseMode === 'AUTO' ? autoPhase : config.phaseMode;
 
   const rankedEntries = useMemo(
     () => computeRankedMottos(participants, config.officialMottoAnswer),
@@ -569,6 +576,8 @@ export function App() {
               participants={participants}
               rankedEntries={rankedEntries}
               joinUrl={currentUrl}
+              isLiveAutoSchedule={config.phaseMode === 'AUTO'}
+              effectivePhase={effectivePhase}
               onExit={() => setScenarioScreen('LAUNCHER')}
             />
           ) : roleView === 'PASTOR' ? (

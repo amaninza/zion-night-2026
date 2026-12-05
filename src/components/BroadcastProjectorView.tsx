@@ -32,7 +32,7 @@ import {
   STICKER_THEMES,
 } from '../lib/styles';
 import { broadcastSfx } from '../lib/soundEffects';
-import type { ParticipantRecord, RankedMottoEntry } from '../lib/types';
+import type { EventPhase, ParticipantRecord, RankedMottoEntry } from '../lib/types';
 import { useLiveClock } from '../lib/useLiveClock';
 import { IntroMotionGraphic } from './IntroMotionGraphic';
 
@@ -42,6 +42,8 @@ interface BroadcastProjectorViewProps {
   participants: ParticipantRecord[];
   rankedEntries: RankedMottoEntry[];
   joinUrl: string;
+  isLiveAutoSchedule?: boolean;
+  effectivePhase?: EventPhase;
   onExit: () => void;
 }
 
@@ -206,10 +208,13 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   participants,
   rankedEntries,
   joinUrl,
+  isLiveAutoSchedule = false,
+  effectivePhase = 'ANNOUNCED',
   onExit,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [fsHintVisible, setFsHintVisible] = useState(false);
   const [hudVisible, setHudVisible] = useState(true);
   const [cursorHidden, setCursorHidden] = useState(false);
   const [qrDataUrl, setQrDataUrl] = useState('');
@@ -294,6 +299,24 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     setCueIndex((prev) => Math.max(0, prev - 1));
   }, []);
 
+  // Auto-advance from Cue 1 (PRE_OPEN_WAITING) -> Cue 2 (OPENING_WALLPAPER) at 18:00:00 in real AUTO mode!
+  // (In Sample/Demo mode, stays on Cue 1 so operator/pastor can advance freely with ← / →)
+  const autoOpenedOnceRef = useRef(false);
+  useEffect(() => {
+    if (!isLiveAutoSchedule) {
+      autoOpenedOnceRef.current = false;
+      return;
+    }
+    if (
+      !autoOpenedOnceRef.current &&
+      effectivePhase === 'OPEN' &&
+      currentCue.type === 'PRE_OPEN_WAITING'
+    ) {
+      autoOpenedOnceRef.current = true;
+      setCueIndex(1);
+    }
+  }, [isLiveAutoSchedule, effectivePhase, currentCue.type]);
+
   // QR Code generation
   useEffect(() => {
     QRCode.toDataURL(joinUrl || window.location.href, {
@@ -307,19 +330,27 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
 
   // Fullscreen & Auto-Hide HUD + Mouse Cursor so congregation NEVER sees a mouse moving!
   useEffect(() => {
+    let hintTimer = 0;
     const onFsChange = () => {
       const fs = Boolean(document.fullscreenElement);
       setIsFullscreen(fs);
       if (fs) {
         setHudVisible(false);
         setCursorHidden(true);
+        setFsHintVisible(true);
+        window.clearTimeout(hintTimer);
+        hintTimer = window.setTimeout(() => setFsHintVisible(false), 2600);
       } else {
         setHudVisible(true);
         setCursorHidden(false);
+        setFsHintVisible(false);
       }
     };
     document.addEventListener('fullscreenchange', onFsChange);
-    return () => document.removeEventListener('fullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      window.clearTimeout(hintTimer);
+    };
   }, []);
 
   useEffect(() => {
@@ -490,6 +521,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
 
   useEffect(() => {
     if (currentCue.type !== 'RACE_LIVE') {
+      broadcastSfx.stopRaceRunning();
       if (currentCue.type === 'RACE_STANDBY') setCountingPct(0);
       if (currentCue.type === 'RACE_SPOTLIGHT') {
         setCountingPct(100);
@@ -506,18 +538,23 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     }
 
     setCountingPct(0);
+    broadcastSfx.startRaceRunning(sfxVolRef.current);
+
     const timer = window.setInterval(() => {
       setCountingPct((prev) => {
         const next = Math.min(100, Number((prev + 1.25).toFixed(2)));
         if (next >= 100) {
           window.clearInterval(timer);
-          broadcastSfx.playChampionFireworksAndCheer(sfxVolRef.current);
+          broadcastSfx.playRaceFinish(sfxVolRef.current);
         }
         return next;
       });
     }, 105);
 
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      broadcastSfx.stopRaceRunning();
+    };
   }, [currentCue]);
 
   const liveRaceStandings = useMemo(() => {
@@ -566,6 +603,23 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       return pb - pa;
     });
   }, [raceCandidates]);
+
+  // Subtle crisp swoosh when TOP 3 lead positions swap during live race!
+  const prevTopRaceRef = useRef<string>('');
+  useEffect(() => {
+    if (currentCue.type !== 'RACE_LIVE' || countingPct <= 8 || countingPct >= 98) {
+      prevTopRaceRef.current = '';
+      return;
+    }
+    const topKey = liveRaceStandings
+      .slice(0, Math.min(3, liveRaceStandings.length))
+      .map((c) => c.participantId)
+      .join('|');
+    if (prevTopRaceRef.current && prevTopRaceRef.current !== topKey) {
+      broadcastSfx.playRaceOvertake(sfxVolRef.current);
+    }
+    prevTopRaceRef.current = topKey;
+  }, [currentCue.type, countingPct, liveRaceStandings]);
 
   // ===========================================================================
   // BROADCAST 2-TRACK REAL MP3 BGM ENGINE
@@ -707,16 +761,19 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       } else if (e.key === 'End') {
         e.preventDefault();
         setCueIndex(cueDeck.length - 1);
-      } else if (e.key === 'f' || e.key === 'F') {
+      } else if (e.code === 'KeyF' || e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') {
         e.preventDefault();
         toggleFullscreen();
-      } else if (e.key === 'h' || e.key === 'H') {
+      } else if (e.code === 'KeyH' || e.key === 'h' || e.key === 'H' || e.key === 'ㅗ') {
         e.preventDefault();
         setHudVisible((v) => !v);
-      } else if (e.key === 'm' || e.key === 'M') {
+      } else if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M' || e.key === 'ㅡ') {
         e.preventDefault();
         setBgmMuted((m) => !m);
-      } else if ((e.key === 'n' || e.key === 'N') && currentCue.type === 'LANTERN_WALL') {
+      } else if (
+        (e.code === 'KeyN' || e.key === 'n' || e.key === 'N' || e.key === 'ㅜ') &&
+        currentCue.type === 'LANTERN_WALL'
+      ) {
         e.preventDefault();
         simulateIncomingLanterns(e.shiftKey ? 3 : 1);
       }
@@ -750,6 +807,16 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
         yearLabel={yearLabel}
         onComplete={goNextCue}
       />
+
+      {/* Brief 2.6-second helper toast on Fullscreen entry so operator always knows ESC / F */}
+      {isFullscreen && fsHintVisible && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-black/75 border border-white/20 text-xs font-bold text-[#fde9a7] shadow-xl whitespace-nowrap"
+        >
+          전체화면 송출 중 · 해제: ESC 또는 F 키 · 상단바 보기: H 키
+        </div>
+      )}
 
       {/* Operator HUD Bar (Auto-hidden in Fullscreen! Toggle anytime with 'H' key) */}
       {hudVisible && (
@@ -881,7 +948,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl brand-gold-btn text-xs font-extrabold cursor-pointer"
               >
                 {isFullscreen ? <Minimize className="w-3.5 h-3.5" /> : <Maximize className="w-3.5 h-3.5" />}
-                {isFullscreen ? '전체화면 종료' : '전체화면 송출 (F)'}
+                {isFullscreen ? '전체화면 종료 (ESC / F)' : '전체화면 송출 (F)'}
               </button>
 
               {!isFullscreen && (

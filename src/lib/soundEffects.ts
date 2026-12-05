@@ -1,12 +1,14 @@
 /**
  * Broadcast Sound Effects + Automatic BGM Ducking Engine
  * Uses studio-clean YouTube-style real audio files (./audio/sfx/*.mp3):
- *   - champion_fireworks_cheer.mp3 : Booming '펑! 펑!' fireworks + YouTube Kids '예~~~!' + clean studio applause
+ *   - champion_fireworks_cheer.mp3 : YouTube Kids '예~~~!' + clean studio applause + gentle festive firework pops
  *   - winner_applause.mp3          : YouTube Kids '예~~~!' cheering + clean studio clapping
- *   - fireworks_pop.mp3            : Distinct sky fireworks popping & booming ('펑! 펑! 퍼버벙!')
+ *   - fireworks_pop.mp3            : Gentle, non-cannon festive firework pops
  *   - drumroll_build.mp3           : Crisp studio snare drumroll crescendo
+ *   - race_running.mp3             : Referee start whistle ('삐리리익!') + fast game-show tally ticks
+ *   - race_whoosh.mp3              : Crisp overtake swoosh ('휙!') on ranking lead swap
+ *   - race_finish.mp3              : Game-show finish bell ('땡땡땡땡!') + Kids '예~~~!' + applause
  *   - lantern_bell.mp3             : Warm acoustic chime for newly arrived 5-sec lantern card
- * (Zero page-flip or cue-navigation sound effects!)
  */
 
 export type SfxKey =
@@ -14,7 +16,10 @@ export type SfxKey =
   | 'drumroll_build'
   | 'winner_applause'
   | 'fireworks_pop'
-  | 'champion_fireworks_cheer';
+  | 'champion_fireworks_cheer'
+  | 'race_running'
+  | 'race_whoosh'
+  | 'race_finish';
 
 const SFX_PATHS: Record<SfxKey, string> = {
   lantern_bell: './audio/sfx/lantern_bell.mp3',
@@ -22,6 +27,9 @@ const SFX_PATHS: Record<SfxKey, string> = {
   winner_applause: './audio/sfx/winner_applause.mp3',
   fireworks_pop: './audio/sfx/fireworks_pop.mp3',
   champion_fireworks_cheer: './audio/sfx/champion_fireworks_cheer.mp3',
+  race_running: './audio/sfx/race_running.mp3',
+  race_whoosh: './audio/sfx/race_whoosh.mp3',
+  race_finish: './audio/sfx/race_finish.mp3',
 };
 
 class RealBroadcastSoundEngine {
@@ -29,8 +37,10 @@ class RealBroadcastSoundEngine {
   private buffers = new Map<SfxKey, AudioBuffer>();
   private loadingStarted = false;
   private activeDrumrollSource: AudioBufferSourceNode | null = null;
+  private activeRaceSource: AudioBufferSourceNode | null = null;
+  private lastOvertakeMs = 0;
 
-  // BGM Ducking State (1.0 = normal BGM volume, 0.14 = ducked during loud SFX)
+  // BGM Ducking State (1.0 = normal BGM volume, 0.16 = ducked during SFX)
   private duckFactor = 1.0;
   private duckHoldUntilMs = 0;
   private duckTarget = 1.0;
@@ -72,6 +82,7 @@ class RealBroadcastSoundEngine {
 
   dispose() {
     this.stopDrumroll();
+    this.stopRaceRunning();
     if (this.duckRafId) cancelAnimationFrame(this.duckRafId);
     this.duckFactor = 1.0;
     this.onDuckChange = null;
@@ -87,10 +98,8 @@ class RealBroadcastSoundEngine {
     const step = () => {
       const t = performance.now();
       if (t < this.duckHoldUntilMs) {
-        // Fast attack down to ducked level (~80ms) so SFX punches right through
         this.duckFactor += (this.duckTarget - this.duckFactor) * 0.32;
       } else {
-        // Smooth musical recovery back to 1.0 (~850ms) after SFX finishes
         this.duckTarget = 1.0;
         this.duckFactor += (1.0 - this.duckFactor) * 0.065;
         if (Math.abs(1.0 - this.duckFactor) < 0.008) {
@@ -110,7 +119,7 @@ class RealBroadcastSoundEngine {
   private playBuffer(
     key: SfxKey,
     volume: number,
-    gainBoost = 1.25,
+    gainBoost = 1.15,
     playbackRate = 1.0
   ): AudioBufferSourceNode | null {
     if (volume <= 0) return null;
@@ -120,7 +129,7 @@ class RealBroadcastSoundEngine {
     const buf = this.buffers.get(key);
     if (!buf) {
       const fallback = new Audio(SFX_PATHS[key]);
-      fallback.volume = Math.min(1, volume);
+      fallback.volume = Math.min(1, volume * Math.min(1, gainBoost));
       fallback.playbackRate = playbackRate;
       fallback.play().catch(() => {});
       return null;
@@ -149,43 +158,81 @@ class RealBroadcastSoundEngine {
     }
   }
 
+  stopRaceRunning() {
+    if (this.activeRaceSource) {
+      try {
+        this.activeRaceSource.stop();
+      } catch {
+        // ignore
+      }
+      this.activeRaceSource = null;
+    }
+  }
+
   /** New 5-second lantern arrival: gentle acoustic chiming bells */
   playLanternArrival(volume = 0.75) {
     if (volume <= 0) return;
-    this.triggerDuck(0.35, 1300);
-    this.playBuffer('lantern_bell', volume, 1.35, 1.0);
+    this.triggerDuck(0.38, 1300);
+    this.playBuffer('lantern_bell', volume, 1.25, 1.0);
   }
 
   /** Crisp studio snare drumroll crescendo during 2.04s slot draw */
   startSlotDrumroll(volume = 0.75) {
     if (volume <= 0) return;
     this.stopDrumroll();
-    this.triggerDuck(0.18, 2100);
-    this.activeDrumrollSource = this.playBuffer('drumroll_build', volume, 1.3, 1.0);
+    this.triggerDuck(0.2, 2100);
+    this.activeDrumrollSource = this.playBuffer('drumroll_build', volume, 1.25, 1.0);
   }
 
   /** Winner reveal (2nd/3rd place, Race Spotlight): YouTube Kids '예~~~!' + clean studio clapping */
   playWinnerApplause(volume = 0.75) {
     if (volume <= 0) return;
     this.stopDrumroll();
-    this.triggerDuck(0.16, 3800);
-    this.playBuffer('winner_applause', volume, 1.4, 1.0);
+    this.triggerDuck(0.18, 3800);
+    this.playBuffer('winner_applause', volume, 1.25, 1.0);
   }
 
-  /** 1st-Place Explosion & Race 100% Finale: Booming '펑! 펑!' fireworks + Kids '예~~~!' + studio applause */
+  /** 1st-Place Explosion: Kids '예~~~!' + studio applause + gentle non-cannon firework pops */
   playChampionFireworksAndCheer(volume = 0.75) {
     if (volume <= 0) return;
     this.stopDrumroll();
-    this.triggerDuck(0.12, 5400);
-    this.playBuffer('champion_fireworks_cheer', volume, 1.45, 1.0);
+    this.stopRaceRunning();
+    this.triggerDuck(0.16, 5200);
+    this.playBuffer('champion_fireworks_cheer', volume, 1.05, 1.0);
   }
 
-  /** Grand Ending screen festive firework pops alongside '함께 달려간다' BGM */
+  /** Start Live Ranking Race (0% -> 100%): Referee whistle + fast game-show tally ticks */
+  startRaceRunning(volume = 0.75) {
+    if (volume <= 0) return;
+    this.stopRaceRunning();
+    this.triggerDuck(0.32, 8450);
+    this.activeRaceSource = this.playBuffer('race_running', volume, 1.15, 1.0);
+  }
+
+  /** Live Ranking Race Overtake ('순위 대역전!'): subtle crisp swoosh */
+  playRaceOvertake(volume = 0.75) {
+    if (volume <= 0) return;
+    const now = performance.now();
+    if (now - this.lastOvertakeMs < 950) return;
+    this.lastOvertakeMs = now;
+    this.playBuffer('race_whoosh', volume, 0.95, 1.0);
+  }
+
+  /** Live Ranking Race 100% Finish: Game-show finish bell ('땡땡땡땡!') + Kids '예~~~!' + applause */
+  playRaceFinish(volume = 0.75) {
+    if (volume <= 0) return;
+    this.stopRaceRunning();
+    this.triggerDuck(0.16, 4300);
+    this.playBuffer('race_finish', volume, 1.2, 1.0);
+  }
+
+  /** Grand Ending screen: soft background festive firework pops alongside '함께 달려간다' BGM */
   playEndingFireworks(volume = 0.75) {
     if (volume <= 0) return;
     this.stopDrumroll();
-    this.triggerDuck(0.42, 4200);
-    this.playBuffer('fireworks_pop', volume, 1.15, 1.0);
+    this.stopRaceRunning();
+    this.triggerDuck(0.62, 3600);
+    this.playBuffer('fireworks_pop', volume, 0.75, 1.0);
   }
 }
 
