@@ -31,6 +31,7 @@ import {
   STICKER_FONTS,
   STICKER_THEMES,
 } from '../lib/styles';
+import { broadcastSfx } from '../lib/soundEffects';
 import type { ParticipantRecord, RankedMottoEntry } from '../lib/types';
 import { useLiveClock } from '../lib/useLiveClock';
 import { IntroMotionGraphic } from './IntroMotionGraphic';
@@ -278,14 +279,27 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   const [cueIndex, setCueIndex] = useState(0);
   const currentCue = cueDeck[Math.min(cueIndex, cueDeck.length - 1)];
 
+  const [bgmMuted, setBgmMuted] = useState(false);
+  const [bgmVolume, setBgmVolume] = useState(0.75);
+  const sfxVolRef = useRef(0.75);
+  sfxVolRef.current = bgmMuted ? 0 : bgmVolume;
+
   const goNextCue = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
-    setCueIndex((prev) => Math.min(cueDeck.length - 1, prev + 1));
+    setCueIndex((prev) => {
+      const next = Math.min(cueDeck.length - 1, prev + 1);
+      if (next !== prev) broadcastSfx.playCueTransition(sfxVolRef.current, 'NEXT');
+      return next;
+    });
   }, [cueDeck.length]);
 
   const goPrevCue = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
-    setCueIndex((prev) => Math.max(0, prev - 1));
+    setCueIndex((prev) => {
+      const next = Math.max(0, prev - 1);
+      if (next !== prev) broadcastSfx.playCueTransition(sfxVolRef.current, 'PREV');
+      return next;
+    });
   }, []);
 
   // QR Code generation
@@ -369,6 +383,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     if (currentCue.type !== 'LANTERN_WALL' || activeArrival || totalLanternPages <= 1) return;
     const pageTimer = window.setInterval(() => {
       setLanternPage((p) => (p + 1) % totalLanternPages);
+      broadcastSfx.playCardFlip(sfxVolRef.current);
     }, 6500);
     return () => window.clearInterval(pageTimer);
   }, [currentCue.type, activeArrival, totalLanternPages]);
@@ -394,6 +409,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       setActiveArrival(next);
       setArrivalQueue(rest);
       setArrivalProgressMs(0);
+      broadcastSfx.playLanternArrival(sfxVolRef.current);
     }
   }, [activeArrival, arrivalQueue]);
 
@@ -452,15 +468,19 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     const interval = window.setInterval(() => {
       ticks++;
       setRollingMottoIdx((prev) => (prev + 1) % Math.max(1, rankedEntries.length));
+      broadcastSfx.playSlotTick(ticks, 24, sfxVolRef.current);
       if (ticks >= 24) {
         window.clearInterval(interval);
         if (target.rank === 1) {
           setDrawPhase('CHAMPION_EXPLOSION');
+          broadcastSfx.playChampionExplosion(sfxVolRef.current);
           explosionTimeout = window.setTimeout(() => {
             setDrawPhase('REVEALED');
+            broadcastSfx.playWinnerReveal(sfxVolRef.current, true);
           }, 2500);
         } else {
           setDrawPhase('REVEALED');
+          broadcastSfx.playWinnerReveal(sfxVolRef.current, false);
         }
       }
     }, 85);
@@ -477,16 +497,27 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   useEffect(() => {
     if (currentCue.type !== 'RACE_LIVE') {
       if (currentCue.type === 'RACE_STANDBY') setCountingPct(0);
-      if (currentCue.type === 'RACE_SPOTLIGHT') setCountingPct(100);
+      if (currentCue.type === 'RACE_SPOTLIGHT') {
+        setCountingPct(100);
+        broadcastSfx.playWinnerReveal(sfxVolRef.current * 0.85, currentCue.spotIdx === 0);
+      }
+      if (currentCue.type === 'GRAND_ENDING') {
+        broadcastSfx.playLanternArrival(sfxVolRef.current);
+      }
       return;
     }
 
     setCountingPct(0);
+    let step = 0;
     const timer = window.setInterval(() => {
+      step++;
       setCountingPct((prev) => {
         const next = Math.min(100, Number((prev + 1.25).toFixed(2)));
         if (next >= 100) {
           window.clearInterval(timer);
+          broadcastSfx.playWinnerReveal(sfxVolRef.current, true);
+        } else if (step % 2 === 0) {
+          broadcastSfx.playRaceCountPulse(next, sfxVolRef.current);
         }
         return next;
       });
@@ -542,40 +573,50 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     });
   }, [raceCandidates]);
 
-  // ===========================================================================
-  // BROADCAST 3-TRACK BGM & AWARD SOUND ENGINE
-  //   1) Pre-Award Cues (1~3): '함께 달려간다' (bgm_run_together.mp3, loop)
-  //   2) Award Intro (Cue 4):  10s Grand Orchestral Opening (award_opening_10s.mp3)
-  //   3) Award & Ending Cues:  Gentle Grand Piano & Strings Bed (award_ceremony_bed.mp3, loop)
-  //      + 1st-Place Explosion Golden Fanfare Stinger (champion_fanfare.mp3)
-  // ===========================================================================
-  const [bgmMuted, setBgmMuted] = useState(false);
-  const [bgmVolume, setBgmVolume] = useState(0.75);
-  const bgmMainRef = useRef<HTMLAudioElement | null>(null);
-  const bgmOpeningRef = useRef<HTMLAudioElement | null>(null);
-  const bgmAwardBedRef = useRef<HTMLAudioElement | null>(null);
-  const fanfareStingerRef = useRef<HTMLAudioElement | null>(null);
+  // Detect live ranking position overtakes (엎치락뒤치락 역전!) and trigger sleek overtake swoosh!
+  const prevRaceOrderRef = useRef<string>('');
+  useEffect(() => {
+    if (currentCue.type !== 'RACE_LIVE' || countingPct <= 4 || countingPct >= 100) {
+      prevRaceOrderRef.current = '';
+      return;
+    }
+    const orderKey = liveRaceStandings
+      .slice(0, Math.min(5, liveRaceStandings.length))
+      .map((c) => c.participantId)
+      .join('|');
+    if (prevRaceOrderRef.current && prevRaceOrderRef.current !== orderKey) {
+      broadcastSfx.playRankOvertake(sfxVolRef.current);
+    }
+    prevRaceOrderRef.current = orderKey;
+  }, [currentCue.type, countingPct, liveRaceStandings]);
 
-  const targetTrackKind: 'RUN_TOGETHER' | 'AWARD_OPENING' | 'AWARD_BED' = useMemo(() => {
+  // ===========================================================================
+  // BROADCAST 2-TRACK REAL MP3 BGM ENGINE
+  //   1) Cues 1~3 (대기 · 오픈 · 등불월) + Final Cue (표어 엔딩):
+  //      '함께 달려간다' (./audio/bgm_run_together.mp3, loop)
+  //   2) Cue 4 (10초 오프닝) ~ All Award & Ranking Cues (시상 끝까지):
+  //      '시작전 Cinematic Corporate' (./audio/bgm_award_cinematic.mp3, seamless loop!)
+  // ===========================================================================
+  const bgmMainRef = useRef<HTMLAudioElement | null>(null);
+  const bgmAwardRef = useRef<HTMLAudioElement | null>(null);
+  const prevTrackKindRef = useRef<'RUN_TOGETHER' | 'AWARD_CINEMATIC' | null>(null);
+
+  const targetTrackKind: 'RUN_TOGETHER' | 'AWARD_CINEMATIC' = useMemo(() => {
     if (
       currentCue.type === 'PRE_OPEN_WAITING' ||
       currentCue.type === 'OPENING_WALLPAPER' ||
-      currentCue.type === 'LANTERN_WALL'
+      currentCue.type === 'LANTERN_WALL' ||
+      currentCue.type === 'GRAND_ENDING'
     ) {
       return 'RUN_TOGETHER';
     }
-    if (currentCue.type === 'AWARD_INTRO_VIDEO') {
-      return 'AWARD_OPENING';
-    }
-    return 'AWARD_BED';
+    return 'AWARD_CINEMATIC';
   }, [currentCue.type]);
 
   const activeBgmLabel =
     targetTrackKind === 'RUN_TOGETHER'
       ? '🎵 함께 달려간다 (반복 BGM)'
-      : targetTrackKind === 'AWARD_OPENING'
-      ? '🎺 시상식 10초 오프닝 팡파르'
-      : '🎹 잔잔한 시상식 배경음악 (반복)';
+      : '🎬 시작전 Cinematic (시상 반복 BGM)';
 
   // Initialize audio instances ONLY inside BroadcastProjectorView (zero bandwidth used on phones!)
   useEffect(() => {
@@ -583,25 +624,15 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     mainAudio.loop = true;
     mainAudio.preload = 'auto';
 
-    const openingAudio = new Audio('./audio/award_opening_10s.mp3');
-    openingAudio.loop = false;
-    openingAudio.preload = 'auto';
-
-    const bedAudio = new Audio('./audio/award_ceremony_bed.mp3');
-    bedAudio.loop = true;
-    bedAudio.preload = 'auto';
-
-    const stingerAudio = new Audio('./audio/champion_fanfare.mp3');
-    stingerAudio.loop = false;
-    stingerAudio.preload = 'auto';
+    const awardAudio = new Audio('./audio/bgm_award_cinematic.mp3');
+    awardAudio.loop = true;
+    awardAudio.preload = 'auto';
 
     bgmMainRef.current = mainAudio;
-    bgmOpeningRef.current = openingAudio;
-    bgmAwardBedRef.current = bedAudio;
-    fanfareStingerRef.current = stingerAudio;
+    bgmAwardRef.current = awardAudio;
 
     return () => {
-      [mainAudio, openingAudio, bedAudio, stingerAudio].forEach((a) => {
+      [mainAudio, awardAudio].forEach((a) => {
         a.pause();
         a.src = '';
       });
@@ -610,46 +641,42 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
 
   const syncActiveBgmPlayback = useCallback(() => {
     const mainAudio = bgmMainRef.current;
-    const openingAudio = bgmOpeningRef.current;
-    const bedAudio = bgmAwardBedRef.current;
-    if (!mainAudio || !openingAudio || !bedAudio) return;
+    const awardAudio = bgmAwardRef.current;
+    if (!mainAudio || !awardAudio) return;
 
     const effectiveVol = bgmMuted ? 0 : bgmVolume;
     mainAudio.volume = effectiveVol * 0.85;
-    openingAudio.volume = effectiveVol;
-    bedAudio.volume = effectiveVol * 0.78;
-    if (fanfareStingerRef.current) {
-      fanfareStingerRef.current.volume = effectiveVol;
-    }
+    // Full cinematic presence on 10s Opening Video, balanced speaker-friendly bed during award calls
+    awardAudio.volume =
+      currentCue.type === 'AWARD_INTRO_VIDEO' ? effectiveVol * 0.92 : effectiveVol * 0.7;
 
     if (bgmMuted) {
       mainAudio.pause();
-      openingAudio.pause();
-      bedAudio.pause();
+      awardAudio.pause();
       return;
     }
 
+    const trackChanged = prevTrackKindRef.current !== targetTrackKind;
+    prevTrackKindRef.current = targetTrackKind;
+
     if (targetTrackKind === 'RUN_TOGETHER') {
-      openingAudio.pause();
-      openingAudio.currentTime = 0;
-      bedAudio.pause();
+      awardAudio.pause();
+      if (trackChanged && currentCue.type === 'GRAND_ENDING') {
+        mainAudio.currentTime = 0; // Fresh triumphant start of '함께 달려간다' on Grand Ending!
+      }
       if (mainAudio.paused) {
         mainAudio.play().catch(() => {});
       }
-    } else if (targetTrackKind === 'AWARD_OPENING') {
-      mainAudio.pause();
-      bedAudio.pause();
-      openingAudio.currentTime = 0;
-      openingAudio.play().catch(() => {});
     } else {
       mainAudio.pause();
-      openingAudio.pause();
-      openingAudio.currentTime = 0;
-      if (bedAudio.paused) {
-        bedAudio.play().catch(() => {});
+      if (trackChanged) {
+        awardAudio.currentTime = 0; // Start '시작전 Cinematic' from 0:00 entering Award Intro, then loop continuously!
+      }
+      if (awardAudio.paused) {
+        awardAudio.play().catch(() => {});
       }
     }
-  }, [targetTrackKind, bgmMuted, bgmVolume]);
+  }, [targetTrackKind, currentCue.type, bgmMuted, bgmVolume]);
 
   useEffect(() => {
     syncActiveBgmPlayback();
@@ -663,20 +690,6 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
   }, [bgmMuted, syncActiveBgmPlayback]);
-
-  // Trigger 1st-Place Champion Golden Fanfare Stinger on CHAMPION_EXPLOSION!
-  useEffect(() => {
-    if (
-      currentCue.type === 'AWARD_WINNER' &&
-      drawPhase === 'CHAMPION_EXPLOSION' &&
-      !bgmMuted &&
-      fanfareStingerRef.current
-    ) {
-      fanfareStingerRef.current.currentTime = 0;
-      fanfareStingerRef.current.volume = bgmVolume;
-      fanfareStingerRef.current.play().catch(() => {});
-    }
-  }, [currentCue.type, drawPhase, bgmMuted, bgmVolume]);
 
   // ===========================================================================
   // GLOBAL KEYBOARD NAVIGATION (← / → / Space / F / H / N / M) — ZERO MOUSE NEEDED!
