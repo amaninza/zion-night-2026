@@ -109,29 +109,33 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
             2026 ZION NIGHT · SPECIAL CEREMONY
           </div>
           <h1
-            className="text-[clamp(2.4rem,1.6rem+3.4vw,5.2rem)] font-black text-white tracking-tight leading-[1.14]"
+            className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.16]"
             style={{
               transform: `scale(${Math.min(1.06, 0.88 + sec * 0.08)})`,
             }}
           >
-            별빛처럼 빛났던 한{'\u00A0'}해,
+            <span className="whitespace-nowrap">별빛처럼 빛났던 한{'\u00A0'}해,</span>
             <br />
-            <span className="text-gold-gradient">영광의 순간이{'\u00A0'}시작됩니다</span>
+            <span className="text-gold-gradient whitespace-nowrap">
+              영광의 순간이{'\u00A0'}시작됩니다
+            </span>
           </h1>
         </div>
       )}
 
       {/* ACT 2 (2.5s ~ 5.2s): THOUSAND HEARTS & CHEONGSUNI */}
       {act === 2 && (
-        <div className="relative z-20 max-w-6xl w-full px-8 flex flex-col md:flex-row items-center justify-between gap-10">
-          <div className="text-center md:text-left space-y-5 flex-1">
+        <div className="relative z-20 max-w-7xl w-full px-8 sm:px-14 flex flex-col md:flex-row items-center justify-between gap-10">
+          <div className="text-center md:text-left space-y-5 flex-1 min-w-0">
             <span className="inline-block px-5 py-1.5 rounded-full bg-pink-400/25 border border-pink-300/50 text-pink-100 text-sm sm:text-lg font-extrabold tracking-wider">
               OUR HEARTS · 거제교회 성도들의 고백
             </span>
-            <h2 className="text-[clamp(2.1rem,1.4rem+3vw,4.5rem)] font-black text-white leading-[1.16]">
-              하나로 모인 감사의{'\u00A0'}등불,
+            <h2 className="text-[clamp(1.85rem,1.2rem+2.35vw,3.8rem)] font-black text-white leading-[1.2]">
+              <span className="whitespace-nowrap">하나로 모인 감사의{'\u00A0'}등불,</span>
               <br />
-              <span className="text-gold-gradient">새해의 소망</span>을{'\u00A0'}밝히다
+              <span className="whitespace-nowrap">
+                <span className="text-gold-gradient">새해의 소망</span>을{'\u00A0'}밝히다
+              </span>
             </h2>
           </div>
 
@@ -153,7 +157,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
 
       {/* ACT 3 (5.2s ~ 7.8s): TROPHY CHEONGRANGI & MOTTO CHALLENGE */}
       {act === 3 && (
-        <div className="relative z-20 max-w-6xl w-full px-8 flex flex-col-reverse md:flex-row items-center justify-between gap-10">
+        <div className="relative z-20 max-w-7xl w-full px-8 sm:px-14 flex flex-col-reverse md:flex-row items-center justify-between gap-10">
           <div
             className="shrink-0 relative"
             style={{
@@ -168,14 +172,16 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
             />
           </div>
 
-          <div className="text-center md:text-right space-y-5 flex-1">
+          <div className="text-center md:text-right space-y-5 flex-1 min-w-0">
             <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-sm sm:text-lg font-black">
               GRAND AWARD · {yearLabel} 표어를{'\u00A0'}맞춰라!
             </span>
-            <h2 className="text-[clamp(2.1rem,1.4rem+3vw,4.5rem)] font-black text-white leading-[1.16]">
-              수백 개의 상상{'\u00A0'}너머,
+            <h2 className="text-[clamp(1.85rem,1.2rem+2.35vw,3.8rem)] font-black text-white leading-[1.2]">
+              <span className="whitespace-nowrap">수백 개의 상상{'\u00A0'}너머,</span>
               <br />
-              <span className="text-gold-gradient">최고의 주인공</span>은{'\u00A0'}누구일까요?
+              <span className="whitespace-nowrap">
+                <span className="text-gold-gradient">최고의 주인공</span>은{'\u00A0'}누구일까요?
+              </span>
             </h2>
           </div>
         </div>
@@ -183,7 +189,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
 
       {/* ACT 4 (7.8s ~ 10.0s): GRAND CEREMONY LOCKUP */}
       {act === 4 && (
-        <div className="relative z-20 text-center px-8 space-y-6 max-w-5xl mx-auto">
+        <div className="relative z-20 text-center px-8 space-y-6 max-w-6xl mx-auto">
           <div className="flex items-end justify-center gap-8 sm:gap-14">
             <img
               src={CHEONGRANGI_AWARD_SRC}
@@ -201,7 +207,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
             <p className="text-sm sm:text-xl font-black tracking-[0.32em] text-[#fde9a7] uppercase">
               {yearLabel} MOTTO AWARD CEREMONY
             </p>
-            <h1 className="text-[clamp(2.4rem,1.6rem+3.4vw,5.2rem)] font-black text-white tracking-tight leading-[1.14]">
+            <h1 className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.16] whitespace-nowrap">
               시온의 밤 <span className="text-gold-gradient">시상식을{'\u00A0'}시작합니다!</span>
             </h1>
           </div>

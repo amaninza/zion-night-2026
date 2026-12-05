@@ -1,25 +1,26 @@
 /**
- * Real Recorded Acoustic Sound Effects + Automatic BGM Ducking Engine
- * Uses 100% real microphone-recorded public-domain audio files (./audio/sfx/*.mp3):
- *   - champion_fireworks_cheer.mp3 : Real fireworks finale bursts + roaring crowd cheers & applause
- *   - winner_applause.mp3          : Real crash cymbal shimmer + auditorium applause & cheering
- *   - drumroll_build.mp3           : Real US Air Force Concert Band snare drumroll crescendo
- *   - lantern_bell.mp3             : Real acoustic chiming little bells
- *   - card_flip.mp3                : Real microphone-recorded crisp card/page flip
+ * Broadcast Sound Effects + Automatic BGM Ducking Engine
+ * Uses studio-clean YouTube-style real audio files (./audio/sfx/*.mp3):
+ *   - champion_fireworks_cheer.mp3 : Booming '펑! 펑!' fireworks + YouTube Kids '예~~~!' + clean studio applause
+ *   - winner_applause.mp3          : YouTube Kids '예~~~!' cheering + clean studio clapping
+ *   - fireworks_pop.mp3            : Distinct sky fireworks popping & booming ('펑! 펑! 퍼버벙!')
+ *   - drumroll_build.mp3           : Crisp studio snare drumroll crescendo
+ *   - lantern_bell.mp3             : Warm acoustic chime for newly arrived 5-sec lantern card
+ * (Zero page-flip or cue-navigation sound effects!)
  */
 
 export type SfxKey =
-  | 'card_flip'
   | 'lantern_bell'
   | 'drumroll_build'
   | 'winner_applause'
+  | 'fireworks_pop'
   | 'champion_fireworks_cheer';
 
 const SFX_PATHS: Record<SfxKey, string> = {
-  card_flip: './audio/sfx/card_flip.mp3',
   lantern_bell: './audio/sfx/lantern_bell.mp3',
   drumroll_build: './audio/sfx/drumroll_build.mp3',
   winner_applause: './audio/sfx/winner_applause.mp3',
+  fireworks_pop: './audio/sfx/fireworks_pop.mp3',
   champion_fireworks_cheer: './audio/sfx/champion_fireworks_cheer.mp3',
 };
 
@@ -28,9 +29,8 @@ class RealBroadcastSoundEngine {
   private buffers = new Map<SfxKey, AudioBuffer>();
   private loadingStarted = false;
   private activeDrumrollSource: AudioBufferSourceNode | null = null;
-  private lastOvertakeMs = 0;
 
-  // BGM Ducking State (1.0 = normal BGM volume, 0.15 = ducked during loud SFX)
+  // BGM Ducking State (1.0 = normal BGM volume, 0.14 = ducked during loud SFX)
   private duckFactor = 1.0;
   private duckHoldUntilMs = 0;
   private duckTarget = 1.0;
@@ -52,7 +52,7 @@ class RealBroadcastSoundEngine {
     return this.ctx;
   }
 
-  /** Preload & decode all real recorded SFX MP3s when BroadcastProjectorView mounts */
+  /** Preload & decode all real SFX MP3s when BroadcastProjectorView mounts */
   preloadAll(onDuckFactorChange: (factor: number) => void) {
     this.onDuckChange = onDuckFactorChange;
     const ctx = this.ensureCtx();
@@ -87,7 +87,7 @@ class RealBroadcastSoundEngine {
     const step = () => {
       const t = performance.now();
       if (t < this.duckHoldUntilMs) {
-        // Fast attack down to ducked level (~80ms) so SFX punches right through!
+        // Fast attack down to ducked level (~80ms) so SFX punches right through
         this.duckFactor += (this.duckTarget - this.duckFactor) * 0.32;
       } else {
         // Smooth musical recovery back to 1.0 (~850ms) after SFX finishes
@@ -110,7 +110,7 @@ class RealBroadcastSoundEngine {
   private playBuffer(
     key: SfxKey,
     volume: number,
-    gainBoost = 1.2,
+    gainBoost = 1.25,
     playbackRate = 1.0
   ): AudioBufferSourceNode | null {
     if (volume <= 0) return null;
@@ -119,7 +119,6 @@ class RealBroadcastSoundEngine {
 
     const buf = this.buffers.get(key);
     if (!buf) {
-      // Fallback HTMLAudioElement if clicked in the first 100ms before decode finishes
       const fallback = new Audio(SFX_PATHS[key]);
       fallback.volume = Math.min(1, volume);
       fallback.playbackRate = playbackRate;
@@ -150,59 +149,43 @@ class RealBroadcastSoundEngine {
     }
   }
 
-  /** Cue left/right navigation transition */
-  playCueTransition(volume = 0.75, direction: 'NEXT' | 'PREV' = 'NEXT') {
-    if (volume <= 0) return;
-    this.triggerDuck(0.55, 280);
-    this.playBuffer('card_flip', volume, 1.35, direction === 'NEXT' ? 1.04 : 0.92);
-  }
-
-  /** Lantern panorama page flip */
-  playCardFlip(volume = 0.75) {
-    if (volume <= 0) return;
-    this.triggerDuck(0.6, 260);
-    this.playBuffer('card_flip', volume, 1.25, 1.0);
-  }
-
-  /** New 5-second lantern arrival: real acoustic chiming bells */
+  /** New 5-second lantern arrival: gentle acoustic chiming bells */
   playLanternArrival(volume = 0.75) {
     if (volume <= 0) return;
-    this.triggerDuck(0.32, 1350);
-    this.playBuffer('lantern_bell', volume, 1.45, 1.0);
+    this.triggerDuck(0.35, 1300);
+    this.playBuffer('lantern_bell', volume, 1.35, 1.0);
   }
 
-  /** Start real USAF Concert Band snare drumroll crescendo during 2.04s slot draw */
+  /** Crisp studio snare drumroll crescendo during 2.04s slot draw */
   startSlotDrumroll(volume = 0.75) {
     if (volume <= 0) return;
     this.stopDrumroll();
     this.triggerDuck(0.18, 2100);
-    this.activeDrumrollSource = this.playBuffer('drumroll_build', volume, 1.25, 1.0);
+    this.activeDrumrollSource = this.playBuffer('drumroll_build', volume, 1.3, 1.0);
   }
 
-  /** Winner reveal (2nd/3rd place, Race Spotlight): real cymbal + auditorium applause & cheering */
+  /** Winner reveal (2nd/3rd place, Race Spotlight): YouTube Kids '예~~~!' + clean studio clapping */
   playWinnerApplause(volume = 0.75) {
     if (volume <= 0) return;
     this.stopDrumroll();
-    this.triggerDuck(0.16, 3300);
-    this.playBuffer('winner_applause', volume, 1.45, 1.0);
+    this.triggerDuck(0.16, 3800);
+    this.playBuffer('winner_applause', volume, 1.4, 1.0);
   }
 
-  /** 1st-Place Explosion & Race 100% Finale: real fireworks finale bursts + roaring crowd cheers! */
+  /** 1st-Place Explosion & Race 100% Finale: Booming '펑! 펑!' fireworks + Kids '예~~~!' + studio applause */
   playChampionFireworksAndCheer(volume = 0.75) {
     if (volume <= 0) return;
     this.stopDrumroll();
     this.triggerDuck(0.12, 5400);
-    this.playBuffer('champion_fireworks_cheer', volume, 1.5, 1.0);
+    this.playBuffer('champion_fireworks_cheer', volume, 1.45, 1.0);
   }
 
-  /** Live ranking race lead-swap overtake: crisp fast card snap */
-  playRankOvertake(volume = 0.75) {
+  /** Grand Ending screen festive firework pops alongside '함께 달려간다' BGM */
+  playEndingFireworks(volume = 0.75) {
     if (volume <= 0) return;
-    const nowMs = performance.now();
-    if (nowMs - this.lastOvertakeMs < 480) return;
-    this.lastOvertakeMs = nowMs;
-    this.triggerDuck(0.45, 250);
-    this.playBuffer('card_flip', volume, 1.3, 1.18);
+    this.stopDrumroll();
+    this.triggerDuck(0.42, 4200);
+    this.playBuffer('fireworks_pop', volume, 1.15, 1.0);
   }
 }
 

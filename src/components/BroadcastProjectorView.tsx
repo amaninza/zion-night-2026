@@ -286,20 +286,12 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
 
   const goNextCue = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
-    setCueIndex((prev) => {
-      const next = Math.min(cueDeck.length - 1, prev + 1);
-      if (next !== prev) broadcastSfx.playCueTransition(sfxVolRef.current, 'NEXT');
-      return next;
-    });
+    setCueIndex((prev) => Math.min(cueDeck.length - 1, prev + 1));
   }, [cueDeck.length]);
 
   const goPrevCue = useCallback(() => {
     (document.activeElement as HTMLElement | null)?.blur?.();
-    setCueIndex((prev) => {
-      const next = Math.max(0, prev - 1);
-      if (next !== prev) broadcastSfx.playCueTransition(sfxVolRef.current, 'PREV');
-      return next;
-    });
+    setCueIndex((prev) => Math.max(0, prev - 1));
   }, []);
 
   // QR Code generation
@@ -383,7 +375,6 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     if (currentCue.type !== 'LANTERN_WALL' || activeArrival || totalLanternPages <= 1) return;
     const pageTimer = window.setInterval(() => {
       setLanternPage((p) => (p + 1) % totalLanternPages);
-      broadcastSfx.playCardFlip(sfxVolRef.current);
     }, 6500);
     return () => window.clearInterval(pageTimer);
   }, [currentCue.type, activeArrival, totalLanternPages]);
@@ -509,7 +500,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
         }
       }
       if (currentCue.type === 'GRAND_ENDING') {
-        broadcastSfx.playLanternArrival(sfxVolRef.current);
+        broadcastSfx.playEndingFireworks(sfxVolRef.current);
       }
       return;
     }
@@ -575,23 +566,6 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       return pb - pa;
     });
   }, [raceCandidates]);
-
-  // Detect live ranking position overtakes (엎치락뒤치락 역전!) and trigger sleek overtake swoosh!
-  const prevRaceOrderRef = useRef<string>('');
-  useEffect(() => {
-    if (currentCue.type !== 'RACE_LIVE' || countingPct <= 4 || countingPct >= 100) {
-      prevRaceOrderRef.current = '';
-      return;
-    }
-    const orderKey = liveRaceStandings
-      .slice(0, Math.min(5, liveRaceStandings.length))
-      .map((c) => c.participantId)
-      .join('|');
-    if (prevRaceOrderRef.current && prevRaceOrderRef.current !== orderKey) {
-      broadcastSfx.playRankOvertake(sfxVolRef.current);
-    }
-    prevRaceOrderRef.current = orderKey;
-  }, [currentCue.type, countingPct, liveRaceStandings]);
 
   // ===========================================================================
   // BROADCAST 2-TRACK REAL MP3 BGM ENGINE
@@ -944,7 +918,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               </h1>
 
               <p className="text-lg sm:text-2xl xl:text-[1.7rem] text-blue-100/95 font-medium leading-relaxed">
-                청랑이·청순이와 함께 한 해의 감사를 등불로 띄우고
+                청랑이·청순이와 함께 한 해의 감사를 등불로{'\u00A0'}띄우고
                 <br />
                 <strong className="text-[#fde9a7] font-extrabold">신 44년 표어</strong>를{'\u00A0'}맞춰보세요.
               </p>
@@ -1039,10 +1013,12 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 2026 YEAR-END ZION NIGHT · 거제교회
               </span>
 
-              <h1 className="text-[clamp(2.5rem,1.6rem+3.2vw,4.9rem)] font-black tracking-tight leading-[1.12]">
-                별빛으로{'\u00A0'}수놓는
+              <h1 className="text-[clamp(2.15rem,1.35rem+2.5vw,4.2rem)] font-black tracking-tight leading-[1.14]">
+                <span className="whitespace-nowrap">별빛으로{'\u00A0'}수놓는</span>
                 <br />
-                <span className="text-gold-gradient">신 43년 시온의{'\u00A0'}밤</span>
+                <span className="text-gold-gradient whitespace-nowrap">
+                  신 43년 시온의{'\u00A0'}밤
+                </span>
               </h1>
 
               <p className="text-lg sm:text-xl xl:text-2xl text-blue-100/90 leading-relaxed font-medium max-w-xl mx-auto lg:mx-0">
