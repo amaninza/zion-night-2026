@@ -46,6 +46,25 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
+/**
+ * Estimates SVG rendered text width in `em` units for Korean + ASCII + punctuation
+ * so pill containers always wrap comfortably around their text without ever overflowing.
+ */
+function estimateSvgTextEm(str: string): number {
+  let em = 0;
+  for (const ch of str) {
+    const code = ch.charCodeAt(0);
+    if (ch === ' ' || ch === '·' || ch === '.' || ch === ',' || ch === ':') {
+      em += 0.38;
+    } else if (code <= 0x007f) {
+      em += 0.62;
+    } else {
+      em += 0.98;
+    }
+  }
+  return em;
+}
+
 function wrapKoreanLines(text: string, maxCharsPerLine: number): string[] {
   const clean = text.trim().replace(/\s+/g, ' ');
   if (!clean) return [''];
@@ -331,6 +350,17 @@ function renderConceptBNightSvg(
     ? ['거제교회', '한 해를 돌아보며', '한마디!']
     : wrapKoreanLines(centerTitle, 10);
 
+  // Dynamic subtitle pill sizing: guarantees generous left/right inner padding & zero collision with mascots!
+  const subTextEm = estimateSvgTextEm(subTitle);
+  const pillTotalEm = subTextEm + 3.2; // 1.6em horizontal padding on BOTH left and right!
+  const maxAllowedPillW = badgeR * 2.02; // Fits cleanly inside the 2.20*badgeR gap between left & right mascots
+  const subFontSize = Math.max(11, Math.min(badgeR * 0.086, maxAllowedPillW / pillTotalEm));
+  const subPillW = pillTotalEm * subFontSize;
+  const subPillH = subFontSize * 2.3;
+  const subPillX = cx - subPillW / 2;
+  const subPillY = cy + badgeR * 0.45;
+  const subTextY = subPillY + subPillH * 0.5 + subFontSize * 0.35;
+
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
   <defs>
@@ -379,25 +409,25 @@ function renderConceptBNightSvg(
   ${lanternsSvg}
 
   <!-- Left & Right Lantern Message Card Wings (Generous center safe zone so mascots & text NEVER collide!) -->
-  ${renderGlowCards(leftItems, 44, cx - badgeR * 1.84 - 30, 5)}
-  ${renderGlowCards(rightItems, cx + badgeR * 1.84 + 30, W - 44, 13)}
+  ${renderGlowCards(leftItems, 44, cx - badgeR * 1.92 - 30, 5)}
+  ${renderGlowCards(rightItems, cx + badgeR * 1.92 + 30, W - 44, 13)}
 
   <!-- Seamless Background-Blended Center Title & Wide-Flanking 2D Mascots (Zero overlap with text!) -->
   <g>
-    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.72).toFixed(1)}" ry="${(
+    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.8).toFixed(1)}" ry="${(
       badgeR * 0.94
     ).toFixed(1)}" fill="url(#centerGlow)" />
-    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.62).toFixed(1)}" ry="${(
+    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.7).toFixed(1)}" ry="${(
       badgeR * 0.86
     ).toFixed(1)}" fill="none" stroke="#fde9a7" stroke-opacity="0.30" stroke-width="1.6" stroke-dasharray="6 8" />
 
     <!-- Mascots pushed far left & far right outside the central text & subtitle pill -->
-    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.76).toFixed(1)}" y="${(
+    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.84).toFixed(1)}" y="${(
       cy - badgeR * 0.38
     ).toFixed(1)}" width="${(badgeR * 0.74).toFixed(1)}" height="${(badgeR * 0.84).toFixed(
       1
     )}" opacity="0.98" preserveAspectRatio="xMidYMax meet" />
-    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 1.02).toFixed(1)}" y="${(
+    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 1.1).toFixed(1)}" y="${(
       cy - badgeR * 0.38
     ).toFixed(1)}" width="${(badgeR * 0.74).toFixed(1)}" height="${(badgeR * 0.84).toFixed(
       1
@@ -420,18 +450,17 @@ function renderConceptBNightSvg(
       .join('\n')}
     </g>
 
-    <!-- Crisp high-visibility subtitle Pill in the clean center gap between mascots -->
-    <rect x="${(cx - badgeR * 0.86).toFixed(1)}" y="${(cy + badgeR * 0.46).toFixed(
+    <!-- Dynamically-sized high-visibility subtitle Pill — text NEVER overflows the pill bar! -->
+    <rect x="${subPillX.toFixed(1)}" y="${subPillY.toFixed(
       1
-    )}" width="${(badgeR * 1.72).toFixed(1)}" height="${(badgeR * 0.24).toFixed(
+    )}" width="${subPillW.toFixed(1)}" height="${subPillH.toFixed(
       1
-    )}" rx="${(badgeR * 0.12).toFixed(1)}" fill="#011333" fill-opacity="0.88" stroke="#fde9a7" stroke-opacity="0.52" stroke-width="1.3" />
-    <text x="${cx}" y="${(cy + badgeR * 0.62).toFixed(
+    )}" rx="${(subPillH / 2).toFixed(1)}" fill="#011333" fill-opacity="0.9" stroke="#fde9a7" stroke-opacity="0.55" stroke-width="1.3" />
+    <text x="${cx}" y="${subTextY.toFixed(
       1
-    )}" text-anchor="middle" fill="#fde9a7" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
-      12,
-      badgeR * 0.1
-    ).toFixed(1)}" font-weight="700">${escapeXml(subTitle)}</text>
+    )}" text-anchor="middle" fill="#fde9a7" font-family="'Noto Sans KR', sans-serif" font-size="${subFontSize.toFixed(
+      1
+    )}" font-weight="700">${escapeXml(subTitle)}</text>
   </g>
 </svg>`;
 }

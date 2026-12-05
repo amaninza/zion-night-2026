@@ -4,6 +4,7 @@ import {
   Award,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Flame,
   Keyboard,
   Maximize,
@@ -28,6 +29,7 @@ import {
   STICKER_THEMES,
 } from '../lib/styles';
 import type { ParticipantRecord, RankedMottoEntry } from '../lib/types';
+import { useLiveClock } from '../lib/useLiveClock';
 import { IntroMotionGraphic } from './IntroMotionGraphic';
 
 interface BroadcastProjectorViewProps {
@@ -40,6 +42,7 @@ interface BroadcastProjectorViewProps {
 }
 
 type CueItem =
+  | { type: 'PRE_OPEN_WAITING'; label: string }
   | { type: 'OPENING_WALLPAPER'; label: string }
   | { type: 'LANTERN_WALL'; label: string }
   | { type: 'AWARD_INTRO_VIDEO'; label: string }
@@ -47,7 +50,8 @@ type CueItem =
   | { type: 'AWARD_WINNER'; winnerIdx: number; label: string }
   | { type: 'RACE_STANDBY'; label: string }
   | { type: 'RACE_LIVE'; label: string }
-  | { type: 'RACE_SPOTLIGHT'; spotIdx: number; label: string };
+  | { type: 'RACE_SPOTLIGHT'; spotIdx: number; label: string }
+  | { type: 'GRAND_ENDING'; label: string };
 
 /**
  * Full-Screen HTML5 Canvas Golden Fireworks & Confetti Overlay (Rendered inside Fullscreen stageRef!)
@@ -228,9 +232,12 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   // ===========================================================================
   // SEQUENTIAL KEYBOARD CUE SHEET (← / → Hands-Free Broadcast Deck!)
   // ===========================================================================
+  const liveClock = useLiveClock();
+
   const cueDeck: CueItem[] = useMemo(() => {
     const cues: CueItem[] = [
-      { type: 'OPENING_WALLPAPER', label: '오프닝 배경 · QR' },
+      { type: 'PRE_OPEN_WAITING', label: '오픈 전 대기 화면 · 현재시각' },
+      { type: 'OPENING_WALLPAPER', label: '18:00 오픈 배경 · QR' },
       { type: 'LANTERN_WALL', label: '실시간 한마디 등불월' },
       { type: 'AWARD_INTRO_VIDEO', label: '🎬 시상식 10초 오프닝 영상' },
       { type: 'AWARD_STANDBY', label: '공식 표어 대공개 타이틀' },
@@ -258,6 +265,9 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
         label: `화제표어 TOP ${s + 1} 확대`,
       });
     }
+
+    // Grand Finale: Official Motto Ending Screen
+    cues.push({ type: 'GRAND_ENDING', label: '✨ 공식 표어 그랜드 엔딩' });
 
     return cues;
   }, [topWinners, raceCutoff, raceCandidates.length]);
@@ -543,6 +553,12 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
         e.preventDefault();
         goPrevCue();
+      } else if (e.key === 'Home') {
+        e.preventDefault();
+        setCueIndex(0);
+      } else if (e.key === 'End') {
+        e.preventDefault();
+        setCueIndex(cueDeck.length - 1);
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
@@ -557,14 +573,15 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNextCue, goPrevCue, toggleFullscreen, currentCue.type, simulateIncomingLanterns]);
+  }, [goNextCue, goPrevCue, toggleFullscreen, currentCue.type, simulateIncomingLanterns, cueDeck.length]);
 
   const isFireworksActive =
     (currentCue.type === 'AWARD_WINNER' &&
       (drawPhase === 'CHAMPION_EXPLOSION' ||
         (drawPhase === 'REVEALED' && topWinners[currentCue.winnerIdx]?.rank === 1))) ||
     (currentCue.type === 'RACE_LIVE' && countingPct >= 100) ||
-    (currentCue.type === 'RACE_SPOTLIGHT' && currentCue.spotIdx === 0);
+    (currentCue.type === 'RACE_SPOTLIGHT' && currentCue.spotIdx === 0) ||
+    currentCue.type === 'GRAND_ENDING';
 
   return (
     <div
@@ -606,6 +623,23 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             </div>
 
             <div className="flex items-center gap-1.5 flex-wrap">
+              {/* Quick Cue Jump Selector (when HUD is visible before worship) */}
+              <select
+                aria-label="큐 장면 바로 이동"
+                value={cueIndex}
+                onChange={(e) => {
+                  setCueIndex(Number(e.target.value));
+                  e.currentTarget.blur();
+                }}
+                className="rounded-lg bg-white/10 border border-[#fde9a7]/35 text-xs font-extrabold text-[#fde9a7] px-2 py-1.5"
+              >
+                {cueDeck.map((c, idx) => (
+                  <option key={idx} value={idx} className="text-slate-900">
+                    {idx + 1}. {c.label}
+                  </option>
+                ))}
+              </select>
+
               {/* Quick Cutoff Config */}
               <select
                 aria-label="본상 시상 인원"
@@ -679,7 +713,109 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       )}
 
       {/* ===================================================================== */}
-      {/* CUE 1: OPENING WALLPAPER + QR                                         */}
+      {/* CUE 1: PRE-OPEN WAITING SCREEN (18:00 이전 프로젝터 대기화면 + 현재시각) */}
+      {/* ===================================================================== */}
+      {currentCue.type === 'PRE_OPEN_WAITING' && (
+        <section className="flex-1 zion-night-canvas relative flex flex-col justify-between items-center p-8 sm:p-12 overflow-hidden text-center">
+          <div className="max-w-6xl w-full mx-auto my-auto space-y-7 relative z-20 pb-8">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-sm sm:text-lg font-black tracking-wider">
+                <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
+                COMING SOON · 12월 31일 PM 06:00 OPEN
+              </span>
+
+              <h1 className="text-[clamp(2.6rem,1.8rem+3.4vw,5.4rem)] font-black tracking-tight leading-[1.12] text-white">
+                저녁 6시부터
+                <br />
+                <span className="text-gold-gradient">시온의 밤</span>이{'\u00A0'}열립니다
+              </h1>
+
+              <p className="text-lg sm:text-2xl xl:text-3xl text-blue-100/95 font-medium leading-relaxed">
+                청랑이·청순이와 함께 한 해의 감사를 등불로 띄우고
+                <br />
+                <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 표어</strong>를{'\u00A0'}맞춰보세요.
+              </p>
+            </div>
+
+            {/* Wide 3-Pillar + QR Preview Glass Stage Card */}
+            <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-center bg-[#011536]/75 backdrop-blur-md rounded-[2.25rem] p-6 sm:p-8 border border-[#fde9a7]/35 shadow-2xl text-left">
+              <div className="lg:col-span-8 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3.5 border-b border-white/12">
+                  <span className="text-base sm:text-xl text-blue-200 font-bold">⏰ 참여 시간</span>
+                  <strong className="text-xl sm:text-2xl xl:text-3xl font-black text-[#fde9a7]">
+                    12월 31일 18:00 ~ 23:55
+                  </strong>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3.5 border-b border-white/12">
+                  <span className="text-base sm:text-xl text-blue-200 font-bold">✍️ 작성 횟수</span>
+                  <strong className="text-xl sm:text-2xl xl:text-3xl font-black text-white">
+                    각 항목 단 1회 확정{' '}
+                    <span className="text-base sm:text-lg font-semibold text-blue-200 whitespace-nowrap">
+                      (수정 불가)
+                    </span>
+                  </strong>
+                </div>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                  <span className="text-base sm:text-xl text-blue-200 font-bold">🏆 표어 시상</span>
+                  <strong className="text-xl sm:text-2xl xl:text-3xl font-black text-[#fde9a7]">
+                    송구영신예배 현장 참석 본인{'\u00A0'}한정
+                  </strong>
+                </div>
+              </div>
+
+              <div className="lg:col-span-4 flex flex-col items-center justify-center bg-white/95 text-[#0b1933] rounded-3xl p-4 shadow-xl border-2 border-[#f2c75c]">
+                <span className="text-xs font-extrabold text-[#03317b] mb-2">
+                  📱 미리 스캔해 대기하기
+                </span>
+                {qrDataUrl && (
+                  <img
+                    src={qrDataUrl}
+                    alt="사전 대기 QR코드"
+                    className="w-36 sm:w-44 h-auto rounded-xl"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Center Open Space between Mascots: '조금만 기다려 주세요! ✨' + Live Clock right underneath! */}
+            <div className="pt-2 flex flex-col items-center gap-3">
+              <p className="font-jua text-[clamp(2rem,1.3rem+2.5vw,3.75rem)] text-gold-gradient whitespace-nowrap drop-shadow-[0_6px_18px_rgba(0,0,0,0.6)]">
+                조금만 기다려{'\u00A0'}주세요!{'\u00A0'}✨
+              </p>
+
+              <div className="inline-flex items-center gap-3 px-6 py-2.5 rounded-full bg-[#011333]/90 border-2 border-[#fde9a7]/50 shadow-2xl">
+                <span
+                  aria-hidden="true"
+                  className="w-3 h-3 rounded-full bg-emerald-400 animate-pulse shrink-0"
+                />
+                <span className="text-base sm:text-xl font-bold text-blue-200 whitespace-nowrap">
+                  현재 시각
+                </span>
+                <time className="text-xl sm:text-3xl font-black text-[#fde9a7] tabular-nums tracking-wider whitespace-nowrap">
+                  {liveClock}
+                </time>
+              </div>
+            </div>
+          </div>
+
+          <img
+            src={CHEONGRANGI_SRC}
+            alt=""
+            aria-hidden="true"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 left-8 h-76 xl:h-88 w-auto drop-shadow-2xl z-10 mascot-bob"
+          />
+          <img
+            src={CHEONGSUNI_SRC}
+            alt=""
+            aria-hidden="true"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 right-8 h-76 xl:h-88 w-auto drop-shadow-2xl z-10 mascot-bob"
+            style={{ animationDelay: '1.1s' }}
+          />
+        </section>
+      )}
+
+      {/* ===================================================================== */}
+      {/* CUE 2: OPENING WALLPAPER + QR (18:00 오픈 후)                          */}
       {/* ===================================================================== */}
       {currentCue.type === 'OPENING_WALLPAPER' && (
         <section className="flex-1 zion-night-canvas relative flex items-center justify-center p-8 sm:p-14 overflow-hidden">
@@ -1228,6 +1364,68 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
           </section>
         );
       })()}
+
+      {/* ===================================================================== */}
+      {/* FINAL CUE: OFFICIAL MOTTO GRAND ENDING SCREEN (표어 입력 엔딩 화면!)   */}
+      {/* ===================================================================== */}
+      {currentCue.type === 'GRAND_ENDING' && (
+        <section className="flex-1 zion-night-canvas relative flex items-center justify-center p-8 sm:p-16 overflow-hidden text-center">
+          {/* Warm Golden Radial Aura */}
+          <div
+            aria-hidden="true"
+            className="absolute w-[110vmin] h-[110vmin] rounded-full pointer-events-none"
+            style={{
+              background:
+                'radial-gradient(circle, rgba(253,233,167,0.24) 0%, rgba(229,180,70,0.08) 42%, transparent 70%)',
+            }}
+          />
+
+          <div className="max-w-6xl w-full relative z-20 space-y-8 pb-8">
+            <div className="space-y-3">
+              <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-sm sm:text-xl font-black tracking-[0.2em] shadow-xl">
+                <Sparkles className="w-5 h-5" />
+                HAPPY NEW YEAR · 거제교회 {yearLabel} 공식 표어
+              </span>
+              <p className="text-lg sm:text-2xl text-blue-200 font-extrabold tracking-widest">
+                신천지예수교 거제교회 · 송구영신 시온의 밤
+              </p>
+            </div>
+
+            {/* Monumental Official Motto Crest */}
+            <div className="brand-royal-hero rounded-[3.25rem] px-8 py-12 sm:px-16 sm:py-18 border-2 border-[#f2c75c] shadow-[0_30px_90px_rgba(0,0,0,0.65),0_0_70px_rgba(242,199,92,0.28)] space-y-5 max-w-5xl mx-auto">
+              <span className="inline-block text-base sm:text-2xl font-black text-[#fde9a7] tracking-[0.18em]">
+                ✦ {yearLabel} 약속의 표어 ✦
+              </span>
+
+              <h1 className="font-jua text-[clamp(2.8rem,2rem+4vw,6.4rem)] leading-[1.15] text-gold-gradient drop-shadow-[0_8px_30px_rgba(253,233,167,0.45)] quote-balanced">
+                “{formatKoreanText(officialAnswer || '사명완수의 해')}”
+              </h1>
+
+              <div className="w-28 h-1 mx-auto rounded-full bg-gradient-to-r from-transparent via-[#fde9a7] to-transparent opacity-80" />
+
+              <p className="text-lg sm:text-2xl xl:text-3xl text-blue-100/95 font-semibold leading-relaxed pt-1">
+                올 한 해 함께해주신 모든 거제교회 성도님 감사합니다.
+                <br />
+                새해 표어 아래 하나님의 은혜와 승리가 가득하시길{'\u00A0'}소망합니다! ✨
+              </p>
+            </div>
+          </div>
+
+          <img
+            src={CHEONGRANGI_AWARD_SRC}
+            alt=""
+            aria-hidden="true"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 left-8 h-76 xl:h-88 w-auto drop-shadow-2xl z-10 mascot-bob"
+          />
+          <img
+            src={CHEONGSUNI_SRC}
+            alt=""
+            aria-hidden="true"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 right-8 h-76 xl:h-88 w-auto drop-shadow-2xl z-10 mascot-bob"
+            style={{ animationDelay: '1.2s' }}
+          />
+        </section>
+      )}
     </div>
   );
 };

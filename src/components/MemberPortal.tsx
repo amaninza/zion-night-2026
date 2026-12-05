@@ -45,6 +45,7 @@ import {
   type StickerFontId,
   type StickerThemeId,
 } from '../lib/types';
+import { useLiveClock } from '../lib/useLiveClock';
 import { ConfirmDialog } from './ConfirmDialog';
 import { MottoFeedBoard } from './MottoFeedBoard';
 import { RankingBoard } from './RankingBoard';
@@ -171,14 +172,15 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [mottoText, setMottoText] = useState('');
   const [mottoError, setMottoError] = useState<string | null>(null);
   const [confirmMottoOpen, setConfirmMottoOpen] = useState(false);
+  const liveClock = useLiveClock();
 
   // ---------------------------------------------------------------------------
-  // PHASE 1: BEFORE OPEN (~ 12/31 17:59) — Editorial Poster Style
+  // PHASE 1: BEFORE OPEN (~ 12/31 17:59) — Editorial Poster Style + Live Clock
   // ---------------------------------------------------------------------------
   if (phase === 'BEFORE_OPEN') {
     return (
       <div className="max-w-3xl mx-auto py-6 sm:py-10 px-4">
-        <div className="brand-royal-hero rounded-[2.25rem] relative overflow-hidden text-white pt-9 pb-40 sm:pb-48 px-6 sm:px-12 text-center">
+        <div className="brand-royal-hero rounded-[2.25rem] relative overflow-hidden text-white pt-9 pb-36 sm:pb-44 px-6 sm:px-12 text-center">
           <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full brand-gold-badge font-extrabold text-xs sm:text-sm mb-5">
             <Clock className="w-4 h-4" aria-hidden="true" />
             COMING SOON · 12.31 PM 06:00
@@ -224,11 +226,23 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
           </div>
 
-          {/* Crisp single-line '조금만 기다려 주세요! ✨' centered cleanly in the open space between mascots! */}
-          <div className="relative z-20 mt-10 sm:mt-14 px-12 sm:px-32">
-            <p className="font-jua text-xl sm:text-4xl text-gold-gradient whitespace-nowrap drop-shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
+          {/* Center gap between Cheongrangi & Cheongsuni: '조금만 기다려 주세요!' + Live Current Time below! */}
+          <div className="relative z-20 mt-9 sm:mt-12 px-10 sm:px-24 flex flex-col items-center gap-2.5">
+            <p className="font-jua text-[clamp(1.3rem,0.9rem+2vw,2.25rem)] text-gold-gradient whitespace-nowrap drop-shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
               조금만 기다려{'\u00A0'}주세요!{'\u00A0'}✨
             </p>
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#011333]/85 border border-[#fde9a7]/45 shadow-lg">
+              <span
+                aria-hidden="true"
+                className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"
+              />
+              <span className="text-xs sm:text-sm font-bold text-blue-200 whitespace-nowrap">
+                현재 시각
+              </span>
+              <time className="text-sm sm:text-lg font-black text-[#fde9a7] tabular-nums tracking-wider whitespace-nowrap">
+                {liveClock}
+              </time>
+            </div>
           </div>
 
           {/* Left & Right Large Cropped 2D Mascots */}
@@ -236,13 +250,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             src={CHEONGRANGI_SRC}
             alt="청랑이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -left-5 sm:-left-3 h-32 sm:h-50 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -left-5 sm:-left-3 h-30 sm:h-48 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt="청순이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -right-5 sm:-right-3 h-32 sm:h-50 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -right-5 sm:-right-3 h-30 sm:h-48 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
         </div>
       </div>
