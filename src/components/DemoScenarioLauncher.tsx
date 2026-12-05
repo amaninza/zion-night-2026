@@ -10,6 +10,7 @@ import {
   ShieldAlert,
   Sparkles,
   Trophy,
+  Tv,
   UserPlus,
 } from 'lucide-react';
 import {
@@ -111,6 +112,17 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
       desc: '메시지 오타 교정 및 노출 선별 후 청랑이·청순이가 담긴 별빛·풍등 현수막을 벡터(SVG)·고해상도 PNG로 추출합니다.',
       sampleAccount: '관리자 전용 모드 즉시 진입',
       icon: <ImageIcon className="w-5 h-5" />,
+    },
+    {
+      id: 'SCENARIO_8_BROADCAST_PROJECTOR',
+      num: '08',
+      phaseTag: '방송실 컴퓨터 · 프로젝터 전용 LIVE',
+      title: '본당 스크린 송출 연출 (추첨 시상 & 개표방송 레이스)',
+      desc: '① QR 오프닝 대기화면 → ② 실시간 등불 클로즈업 월 → ③ 수많은 표어 중 뽑는 본상 추첨 애니메이션 → ④ 선거 개표방송처럼 엎치락뒤치락 역전하는 인기·이색 표어 레이스!',
+      sampleAccount: '16:9 프로젝터 송출 연출 스튜디오 열기',
+      icon: <Tv className="w-5 h-5" />,
+      highlight: 'GOLD',
+      spanWide: true,
     },
   ];
 

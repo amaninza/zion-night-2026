@@ -288,47 +288,37 @@ function renderConceptBNightSvg(
   <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.45}" fill="url(#centerGlow)" />
   ${lanternsSvg}
 
-  <!-- Left & Right Lantern Message Card Wings -->
-  ${renderGlowCards(leftItems, 44, cx - badgeR - 44, 5)}
-  ${renderGlowCards(rightItems, cx + badgeR + 44, W - 44, 13)}
+  <!-- Left & Right Lantern Message Card Wings (Generous center clearing so zero cards overlap!) -->
+  ${renderGlowCards(leftItems, 44, cx - badgeR * 1.34 - 28, 5)}
+  ${renderGlowCards(rightItems, cx + badgeR * 1.34 + 28, W - 44, 13)}
 
-  <!-- Center Editorial Stadium Stage with Left/Right Cropped 2D Mascots -->
-  <defs>
-    <clipPath id="centerStageClip">
-      <rect x="${(cx - badgeR * 1.22).toFixed(1)}" y="${(cy - badgeR * 0.88).toFixed(
-        1
-      )}" width="${(badgeR * 2.44).toFixed(1)}" height="${(badgeR * 1.76).toFixed(1)}" rx="${(
-        badgeR * 0.65
-      ).toFixed(1)}" />
-    </clipPath>
-  </defs>
+  <!-- Seamless Background-Blended Center Title & 2D Mascots (No opaque dark box!) -->
+  <g>
+    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.28).toFixed(1)}" ry="${(
+      badgeR * 0.88
+    ).toFixed(1)}" fill="url(#centerGlow)" />
+    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.18).toFixed(1)}" ry="${(
+      badgeR * 0.8
+    ).toFixed(1)}" fill="none" stroke="#fde9a7" stroke-opacity="0.32" stroke-width="1.6" stroke-dasharray="6 8" />
 
-  <g clip-path="url(#centerStageClip)">
-    <rect x="${(cx - badgeR * 1.22).toFixed(1)}" y="${(cy - badgeR * 0.88).toFixed(
+    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.24).toFixed(1)}" y="${(
+      cy - badgeR * 0.14
+    ).toFixed(1)}" width="${(badgeR * 0.78).toFixed(1)}" height="${(badgeR * 0.88).toFixed(
       1
-    )}" width="${(badgeR * 2.44).toFixed(1)}" height="${(badgeR * 1.76).toFixed(
+    )}" opacity="0.96" preserveAspectRatio="xMidYMax meet" />
+    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 0.46).toFixed(1)}" y="${(
+      cy - badgeR * 0.14
+    ).toFixed(1)}" width="${(badgeR * 0.78).toFixed(1)}" height="${(badgeR * 0.88).toFixed(
       1
-    )}" rx="${(badgeR * 0.65).toFixed(1)}" fill="#021f54" fill-opacity="0.94" />
-
-    <!-- Left & Right Large Upper-Body 2D Mascot Bleed -->
-    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.26).toFixed(1)}" y="${(
-      cy - badgeR * 0.05
-    ).toFixed(1)}" width="${(badgeR * 0.88).toFixed(1)}" height="${(badgeR * 0.98).toFixed(
-      1
-    )}" preserveAspectRatio="xMidYMax meet" />
-    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 0.38).toFixed(1)}" y="${(
-      cy - badgeR * 0.05
-    ).toFixed(1)}" width="${(badgeR * 0.88).toFixed(1)}" height="${(badgeR * 0.98).toFixed(
-      1
-    )}" preserveAspectRatio="xMidYMax meet" />
+    )}" opacity="0.96" preserveAspectRatio="xMidYMax meet" />
 
     ${titleParts
       .map((line, idx) => {
         const isFirst = idx === 0 && titleParts.length === 3;
         const isLast = idx === 2 && titleParts.length === 3;
-        const fSize = isFirst ? badgeR * 0.22 : isLast ? badgeR * 0.32 : badgeR * 0.24;
+        const fSize = isFirst ? badgeR * 0.23 : isLast ? badgeR * 0.34 : badgeR * 0.25;
         const fillCol = isFirst || isLast ? '#fde9a7' : '#ffffff';
-        const yOffset = cy - badgeR * 0.34 + idx * (badgeR * 0.32);
+        const yOffset = cy - badgeR * 0.32 + idx * (badgeR * 0.33);
         return `<text x="${cx}" y="${yOffset.toFixed(
           1
         )}" text-anchor="middle" fill="${fillCol}" font-family="'Jua', 'Noto Sans KR', sans-serif" font-size="${fSize.toFixed(
@@ -337,18 +327,13 @@ function renderConceptBNightSvg(
       })
       .join('\n')}
 
-    <text x="${cx}" y="${(cy + badgeR * 0.62).toFixed(
+    <text x="${cx}" y="${(cy + badgeR * 0.64).toFixed(
       1
     )}" text-anchor="middle" fill="#fde9a7" opacity="0.88" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
       11,
       badgeR * 0.095
     ).toFixed(1)}" font-weight="600">${escapeXml(subTitle)}</text>
   </g>
-  <rect x="${(cx - badgeR * 1.22).toFixed(1)}" y="${(cy - badgeR * 0.88).toFixed(
-    1
-  )}" width="${(badgeR * 2.44).toFixed(1)}" height="${(badgeR * 1.76).toFixed(
-    1
-  )}" rx="${(badgeR * 0.65).toFixed(1)}" fill="none" stroke="#f5d061" stroke-width="2.6" />
 </svg>`;
 }
 

@@ -173,34 +173,47 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   // ---------------------------------------------------------------------------
   if (phase === 'BEFORE_OPEN') {
     return (
-      <div className="max-w-xl mx-auto py-8 px-4">
-        <div className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-8 pb-44 sm:pb-52 px-6 sm:px-10 text-center">
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge font-extrabold text-xs mb-4">
-            <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+      <div className="max-w-2xl mx-auto py-6 sm:py-10 px-4">
+        <div className="brand-royal-hero rounded-[2.25rem] relative overflow-hidden text-white pt-9 pb-44 sm:pb-52 px-6 sm:px-12 text-center">
+          <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full brand-gold-badge font-extrabold text-xs sm:text-sm mb-5">
+            <Clock className="w-4 h-4" aria-hidden="true" />
             COMING SOON · 12.31 PM 06:00
           </span>
 
-          <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+          <h1 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight">
             저녁 6시부터
             <br />
             <span className="text-gold-gradient">시온의 밤</span>이 열립니다
           </h1>
-          <p className="text-blue-100/90 text-sm sm:text-base leading-relaxed mt-3 max-w-md mx-auto">
-            청랑이·청순이와 함께 한 해의 감사를 등불로 띄우고 <strong>{yearLabel} 표어</strong>를 맞춰보세요. 조금만 기다려 주세요!
+
+          {/* Exact 3-line poetic break requested by user */}
+          <p className="text-blue-100/95 text-base sm:text-lg font-medium leading-relaxed mt-4">
+            청랑이·청순이와 함께 한 해의 감사를 등불로 띄우고
+            <br />
+            <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 표어</strong>를 맞춰보세요.
+            <br />
+            <span className="inline-block mt-1 text-white font-bold">조금만 기다려 주세요!</span>
           </p>
 
-          <div className="relative z-20 mt-6 bg-white/10 backdrop-blur-md rounded-2xl p-4 text-left space-y-2 text-xs sm:text-sm border border-white/15">
-            <div className="flex items-center justify-between py-1 border-b border-white/10">
-              <span className="text-blue-200 font-semibold">참여 시간</span>
-              <strong className="text-[#fde9a7]">12월 31일 18:00 ~ 23:55</strong>
+          {/* Enlarged, bold, easy-to-read center info card */}
+          <div className="relative z-20 mt-7 max-w-lg mx-auto bg-[#011536]/65 backdrop-blur-md rounded-3xl p-5 sm:p-6 text-left space-y-3.5 border border-[#fde9a7]/30 shadow-xl">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-white/12">
+              <span className="text-sm sm:text-base text-blue-200 font-bold">⏰ 참여 시간</span>
+              <strong className="text-base sm:text-xl font-black text-[#fde9a7]">
+                12월 31일 18:00 ~ 23:55
+              </strong>
             </div>
-            <div className="flex items-center justify-between py-1 border-b border-white/10">
-              <span className="text-blue-200 font-semibold">작성 횟수</span>
-              <strong className="text-white">각 항목 단 1회 (수정 불가)</strong>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-white/12">
+              <span className="text-sm sm:text-base text-blue-200 font-bold">✍️ 작성 횟수</span>
+              <strong className="text-base sm:text-xl font-black text-white">
+                각 항목 단 1회 확정 <span className="text-sm font-semibold text-blue-200">(수정 불가)</span>
+              </strong>
             </div>
-            <div className="flex items-center justify-between py-1">
-              <span className="text-blue-200 font-semibold">표어 시상</span>
-              <strong className="text-white">송구영신예배 현장 참석 본인 한정</strong>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <span className="text-sm sm:text-base text-blue-200 font-bold">🏆 표어 시상</span>
+              <strong className="text-base sm:text-xl font-black text-[#fde9a7]">
+                송구영신예배 현장 참석 본인 한정
+              </strong>
             </div>
           </div>
 
@@ -209,13 +222,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             src={CHEONGRANGI_SRC}
             alt="청랑이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -left-3 h-40 sm:h-48 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -left-3 h-40 sm:h-52 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt="청순이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -right-3 h-40 sm:h-48 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -right-3 h-40 sm:h-52 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
         </div>
       </div>
@@ -1210,7 +1223,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
       {/* SUBVIEW 4: STICKER CLOUD CANVAS */}
       {openView === 'CANVAS' && (
-        <StickerCloudCanvas participants={participants} currentUserId={liveRecord.id} />
+        <StickerCloudCanvas
+          participants={participants}
+          currentUserId={liveRecord.id}
+          showGoToMottoCta={!hasMotto}
+          yearLabel={yearLabel}
+          onGoToWriteMotto={() => setOpenView('WRITE_MOTTO')}
+        />
       )}
 
       {/* SUBVIEW 5: MOTTO PREVIEW FEED */}
@@ -1220,6 +1239,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           currentUserId={liveRecord.id}
           yearLabel={yearLabel}
           onToggleLike={onToggleLikeMotto}
+          showGoToMessageCta={!hasMessage}
+          onGoToWriteMessage={() => setOpenView('WRITE_MESSAGE')}
         />
       )}
 

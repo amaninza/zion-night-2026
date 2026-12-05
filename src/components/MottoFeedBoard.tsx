@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Laugh, Sparkles } from 'lucide-react';
+import { ArrowRight, Laugh, MessageSquareHeart, Sparkles } from 'lucide-react';
 import { CHEONGRANGI_SRC } from '../lib/mascots';
 import { stripYearPrefix } from '../lib/scoring';
 import { DEPARTMENT_BADGE_STYLES } from '../lib/styles';
@@ -10,6 +10,8 @@ interface MottoFeedBoardProps {
   currentUserId?: string;
   yearLabel: string;
   onToggleLike: (targetId: string) => void;
+  showGoToMessageCta?: boolean;
+  onGoToWriteMessage?: () => void;
 }
 
 export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
@@ -17,6 +19,8 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
   currentUserId,
   yearLabel,
   onToggleLike,
+  showGoToMessageCta,
+  onGoToWriteMessage,
 }) => {
   const [sortBy, setSortBy] = useState<'RECENT' | 'POPULAR'>('RECENT');
 
@@ -35,6 +39,33 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Direct Cross-Navigation CTA Banner when user submitted motto but hasn't written a message yet! */}
+      {showGoToMessageCta && onGoToWriteMessage && (
+        <div className="bento-card-gold p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 ring-2 ring-[#e5b446]/60">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-2xl brand-gold-badge flex items-center justify-center shrink-0">
+              <MessageSquareHeart className="w-5 h-5" />
+            </span>
+            <div>
+              <strong className="text-sm sm:text-base font-extrabold text-[#0b1933] block">
+                예상 표어 제출이 완료되었습니다! 🎉
+              </strong>
+              <span className="text-xs sm:text-sm text-slate-600 font-medium">
+                아직 <strong>올해의 한마디 등불</strong>을 남기지 않으셨네요! 성전 본당 현수막에 내 한마디도 함께 남겨보세요.
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onGoToWriteMessage}
+            className="w-full sm:w-auto px-5 py-3 rounded-2xl brand-royal-btn font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <span>따뜻한 한마디 쓰러 가기</span>
+            <ArrowRight className="w-4 h-4 text-[#fde9a7]" />
+          </button>
+        </div>
+      )}
+
       <div className="brand-royal-hero text-white rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <img
@@ -43,8 +74,8 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
             className="w-12 h-auto shrink-0 drop-shadow-md"
           />
           <div>
-            <h3 className="font-extrabold text-[#fbe8a6] text-base sm:text-lg flex items-center gap-1.5">
-              <Sparkles className="w-5 h-5 text-[#fbe8a6]" aria-hidden="true" />
+            <h3 className="font-extrabold text-[#fde9a7] text-base sm:text-lg flex items-center gap-1.5">
+              <Sparkles className="w-5 h-5 text-[#fde9a7]" aria-hidden="true" />
               성도님들이 상상한 {yearLabel} 예상 표어 ({mottoItems.length}건)
             </h3>
             <p className="text-xs sm:text-sm text-blue-100/90 mt-0.5">
@@ -53,7 +84,7 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-[#011840]/80 p-1 rounded-xl border border-[#fbe8a6]/35">
+        <div className="flex items-center gap-1.5 bg-[#011840]/80 p-1 rounded-xl border border-[#fde9a7]/35">
           <button
             type="button"
             onClick={() => setSortBy('RECENT')}
@@ -88,10 +119,10 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
           return (
             <article
               key={p.id}
-              className={`bg-white rounded-2xl p-4 border-2 shadow-sm flex flex-col justify-between gap-3 transition ${
+              className={`p-4 flex flex-col justify-between gap-3 transition ${
                 isMine
-                  ? 'border-[#e2b040] bg-[#fefaf0] ring-2 ring-[#e2b040]/35'
-                  : 'border-[#03317b]/15 hover:border-[#03317b]/50'
+                  ? 'bento-card-gold ring-2 ring-[#e5b446]/55'
+                  : 'bento-card hover:ring-1 hover:ring-[#03317b]/30'
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -101,13 +132,13 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
                   {p.department}
                 </span>
                 {isMine && (
-                  <span className="text-xs font-extrabold text-[#021c47] brand-gold-badge px-2.5 py-0.5 rounded-full">
+                  <span className="text-xs font-extrabold brand-gold-badge px-2.5 py-0.5 rounded-full">
                     내가 제출한 예상 표어
                   </span>
                 )}
               </div>
 
-              <p className="font-jua text-xl sm:text-2xl text-[#021c47] tracking-tight py-1">
+              <p className="font-jua text-xl sm:text-2xl text-[#0b1933] tracking-tight py-1">
                 “{stripYearPrefix(motto.rawText)}”
               </p>
 
@@ -122,7 +153,7 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
                   className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
                     motto.likedByMe
                       ? 'bg-rose-50 border-rose-300 text-rose-700'
-                      : 'bg-[#f4f7fc] border-[#03317b]/20 text-[#03317b] hover:bg-[#e7eef9]'
+                      : 'bg-[#f4f7fc] border-[#03317b]/15 text-[#03317b] hover:bg-[#e7eef9]'
                   }`}
                 >
                   <Laugh className="w-4 h-4" aria-hidden="true" />

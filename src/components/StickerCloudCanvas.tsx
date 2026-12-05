@@ -1,5 +1,14 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { LayoutGrid, LocateFixed, Maximize2, Sparkles, ZoomIn, ZoomOut } from 'lucide-react';
+import {
+  ArrowRight,
+  LayoutGrid,
+  LocateFixed,
+  Maximize2,
+  Sparkles,
+  Trophy,
+  ZoomIn,
+  ZoomOut,
+} from 'lucide-react';
 import { CHEONGRANGI_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
 import { STICKER_FONTS, STICKER_THEMES } from '../lib/styles';
 import { DEPARTMENTS, type Department, type ParticipantRecord } from '../lib/types';
@@ -7,6 +16,9 @@ import { DEPARTMENTS, type Department, type ParticipantRecord } from '../lib/typ
 interface StickerCloudCanvasProps {
   participants: ParticipantRecord[];
   currentUserId?: string;
+  showGoToMottoCta?: boolean;
+  yearLabel?: string;
+  onGoToWriteMotto?: () => void;
 }
 
 interface PlacedSticker {
@@ -55,26 +67,29 @@ const SkyLanternDecoration: React.FC<{
 );
 
 const AMBIENT_LANTERNS = [
-  { x: -250, y: -205, scale: 0.95, rotate: -8, delaySec: 0 },
-  { x: 255, y: -195, scale: 1.05, rotate: 7, delaySec: 1.4 },
-  { x: -260, y: 195, scale: 0.85, rotate: 6, delaySec: 2.2 },
-  { x: 260, y: 200, scale: 0.9, rotate: -6, delaySec: 0.8 },
-  { x: 0, y: -545, scale: 1.1, rotate: -4, delaySec: 1.8 },
-  { x: -600, y: -340, scale: 0.95, rotate: 9, delaySec: 0.5 },
-  { x: 615, y: -320, scale: 1.0, rotate: -7, delaySec: 2.7 },
-  { x: -625, y: 330, scale: 0.9, rotate: -5, delaySec: 1.1 },
-  { x: 605, y: 350, scale: 1.0, rotate: 8, delaySec: 3.0 },
-  { x: 0, y: 555, scale: 0.88, rotate: 5, delaySec: 2.0 },
+  { x: -210, y: -150, scale: 0.9, rotate: -8, delaySec: 0 },
+  { x: 215, y: -145, scale: 0.95, rotate: 7, delaySec: 1.4 },
+  { x: -245, y: 155, scale: 0.82, rotate: 6, delaySec: 2.2 },
+  { x: 245, y: 160, scale: 0.86, rotate: -6, delaySec: 0.8 },
+  { x: 0, y: -570, scale: 1.1, rotate: -4, delaySec: 1.8 },
+  { x: -620, y: -360, scale: 0.95, rotate: 9, delaySec: 0.5 },
+  { x: 630, y: -340, scale: 1.0, rotate: -7, delaySec: 2.7 },
+  { x: -640, y: 350, scale: 0.9, rotate: -5, delaySec: 1.1 },
+  { x: 625, y: 360, scale: 1.0, rotate: 8, delaySec: 3.0 },
+  { x: 0, y: 575, scale: 0.88, rotate: 5, delaySec: 2.0 },
 ];
 
 export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
   participants,
   currentUserId,
+  showGoToMottoCta,
+  yearLabel = '신 44년',
+  onGoToWriteMotto,
 }) => {
   const [viewMode, setViewMode] = useState<'CANVAS' | 'GRID'>('CANVAS');
   const [deptFilter, setDeptFilter] = useState<'ALL' | Department>('ALL');
 
-  const [scale, setScale] = useState(0.84);
+  const [scale, setScale] = useState(0.76);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [highlightMine, setHighlightMine] = useState(false);
 
@@ -96,26 +111,28 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
     );
   }, [participants]);
 
+  // Leave a wide, clean open clearing in the center so ZERO cards ever overlap the background title!
   const placedStickers: PlacedSticker[] = useMemo(() => {
     const result: PlacedSticker[] = [];
     let ringIndex = 0;
     let slotInRing = 0;
-    let ringCapacity = 8;
+    let ringCapacity = 10;
 
     for (let i = 0; i < visibleItems.length; i++) {
       if (slotInRing >= ringCapacity) {
         ringIndex++;
         slotInRing = 0;
-        ringCapacity = Math.floor(8 + ringIndex * 6.5);
+        ringCapacity = Math.floor(10 + ringIndex * 6.5);
       }
 
-      const radiusX = 390 + ringIndex * 255;
-      const radiusY = 295 + ringIndex * 222;
+      // Inner clearing: 485px horizontal radius, 345px vertical radius -> completely clear of center art!
+      const radiusX = 485 + ringIndex * 255;
+      const radiusY = 345 + ringIndex * 220;
       const angleOffset = (ringIndex % 2) * (Math.PI / ringCapacity);
       const angle = (slotInRing / ringCapacity) * Math.PI * 2 + angleOffset - Math.PI / 2;
 
-      const jitterX = (((i * 37) % 19) - 9) * 3.4;
-      const jitterY = (((i * 53) % 19) - 9) * 3.2;
+      const jitterX = (((i * 37) % 15) - 7) * 2.8;
+      const jitterY = (((i * 53) % 15) - 7) * 2.5;
 
       result.push({
         participant: visibleItems[i],
@@ -137,14 +154,14 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
   const handleLocateMine = () => {
     if (!mySticker) return;
     setViewMode('CANVAS');
-    setScale(1.04);
-    setOffset({ x: -mySticker.x * 1.04, y: -mySticker.y * 1.04 });
+    setScale(1.02);
+    setOffset({ x: -mySticker.x * 1.02, y: -mySticker.y * 1.02 });
     setHighlightMine(true);
     window.setTimeout(() => setHighlightMine(false), 3200);
   };
 
   const handleResetView = () => {
-    setScale(0.7);
+    setScale(0.68);
     setOffset({ x: 0, y: 0 });
   };
 
@@ -179,7 +196,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
       e.preventDefault();
     }
     const delta = e.deltaY > 0 ? -0.07 : 0.07;
-    setScale((prev) => Math.min(1.6, Math.max(0.3, Number((prev + delta).toFixed(2)))));
+    setScale((prev) => Math.min(1.6, Math.max(0.28, Number((prev + delta).toFixed(2)))));
   };
 
   const filteredGridItems = useMemo(() => {
@@ -189,6 +206,33 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* Direct Cross-Navigation CTA Banner when user submitted message but hasn't submitted motto yet! */}
+      {showGoToMottoCta && onGoToWriteMotto && (
+        <div className="bento-card-gold p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 ring-2 ring-[#e5b446]/60">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-2xl brand-gold-badge flex items-center justify-center shrink-0">
+              <Trophy className="w-5 h-5" />
+            </span>
+            <div>
+              <strong className="text-sm sm:text-base font-extrabold text-[#0b1933] block">
+                한마디 등불이 밤하늘에 띄워졌습니다! ✨
+              </strong>
+              <span className="text-xs sm:text-sm text-slate-600 font-medium">
+                이어서 송구영신예배 현장 시상이 걸린 <strong>{yearLabel} 표어 맞추기</strong>에도 바로 도전해 보세요!
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onGoToWriteMotto}
+            className="w-full sm:w-auto px-5 py-3 rounded-2xl brand-royal-btn font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <span>{yearLabel} 표어 맞추러 가기</span>
+            <ArrowRight className="w-4 h-4 text-[#fde9a7]" />
+          </button>
+        </div>
+      )}
+
       {/* Sleek Glass Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 brand-royal-hero text-white rounded-2xl px-4 py-3">
         <div className="flex items-center gap-2 flex-wrap">
@@ -237,7 +281,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                 transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
               }}
             >
-              {/* Floating Sky Lanterns */}
+              {/* Floating Sky Lanterns in background */}
               {AMBIENT_LANTERNS.map((ln, idx) => (
                 <SkyLanternDecoration
                   key={idx}
@@ -249,39 +293,56 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                 />
               ))}
 
-              {/* Center Editorial Stadium Emblem with Cropped Left/Right 2D Busts! */}
+              {/* Seamless Background-Blended Center Artwork (NO opaque box! Melts directly into the starry sky!) */}
               <div
-                className="absolute -translate-x-1/2 -translate-y-1/2 w-[440px] h-[270px] rounded-[3.5rem] brand-royal-hero overflow-hidden shadow-[0_0_80px_rgba(245,204,102,0.30)] flex flex-col items-center justify-center text-center px-16 pb-6 z-10"
-                style={{ left: 0, top: 0 }}
+                aria-hidden="true"
+                className="absolute -translate-x-1/2 -translate-y-1/2 w-[560px] h-[360px] pointer-events-none select-none flex flex-col items-center justify-center text-center z-0"
+                style={{
+                  left: 0,
+                  top: 0,
+                  background:
+                    'radial-gradient(ellipse at 50% 50%, rgba(253, 233, 167, 0.16) 0%, rgba(8, 71, 166, 0.28) 45%, transparent 72%)',
+                }}
               >
-                <span className="inline-block text-[11px] font-extrabold brand-gold-badge px-3 py-0.5 rounded-full mb-2 relative z-20">
-                  2026 ZION NIGHT
-                </span>
-                <span className="text-sm font-bold text-blue-200 tracking-widest relative z-20">
-                  거제교회
-                </span>
-                <h2 className="font-jua text-[2.05rem] leading-tight text-white mt-0.5 drop-shadow relative z-20">
-                  한 해를 돌아보며
-                  <br />
-                  <span className="text-gold-gradient text-[2.4rem]">한마디!</span>
-                </h2>
+                {/* Delicate Stardust Orbit Ring */}
+                <div className="w-[460px] h-[270px] rounded-full border border-dashed border-[#fde9a7]/30 flex flex-col items-center justify-center relative">
+                  <span className="text-xs font-extrabold tracking-[0.25em] text-[#fde9a7]/80 uppercase mb-1.5">
+                    2026 ZION NIGHT
+                  </span>
+                  <span className="font-jua text-2xl text-[#fde9a7] tracking-wide drop-shadow-[0_2px_10px_rgba(0,0,0,0.5)]">
+                    거제교회
+                  </span>
+                  <h2 className="font-jua text-[2.45rem] leading-[1.18] text-white mt-0.5 drop-shadow-[0_4px_18px_rgba(0,0,0,0.65)]">
+                    한 해를 돌아보며
+                    <br />
+                    <span className="text-gold-gradient text-[2.85rem]">한마디!</span>
+                  </h2>
 
-                {/* Left & Right Cropped 2D Mascots Bleeding cleanly inside Center Stage */}
-                <img
-                  src={CHEONGRANGI_SRC}
-                  alt="청랑이"
-                  draggable={false}
-                  className="pointer-events-none select-none absolute -bottom-2 -left-3 h-36 w-auto drop-shadow-xl z-10"
-                />
-                <img
-                  src={CHEONGSUNI_SRC}
-                  alt="청순이"
-                  draggable={false}
-                  className="pointer-events-none select-none absolute -bottom-2 -right-3 h-36 w-auto drop-shadow-xl z-10"
-                />
+                  {/* Left & Right 2D Mascots softly feathered at bottom so they blend into the night sky */}
+                  <img
+                    src={CHEONGRANGI_SRC}
+                    alt=""
+                    draggable={false}
+                    className="absolute -bottom-3 -left-8 h-36 w-auto opacity-95 drop-shadow-[0_8px_20px_rgba(1,16,44,0.6)]"
+                    style={{
+                      maskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                    }}
+                  />
+                  <img
+                    src={CHEONGSUNI_SRC}
+                    alt=""
+                    draggable={false}
+                    className="absolute -bottom-3 -right-8 h-36 w-auto opacity-95 drop-shadow-[0_8px_20px_rgba(1,16,44,0.6)]"
+                    style={{
+                      maskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                      WebkitMaskImage: 'linear-gradient(to bottom, black 72%, transparent 100%)',
+                    }}
+                  />
+                </div>
               </div>
 
-              {/* Surrounding Warm Lantern-Lit Message Cards */}
+              {/* Surrounding Warm Lantern-Lit Message Cards (z-10, completely outside center clearing!) */}
               {placedStickers.map(({ participant, x, y }) => {
                 const msg = participant.message!;
                 const text = msg.editedText ?? msg.text;
@@ -293,7 +354,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                 return (
                   <article
                     key={participant.id}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-[218px] min-h-[148px] rounded-xl p-3.5 border-2 shadow-[0_10px_30px_rgba(1,16,44,0.52)] transition-shadow ${
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-[218px] min-h-[148px] rounded-xl p-3.5 border-2 shadow-[0_10px_30px_rgba(1,16,44,0.52)] transition-shadow z-10 ${
                       theme.cardBg
                     } ${theme.cardBorder} ${
                       isMine
@@ -352,7 +413,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
           <div className="absolute bottom-3.5 right-3.5 flex items-center gap-1 bg-[#011638]/90 text-white backdrop-blur-md px-2.5 py-1.5 rounded-full shadow-xl border border-white/15 z-30">
             <button
               type="button"
-              onClick={() => setScale((s) => Math.max(0.3, Number((s - 0.14).toFixed(2))))}
+              onClick={() => setScale((s) => Math.max(0.28, Number((s - 0.14).toFixed(2))))}
               aria-label="캔버스 축소"
               className="p-2 rounded-full hover:bg-white/15 text-[#fde9a7] cursor-pointer"
             >

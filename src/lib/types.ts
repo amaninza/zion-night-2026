@@ -122,7 +122,7 @@ export interface AppConfig {
   pastorPasscode: string;         // default '1231'
 }
 
-export type ActiveRoleView = 'MEMBER' | 'PASTOR' | 'ADMIN';
+export type ActiveRoleView = 'MEMBER' | 'PASTOR' | 'ADMIN' | 'BROADCAST';
 
 export type SampleScenarioId =
   | 'HOME_LAUNCHER'
@@ -132,4 +132,5 @@ export type SampleScenarioId =
   | 'SCENARIO_4_UNREGISTERED_BLOCKED'
   | 'SCENARIO_5_RANKING_RESULT'
   | 'SCENARIO_6_PASTOR_AWARD'
-  | 'SCENARIO_7_ADMIN_BANNER';
+  | 'SCENARIO_7_ADMIN_BANNER'
+  | 'SCENARIO_8_BROADCAST_PROJECTOR';

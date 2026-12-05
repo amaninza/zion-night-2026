@@ -7,8 +7,10 @@ import {
   QrCode,
   RotateCcw,
   Sparkles,
+  Tv,
 } from 'lucide-react';
 import { AdminPanel } from './components/AdminPanel';
+import { BroadcastProjectorView } from './components/BroadcastProjectorView';
 import { DemoScenarioLauncher } from './components/DemoScenarioLauncher';
 import { MemberPortal } from './components/MemberPortal';
 import { PasscodeModal } from './components/PasscodeModal';
@@ -244,6 +246,16 @@ export function App() {
         setRoleView('ADMIN');
         setConfig((c) => ({
           ...c,
+          officialMottoYearLabel: '신 43년',
+          officialMottoAnswer: '사명완수의 해',
+        }));
+        break;
+      }
+      case 'SCENARIO_8_BROADCAST_PROJECTOR': {
+        setRoleView('BROADCAST');
+        setConfig((c) => ({
+          ...c,
+          phaseMode: 'ANNOUNCED',
           officialMottoYearLabel: '신 43년',
           officialMottoAnswer: '사명완수의 해',
         }));
@@ -496,6 +508,17 @@ export function App() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      onClick={() => {
+                        setScenarioScreen('APP');
+                        setRoleView('BROADCAST');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-xs font-extrabold text-white cursor-pointer"
+                    >
+                      <Tv className="w-3.5 h-3.5" />
+                      프로젝터 방송화면
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setQrOpen(true)}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white border border-[#fbe8a6]/30 cursor-pointer"
                     >
@@ -538,6 +561,15 @@ export function App() {
               onSelectScenario={handleSelectScenario}
               onResetAllSampleData={handleResetAllSampleData}
               onOpenQr={() => setQrOpen(true)}
+            />
+          ) : roleView === 'BROADCAST' ? (
+            <BroadcastProjectorView
+              yearLabel={config.officialMottoYearLabel}
+              officialAnswer={config.officialMottoAnswer}
+              participants={participants}
+              rankedEntries={rankedEntries}
+              joinUrl={currentUrl}
+              onExit={() => setScenarioScreen('LAUNCHER')}
             />
           ) : roleView === 'PASTOR' ? (
             <PastorView
