@@ -11,7 +11,7 @@ import {
   Type,
 } from 'lucide-react';
 import { CHEONGRANGI_AWARD_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
-import { DEPARTMENT_BADGE_STYLES } from '../lib/styles';
+import { DEPARTMENT_BADGE_STYLES, formatKoreanText } from '../lib/styles';
 import type { RankedMottoEntry } from '../lib/types';
 
 interface PastorViewProps {
@@ -276,11 +276,11 @@ export const PastorView: React.FC<PastorViewProps> = ({
                 </div>
 
                 <p
-                  className={`font-jua text-stone-900 mt-3.5 ${
-                    largeFont ? 'text-2xl sm:text-4xl leading-snug' : 'text-xl sm:text-2xl'
+                  className={`font-jua text-stone-900 quote-balanced mt-3.5 ${
+                    largeFont ? 'text-2xl sm:text-4xl leading-snug' : 'text-xl sm:text-2xl leading-snug'
                   }`}
                 >
-                  “{entry.mottoText}”
+                  “{formatKoreanText(entry.mottoText)}”
                 </p>
 
                 <div className="mt-3 pt-2.5 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-stone-500">
@@ -411,11 +411,11 @@ export const PastorView: React.FC<PastorViewProps> = ({
                     </div>
 
                     <p
-                      className={`font-jua text-stone-900 py-2 ${
-                        largeFont ? 'text-2xl sm:text-3xl leading-snug' : 'text-xl sm:text-2xl'
+                      className={`font-jua text-stone-900 quote-balanced py-2 ${
+                        largeFont ? 'text-2xl sm:text-3xl leading-snug' : 'text-xl sm:text-2xl leading-snug'
                       }`}
                     >
-                      “{entry.mottoText}”
+                      “{formatKoreanText(entry.mottoText)}”
                     </p>
 
                     <div className="flex items-center justify-between pt-3 border-t border-stone-100">

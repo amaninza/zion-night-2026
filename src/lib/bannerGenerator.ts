@@ -1,5 +1,10 @@
 import { CHEONGRANGI_DATA_URI, CHEONGSUNI_DATA_URI } from './mascots';
-import { DEPARTMENT_BADGE_STYLES, STICKER_FONTS, STICKER_THEMES } from './styles';
+import {
+  DEPARTMENT_BADGE_STYLES,
+  formatKoreanText,
+  STICKER_FONTS,
+  STICKER_THEMES,
+} from './styles';
 import { DEPARTMENTS, type BannerAspectId, type BannerStyleId, type ParticipantRecord } from './types';
 
 export const BANNER_ASPECTS: Record<
@@ -42,30 +47,97 @@ function escapeXml(str: string): string {
 }
 
 function wrapKoreanLines(text: string, maxCharsPerLine: number): string[] {
-  const clean = text.trim();
+  const clean = text.trim().replace(/\s+/g, ' ');
+  if (!clean) return [''];
   if (clean.length <= maxCharsPerLine) return [clean];
-  const words = clean.split(' ');
-  const lines: string[] = [];
-  let current = '';
 
-  for (const w of words) {
-    const next = current ? `${current} ${w}` : w;
-    if (next.length <= maxCharsPerLine) {
-      current = next;
+  // Bind 1-char Korean modifiers/bound-nouns & short tails with \u00A0, then split on breakable spaces
+  const bound = formatKoreanText(clean);
+  const rawPhrases = bound.split(' ');
+  const phrases: string[] = [];
+
+  for (const ph of rawPhrases) {
+    const plain = ph.replace(/\u00A0/g, ' ');
+    if (plain.length <= maxCharsPerLine) {
+      phrases.push(plain);
     } else {
-      if (current) lines.push(current);
-      if (w.length > maxCharsPerLine) {
-        for (let i = 0; i < w.length; i += maxCharsPerLine) {
-          lines.push(w.slice(i, i + maxCharsPerLine));
+      // If a bound phrase exceeds maxCharsPerLine, split on its internal spaces first
+      for (const sub of plain.split(' ')) {
+        if (sub.length <= maxCharsPerLine) {
+          phrases.push(sub);
+        } else {
+          for (let i = 0; i < sub.length; i += maxCharsPerLine) {
+            phrases.push(sub.slice(i, i + maxCharsPerLine));
+          }
         }
-        current = '';
-      } else {
-        current = w;
       }
     }
   }
-  if (current) lines.push(current);
-  return lines.slice(0, 4);
+
+  const n = phrases.length;
+  if (n <= 1) return phrases.slice(0, 4);
+
+  // Determine balanced line partitioning via dynamic programming (up to 4 lines)
+  const totalChars = clean.length;
+  const minLines = Math.min(4, Math.max(2, Math.ceil(totalChars / maxCharsPerLine)));
+  const softLimit = maxCharsPerLine + 1;
+
+  for (let targetLines = minLines; targetLines <= 4; targetLines++) {
+    const ideal = totalChars / targetLines;
+    // dp[i][k] = min cost to wrap phrases[0..i-1] into k lines
+    const dp: number[][] = Array.from({ length: n + 1 }, () =>
+      Array(targetLines + 1).fill(Number.POSITIVE_INFINITY)
+    );
+    const prevIdx: number[][] = Array.from({ length: n + 1 }, () =>
+      Array(targetLines + 1).fill(-1)
+    );
+    dp[0][0] = 0;
+
+    for (let k = 1; k <= targetLines; k++) {
+      for (let i = k; i <= n; i++) {
+        let lineLen = 0;
+        for (let j = i - 1; j >= k - 1; j--) {
+          lineLen = j === i - 1 ? phrases[j].length : lineLen + 1 + phrases[j].length;
+          if (lineLen > softLimit && j < i - 1) break;
+          if (dp[j][k - 1] === Number.POSITIVE_INFINITY) continue;
+
+          const orphanPenalty = k === targetLines && lineLen <= 3 ? 64 : 0;
+          const overPenalty = lineLen > maxCharsPerLine ? (lineLen - maxCharsPerLine) * 30 : 0;
+          const cost = dp[j][k - 1] + (lineLen - ideal) ** 2 + orphanPenalty + overPenalty;
+          if (cost < dp[i][k]) {
+            dp[i][k] = cost;
+            prevIdx[i][k] = j;
+          }
+        }
+      }
+    }
+
+    if (dp[n][targetLines] < Number.POSITIVE_INFINITY) {
+      const result: string[] = [];
+      let cur = n;
+      for (let k = targetLines; k >= 1; k--) {
+        const start = prevIdx[cur][k];
+        result.unshift(phrases.slice(start, cur).join(' '));
+        cur = start;
+      }
+      return result.slice(0, 4);
+    }
+  }
+
+  // Fallback greedy wrap if text is unusually dense
+  const fallback: string[] = [];
+  let current = '';
+  for (const w of phrases) {
+    const next = current ? `${current} ${w}` : w;
+    if (next.length <= softLimit) {
+      current = next;
+    } else {
+      if (current) fallback.push(current);
+      current = w;
+    }
+  }
+  if (current) fallback.push(current);
+  return fallback.slice(0, 4);
 }
 
 export function generateBannerSvg(params: {
@@ -179,8 +251,11 @@ function renderConceptBNightSvg(
     const cellH = availH / rows;
     const cardW = Math.min(cellW * 0.91, 290);
     const cardH = Math.min(cellH * 0.88, 204);
-    const fontSize = Math.max(13, Math.min(23, Math.floor(Math.min(cardW / 11.2, cardH / 6.6))));
-    const tagSize = Math.max(11, Math.floor(fontSize * 0.76));
+    const baseFontSize = Math.max(
+      13,
+      Math.min(23, Math.floor(Math.min(cardW / 11.4, cardH / 6.7)))
+    );
+    const itemTagSize = Math.max(11, Math.floor(baseFontSize * 0.76));
 
     return wingItems
       .map((p, idx) => {
@@ -197,10 +272,22 @@ function renderConceptBNightSvg(
         const ny = 36 + r * cellH + (cellH - cardH) / 2 + jitterY;
         const rot = (msg.rotation || 0) * 0.85;
 
+        const itemFontSize =
+          text.length >= 38
+            ? Math.max(12, Math.floor(baseFontSize * 0.88))
+            : text.length <= 18
+            ? Math.min(24, Math.floor(baseFontSize * 1.06))
+            : baseFontSize;
+
         const lines = wrapKoreanLines(
           text,
-          Math.max(10, Math.floor((cardW - 30) / (fontSize * 0.95)))
+          Math.max(11, Math.floor((cardW - 28) / (itemFontSize * 0.92)))
         );
+        const lineHeight = itemFontSize * 1.3;
+        const bodyTop = 22;
+        const bodyBottom = cardH - itemTagSize - 18;
+        const blockHeight = (lines.length - 1) * lineHeight;
+        const firstLineY = (bodyTop + bodyBottom) / 2 - blockHeight / 2 + itemFontSize * 0.34;
         const authorLabel = `- ${p.department} ${p.name}`;
 
         return `<g transform="translate(${nx.toFixed(1)}, ${ny.toFixed(1)}) rotate(${rot.toFixed(
@@ -222,11 +309,11 @@ function renderConceptBNightSvg(
             .map(
               (ln, li) =>
                 `<text x="${(cardW / 2).toFixed(1)}" y="${(
-                  cardH * 0.36 +
-                  li * (fontSize * 1.28)
-                ).toFixed(1)}" text-anchor="middle" fill="#170e05" stroke="#170e05" stroke-width="0.35" font-family="${
+                  firstLineY +
+                  li * lineHeight
+                ).toFixed(1)}" text-anchor="middle" fill="#170e05" stroke="#170e05" stroke-width="0.3" font-family="${
                   fontMeta.svgFontFamily
-                }" font-size="${fontSize}" font-weight="800">${escapeXml(ln)}</text>`
+                }" font-size="${itemFontSize}" font-weight="800">${escapeXml(ln)}</text>`
             )
             .join('')}
           <!-- Bottom-right Department + Name in the EXACT SAME FONT, crisp dark print contrast -->
@@ -234,7 +321,7 @@ function renderConceptBNightSvg(
             1
           )}" text-anchor="end" fill="#3d2710" stroke="#3d2710" stroke-width="0.2" font-family="${
             fontMeta.svgFontFamily
-          }" font-size="${tagSize}" font-weight="800">${escapeXml(authorLabel)}</text>
+          }" font-size="${itemTagSize}" font-weight="800">${escapeXml(authorLabel)}</text>
         </g>`;
       })
       .join('\n');
@@ -271,6 +358,9 @@ function renderConceptBNightSvg(
     <filter id="cardGlow" x="-12%" y="-12%" width="124%" height="128%">
       <feDropShadow dx="0" dy="6" stdDeviation="7" flood-color="#030917" flood-opacity="0.48" />
     </filter>
+    <filter id="titleShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#010b1f" flood-opacity="0.82" />
+    </filter>
   </defs>
 
   <!-- Deep Midnight Starry Sky Background -->
@@ -285,41 +375,42 @@ function renderConceptBNightSvg(
 
   <!-- Twinkling Stars & Floating Sky Lanterns -->
   ${starsSvg}
-  <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.45}" fill="url(#centerGlow)" />
+  <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.48}" fill="url(#centerGlow)" />
   ${lanternsSvg}
 
-  <!-- Left & Right Lantern Message Card Wings (Wide center safe zone so mascots & text never collide!) -->
-  ${renderGlowCards(leftItems, 44, cx - badgeR * 1.78 - 28, 5)}
-  ${renderGlowCards(rightItems, cx + badgeR * 1.78 + 28, W - 44, 13)}
+  <!-- Left & Right Lantern Message Card Wings (Generous center safe zone so mascots & text NEVER collide!) -->
+  ${renderGlowCards(leftItems, 44, cx - badgeR * 1.84 - 30, 5)}
+  ${renderGlowCards(rightItems, cx + badgeR * 1.84 + 30, W - 44, 13)}
 
   <!-- Seamless Background-Blended Center Title & Wide-Flanking 2D Mascots (Zero overlap with text!) -->
   <g>
-    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.65).toFixed(1)}" ry="${(
-      badgeR * 0.92
+    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.72).toFixed(1)}" ry="${(
+      badgeR * 0.94
     ).toFixed(1)}" fill="url(#centerGlow)" />
-    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.56).toFixed(1)}" ry="${(
-      badgeR * 0.84
+    <ellipse cx="${cx}" cy="${cy}" rx="${(badgeR * 1.62).toFixed(1)}" ry="${(
+      badgeR * 0.86
     ).toFixed(1)}" fill="none" stroke="#fde9a7" stroke-opacity="0.30" stroke-width="1.6" stroke-dasharray="6 8" />
 
-    <!-- Mascots pushed far left & far right outside the central text column -->
-    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.68).toFixed(1)}" y="${(
+    <!-- Mascots pushed far left & far right outside the central text & subtitle pill -->
+    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.76).toFixed(1)}" y="${(
       cy - badgeR * 0.38
-    ).toFixed(1)}" width="${(badgeR * 0.76).toFixed(1)}" height="${(badgeR * 0.86).toFixed(
+    ).toFixed(1)}" width="${(badgeR * 0.74).toFixed(1)}" height="${(badgeR * 0.84).toFixed(
       1
     )}" opacity="0.98" preserveAspectRatio="xMidYMax meet" />
-    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 0.92).toFixed(1)}" y="${(
+    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 1.02).toFixed(1)}" y="${(
       cy - badgeR * 0.38
-    ).toFixed(1)}" width="${(badgeR * 0.76).toFixed(1)}" height="${(badgeR * 0.86).toFixed(
+    ).toFixed(1)}" width="${(badgeR * 0.74).toFixed(1)}" height="${(badgeR * 0.84).toFixed(
       1
     )}" opacity="0.98" preserveAspectRatio="xMidYMax meet" />
 
+    <g filter="url(#titleShadow)">
     ${titleParts
       .map((line, idx) => {
         const isFirst = idx === 0 && titleParts.length === 3;
         const isLast = idx === 2 && titleParts.length === 3;
-        const fSize = isFirst ? badgeR * 0.22 : isLast ? badgeR * 0.33 : badgeR * 0.24;
+        const fSize = isFirst ? badgeR * 0.21 : isLast ? badgeR * 0.32 : badgeR * 0.23;
         const fillCol = isFirst || isLast ? '#fde9a7' : '#ffffff';
-        const yOffset = cy - badgeR * 0.36 + idx * (badgeR * 0.32);
+        const yOffset = cy - badgeR * 0.36 + idx * (badgeR * 0.31);
         return `<text x="${cx}" y="${yOffset.toFixed(
           1
         )}" text-anchor="middle" fill="${fillCol}" font-family="'Jua', 'Noto Sans KR', sans-serif" font-size="${fSize.toFixed(
@@ -327,18 +418,19 @@ function renderConceptBNightSvg(
         )}" font-weight="700">${escapeXml(line)}</text>`;
       })
       .join('\n')}
+    </g>
 
     <!-- Crisp high-visibility subtitle Pill in the clean center gap between mascots -->
-    <rect x="${(cx - badgeR * 0.84).toFixed(1)}" y="${(cy + badgeR * 0.46).toFixed(
+    <rect x="${(cx - badgeR * 0.86).toFixed(1)}" y="${(cy + badgeR * 0.46).toFixed(
       1
-    )}" width="${(badgeR * 1.68).toFixed(1)}" height="${(badgeR * 0.24).toFixed(
+    )}" width="${(badgeR * 1.72).toFixed(1)}" height="${(badgeR * 0.24).toFixed(
       1
-    )}" rx="${(badgeR * 0.12).toFixed(1)}" fill="#011333" fill-opacity="0.82" stroke="#fde9a7" stroke-opacity="0.45" stroke-width="1.2" />
+    )}" rx="${(badgeR * 0.12).toFixed(1)}" fill="#011333" fill-opacity="0.88" stroke="#fde9a7" stroke-opacity="0.52" stroke-width="1.3" />
     <text x="${cx}" y="${(cy + badgeR * 0.62).toFixed(
       1
     )}" text-anchor="middle" fill="#fde9a7" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
       12,
-      badgeR * 0.102
+      badgeR * 0.1
     ).toFixed(1)}" font-weight="700">${escapeXml(subTitle)}</text>
   </g>
 </svg>`;

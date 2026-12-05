@@ -5,7 +5,11 @@ import {
   CHEONGRANGI_SRC,
   CHEONGSUNI_SRC,
 } from '../lib/mascots';
-import { DEPARTMENT_BADGE_STYLES } from '../lib/styles';
+import {
+  DEPARTMENT_BADGE_STYLES,
+  formatKoreanText,
+  getAdaptiveMottoSizeClass,
+} from '../lib/styles';
 import type { EventPhase, ParticipantRecord, RankedMottoEntry } from '../lib/types';
 import { MottoFeedBoard } from './MottoFeedBoard';
 
@@ -111,8 +115,8 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
             {yearLabel} 공식 표어 발표
           </div>
-          <h2 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide drop-shadow my-1">
-            “{officialAnswer}”
+          <h2 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide drop-shadow my-1 quote-balanced">
+            “{formatKoreanText(officialAnswer)}”
           </h2>
           <p className="text-xs sm:text-sm text-blue-100/85 mt-3">
             총 <strong>{rankedEntries.length}명</strong> 채점 완료 · 핵심어(45) + 어순(25) + 조사(15) + 띄어쓰기(15)
@@ -159,7 +163,14 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
                     {item.score.total}점
                   </strong>
                 </div>
-                <p className="font-jua text-xl text-[#0b1933] pt-1">“{item.mottoText}”</p>
+                <p
+                  className={`font-jua ${getAdaptiveMottoSizeClass(
+                    item.mottoText.length,
+                    'podium'
+                  )} text-[#0b1933] quote-balanced pt-1`}
+                >
+                  “{formatKoreanText(item.mottoText)}”
+                </p>
                 <div className="text-xs font-bold text-slate-500 pt-1 border-t border-slate-100">
                   {item.department} · <span className="text-[#0b1933] font-extrabold">{item.name}</span>
                 </div>
@@ -268,8 +279,13 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
                 </button>
               </div>
 
-              <p className="mt-2 font-jua text-lg sm:text-2xl text-slate-800 pl-1">
-                “{entry.mottoText}”
+              <p
+                className={`mt-2 font-jua ${getAdaptiveMottoSizeClass(
+                  entry.mottoText.length,
+                  'card'
+                )} text-slate-800 quote-balanced pl-1`}
+              >
+                “{formatKoreanText(entry.mottoText)}”
               </p>
 
               {isExpanded && (

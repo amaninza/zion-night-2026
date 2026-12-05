@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronUp,
-  Film,
   Home,
   Lock,
   Mic,
@@ -13,7 +12,6 @@ import {
 import { AdminPanel } from './components/AdminPanel';
 import { BroadcastProjectorView } from './components/BroadcastProjectorView';
 import { DemoScenarioLauncher } from './components/DemoScenarioLauncher';
-import { IntroMotionGraphic } from './components/IntroMotionGraphic';
 import { MemberPortal } from './components/MemberPortal';
 import { PasscodeModal } from './components/PasscodeModal';
 import { PastorView } from './components/PastorView';
@@ -149,23 +147,6 @@ export function App() {
   const [qrOpen, setQrOpen] = useState(false);
   const [passcodeTarget, setPasscodeTarget] = useState<'ADMIN' | 'PASTOR' | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
-  const [introOpen, setIntroOpen] = useState<boolean>(() => {
-    try {
-      const seen = sessionStorage.getItem('zion_night_2026_intro_seen_v1');
-      return !seen;
-    } catch {
-      return true;
-    }
-  });
-
-  const handleCloseIntro = () => {
-    setIntroOpen(false);
-    try {
-      sessionStorage.setItem('zion_night_2026_intro_seen_v1', '1');
-    } catch {
-      // ignore
-    }
-  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -469,8 +450,8 @@ export function App() {
   return (
     <div className="min-h-[100dvh] flex flex-col justify-between">
       <div>
-        {/* Floating Demo Scenario Control Bar (Collapsible so pure UI can also be inspected!) */}
-        {config.mode === 'SAMPLE' && (
+        {/* Floating Demo Scenario Control Bar (Auto-hidden in Broadcast Projector stage!) */}
+        {config.mode === 'SAMPLE' && !(scenarioScreen === 'APP' && roleView === 'BROADCAST') && (
           <div className="sticky top-0 z-50">
             {demoBarCollapsed ? (
               <div className="flex justify-end p-2 pointer-events-none">
@@ -527,14 +508,6 @@ export function App() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() => setIntroOpen(true)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/12 hover:bg-white/22 text-xs font-extrabold text-[#fbe8a6] border border-[#fbe8a6]/35 cursor-pointer"
-                    >
-                      <Film className="w-3.5 h-3.5" />
-                      10초 오프닝영상
-                    </button>
-                    <button
-                      type="button"
                       onClick={() => {
                         setScenarioScreen('APP');
                         setRoleView('BROADCAST');
@@ -542,7 +515,7 @@ export function App() {
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-xs font-extrabold text-white cursor-pointer"
                     >
                       <Tv className="w-3.5 h-3.5" />
-                      프로젝터 방송화면
+                      프로젝터 방송화면 (← → 키보드)
                     </button>
                     <button
                       type="button"
@@ -596,7 +569,6 @@ export function App() {
               participants={participants}
               rankedEntries={rankedEntries}
               joinUrl={currentUrl}
-              onPlayIntroVideo={() => setIntroOpen(true)}
               onExit={() => setScenarioScreen('LAUNCHER')}
             />
           ) : roleView === 'PASTOR' ? (
@@ -694,9 +666,6 @@ export function App() {
           </div>
         </footer>
       )}
-
-      {/* 10-Second 2D Trendy Motion Graphics Intro */}
-      <IntroMotionGraphic open={introOpen} onComplete={handleCloseIntro} />
 
       {/* QR Code Modal */}
       <QrModal open={qrOpen} url={currentUrl} onClose={() => setQrOpen(false)} />

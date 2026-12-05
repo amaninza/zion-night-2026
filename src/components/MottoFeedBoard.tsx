@@ -2,7 +2,11 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Heart, MessageSquareHeart, Sparkles } from 'lucide-react';
 import { CHEONGRANGI_SRC } from '../lib/mascots';
 import { stripYearPrefix } from '../lib/scoring';
-import { DEPARTMENT_BADGE_STYLES } from '../lib/styles';
+import {
+  DEPARTMENT_BADGE_STYLES,
+  formatKoreanText,
+  getAdaptiveMottoSizeClass,
+} from '../lib/styles';
 import type { ParticipantRecord } from '../lib/types';
 
 interface MottoFeedBoardProps {
@@ -138,8 +142,13 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
                 )}
               </div>
 
-              <p className="font-jua text-xl sm:text-2xl text-[#0b1933] tracking-tight py-1">
-                “{stripYearPrefix(motto.rawText)}”
+              <p
+                className={`font-jua ${getAdaptiveMottoSizeClass(
+                  stripYearPrefix(motto.rawText).length,
+                  'card'
+                )} text-[#0b1933] tracking-tight quote-balanced py-1`}
+              >
+                “{formatKoreanText(stripYearPrefix(motto.rawText))}”
               </p>
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-100">

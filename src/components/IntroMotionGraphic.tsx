@@ -1,29 +1,30 @@
 import React, { useEffect, useState } from 'react';
-import { SkipForward, Sparkles } from 'lucide-react';
+import { Sparkles } from 'lucide-react';
 import {
   CHEONGRANGI_AWARD_SRC,
-  CHEONGRANGI_SRC,
   CHEONGSUNI_SRC,
 } from '../lib/mascots';
 
 interface IntroMotionGraphicProps {
-  open: boolean;
+  active: boolean;
+  yearLabel: string;
   onComplete: () => void;
 }
 
 /**
- * 10.0-Second 2D Trendy Motion Graphics Intro Film
- * 4 Choreographed Acts in Brand Royal Cobalt (#03317B) & Champagne Gold (#F2C75C):
- * - Act 1 (0.0s ~ 2.4s): Starlight Shooting Streak + Geometric 2D Pulse Rings + "2026 · 신 43년"
- * - Act 2 (2.4s ~ 5.2s): Floating 2D Sky Lanterns + Cheongsuni Kinetic Slide + "한 해의 감사를 밤하늘 등불로"
- * - Act 3 (5.2s ~ 7.8s): Royal Diagonal Wipe + Trophy Cheongrangi Pop + "다가오는 새해 표어를 맞춰라!"
- * - Act 4 (7.8s ~ 10.0s): Grand Gala Lockup ("신 43년 거제교회 시온의 밤") + Smooth Curtain Exit
+ * 10.0-Second 2D Trendy Motion Graphics Award Opening Film
+ * Rendered INSIDE the projector's Fullscreen stage container (absolute inset-0)
+ * so it plays at 100% full screen on the sanctuary projector with ZERO browser UI or mouse cursor!
  */
-export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({ open, onComplete }) => {
+export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
+  active,
+  yearLabel,
+  onComplete,
+}) => {
   const [elapsedMs, setElapsedMs] = useState(0);
 
   useEffect(() => {
-    if (!open) {
+    if (!active) {
       setElapsedMs(0);
       return;
     }
@@ -44,213 +45,175 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({ open, on
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [open, onComplete]);
+  }, [active, onComplete]);
 
-  if (!open) return null;
+  if (!active) return null;
 
   const sec = elapsedMs / 1000;
-  const act = sec < 2.4 ? 1 : sec < 5.2 ? 2 : sec < 7.8 ? 3 : 4;
-  const fadingOut = sec >= 9.35;
+  const act = sec < 2.5 ? 1 : sec < 5.2 ? 2 : sec < 7.8 ? 3 : 4;
+  const fadingOut = sec >= 9.4;
 
   return (
     <div
-      role="dialog"
-      aria-label="신 43년 거제교회 시온의 밤 오프닝 모션그래픽"
-      className={`fixed inset-0 z-[100] overflow-hidden select-none flex items-center justify-center transition-opacity duration-500 ${
-        fadingOut ? 'opacity-0 pointer-events-none' : 'opacity-100'
+      aria-label="시온의 밤 시상식 10초 오프닝 모션그래픽"
+      className={`absolute inset-0 z-30 overflow-hidden select-none flex items-center justify-center transition-opacity duration-500 ${
+        fadingOut ? 'opacity-0' : 'opacity-100'
       }`}
       style={{
         background:
-          'radial-gradient(circle at 50% 45%, #07439e 0%, #03317b 48%, #011333 100%)',
+          'radial-gradient(circle at 50% 45%, #0848a8 0%, #03317b 48%, #01112b 100%)',
       }}
     >
-      {/* Subtle 2D Motion Grid & Kinetic Background Circles */}
+      {/* Kinetic 2D Vector Grid */}
       <div
         aria-hidden="true"
         className="absolute inset-0 opacity-20"
         style={{
           backgroundImage:
-            'linear-gradient(rgba(253,233,167,0.16) 1px, transparent 1px), linear-gradient(90deg, rgba(253,233,167,0.16) 1px, transparent 1px)',
-          backgroundSize: '64px 64px',
-          transform: `translateY(${(sec * -18).toFixed(1)}px)`,
+            'linear-gradient(rgba(253,233,167,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(253,233,167,0.18) 1px, transparent 1px)',
+          backgroundSize: '72px 72px',
+          transform: `translateY(${(sec * -24).toFixed(1)}px)`,
         }}
       />
 
-      {/* Expanding 2D Concentric Gold Vector Rings */}
+      {/* Rotating & Expanding 2D Geometric Gold Rings */}
       <div
         aria-hidden="true"
-        className="absolute w-[68vmin] h-[68vmin] rounded-full border-2 border-[#fde9a7]/25 transition-transform duration-700"
+        className="absolute w-[70vmin] h-[70vmin] rounded-full border-2 border-[#fde9a7]/30"
         style={{
-          transform: `scale(${0.65 + (sec % 2.6) * 0.35}) rotate(${sec * 18}deg)`,
+          transform: `scale(${0.68 + (sec % 2.5) * 0.36}) rotate(${sec * 22}deg)`,
         }}
       />
       <div
         aria-hidden="true"
-        className="absolute w-[92vmin] h-[92vmin] rounded-full border border-dashed border-[#f2c75c]/30"
+        className="absolute w-[96vmin] h-[96vmin] rounded-full border-2 border-dashed border-[#f2c75c]/30"
         style={{
-          transform: `rotate(${-sec * 14}deg)`,
+          transform: `rotate(${-sec * 16}deg)`,
         }}
       />
 
-      {/* Skip Button (Top Right) */}
-      <button
-        type="button"
-        onClick={onComplete}
-        className="absolute top-5 right-5 z-50 inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/12 hover:bg-white/24 backdrop-blur-md border border-white/25 text-white text-xs sm:text-sm font-extrabold cursor-pointer transition"
-      >
-        <span>건너뛰기</span>
-        <SkipForward className="w-4 h-4 text-[#fde9a7]" />
-      </button>
+      {/* Diagonal Sweeping Gold Accent Bars */}
+      <div
+        aria-hidden="true"
+        className="absolute -left-1/4 top-1/4 w-[150%] h-2 bg-gradient-to-r from-transparent via-[#fde9a7]/35 to-transparent -rotate-12"
+        style={{
+          transform: `translateX(${((sec % 2.5) - 1.25) * 45}%) rotate(-12deg)`,
+        }}
+      />
 
-      {/* =================================================================== */}
-      {/* ACT 1 (0.0s ~ 2.4s): KINETIC STARLIGHT IGNITION                     */}
-      {/* =================================================================== */}
+      {/* ACT 1 (0.0s ~ 2.5s): AWARD CEREMONY IGNITION */}
       {act === 1 && (
-        <div className="relative z-20 text-center px-6 space-y-4 animate-[fadeIn_0.35s_ease-out]">
-          <div className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full brand-gold-badge text-xs sm:text-sm font-black tracking-[0.22em]">
-            <Sparkles className="w-4 h-4" />
-            2026 · SHINCHEONJI YEAR 43
+        <div className="relative z-20 text-center px-8 space-y-6">
+          <div className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-sm sm:text-xl font-black tracking-[0.22em]">
+            <Sparkles className="w-5 h-5" />
+            2026 ZION NIGHT · SPECIAL CEREMONY
           </div>
           <h1
-            className="text-4xl sm:text-7xl font-black text-white tracking-tight leading-tight"
+            className="text-[clamp(2.4rem,1.6rem+3.4vw,5.2rem)] font-black text-white tracking-tight leading-[1.14]"
             style={{
-              transform: `scale(${Math.min(1.04, 0.88 + sec * 0.08)})`,
+              transform: `scale(${Math.min(1.06, 0.88 + sec * 0.08)})`,
             }}
           >
-            함께 달려온
+            별빛처럼 빛났던 한{'\u00A0'}해,
             <br />
-            <span className="text-gold-gradient">은혜와 감사의 일 년</span>
+            <span className="text-gold-gradient">영광의 순간이{'\u00A0'}시작됩니다</span>
           </h1>
-          <div className="flex items-center justify-center gap-3 pt-2">
-            <span className="w-12 h-1 rounded-full bg-[#f2c75c]" />
-            <span className="text-sm sm:text-lg font-extrabold text-blue-100 tracking-widest">
-              GEOJE CHURCH
-            </span>
-            <span className="w-12 h-1 rounded-full bg-[#f2c75c]" />
-          </div>
         </div>
       )}
 
-      {/* =================================================================== */}
-      {/* ACT 2 (2.4s ~ 5.2s): RISING LANTERNS & 2D CHEONGSUNI                */}
-      {/* =================================================================== */}
+      {/* ACT 2 (2.5s ~ 5.2s): THOUSAND HEARTS & CHEONGSUNI */}
       {act === 2 && (
-        <div className="relative z-20 max-w-5xl w-full px-6 flex flex-col md:flex-row items-center justify-between gap-8">
-          <div className="text-center md:text-left space-y-4 flex-1">
-            <span className="inline-block px-4 py-1 rounded-full bg-pink-400/25 border border-pink-300/50 text-pink-100 text-xs sm:text-sm font-extrabold">
-              STORY 01 · MESSAGE LANTERNS
+        <div className="relative z-20 max-w-6xl w-full px-8 flex flex-col md:flex-row items-center justify-between gap-10">
+          <div className="text-center md:text-left space-y-5 flex-1">
+            <span className="inline-block px-5 py-1.5 rounded-full bg-pink-400/25 border border-pink-300/50 text-pink-100 text-sm sm:text-lg font-extrabold tracking-wider">
+              OUR HEARTS · 거제교회 성도들의 고백
             </span>
-            <h2 className="text-3xl sm:text-6xl font-black text-white leading-[1.15]">
-              성도님들의 따뜻한 한마디가
+            <h2 className="text-[clamp(2.1rem,1.4rem+3vw,4.5rem)] font-black text-white leading-[1.16]">
+              하나로 모인 감사의{'\u00A0'}등불,
               <br />
-              <span className="text-gold-gradient">밤하늘의 등불</span>로 피어납니다
+              <span className="text-gold-gradient">새해의 소망</span>을{'\u00A0'}밝히다
             </h2>
-            <div className="flex flex-wrap justify-center md:justify-start gap-2.5 pt-2">
-              {['“올 한 해 함께여서 행복했습니다!”', '“서로 기도해주셔서 감사합니다”'].map(
-                (sample, idx) => (
-                  <span
-                    key={idx}
-                    className="px-4 py-2 rounded-2xl bg-[#fff7df] text-[#26190b] font-gaegu font-bold text-lg sm:text-xl shadow-xl border border-[#f5c767]"
-                  >
-                    {sample}
-                  </span>
-                )
-              )}
-            </div>
           </div>
 
           <div
             className="shrink-0 relative"
             style={{
-              transform: `translateY(${Math.max(0, (3.2 - sec) * 40)}px) scale(1.04)`,
+              transform: `translateY(${Math.max(0, (3.3 - sec) * 48)}px) scale(1.06)`,
             }}
           >
-            <div className="absolute inset-0 bg-[#fde9a7]/25 rounded-full blur-3xl scale-110" />
+            <div className="absolute inset-0 bg-[#fde9a7]/30 rounded-full blur-3xl scale-110" />
             <img
               src={CHEONGSUNI_SRC}
-              alt="풍등을 든 청순이"
-              className="relative h-52 sm:h-72 w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.55)]"
+              alt=""
+              className="relative h-64 sm:h-80 xl:h-96 w-auto drop-shadow-[0_20px_40px_rgba(0,0,0,0.6)]"
             />
           </div>
         </div>
       )}
 
-      {/* =================================================================== */}
-      {/* ACT 3 (5.2s ~ 7.8s): TROPHY CHEONGRANGI & NEW YEAR MOTTO            */}
-      {/* =================================================================== */}
+      {/* ACT 3 (5.2s ~ 7.8s): TROPHY CHEONGRANGI & MOTTO CHALLENGE */}
       {act === 3 && (
-        <div className="relative z-20 max-w-5xl w-full px-6 flex flex-col-reverse md:flex-row items-center justify-between gap-8">
+        <div className="relative z-20 max-w-6xl w-full px-8 flex flex-col-reverse md:flex-row items-center justify-between gap-10">
           <div
             className="shrink-0 relative"
             style={{
-              transform: `translateY(${Math.max(0, (6.0 - sec) * 40)}px) scale(1.05)`,
+              transform: `translateY(${Math.max(0, (6.0 - sec) * 48)}px) scale(1.06)`,
             }}
           >
-            <div className="absolute inset-0 bg-[#f2c75c]/28 rounded-full blur-3xl scale-110" />
+            <div className="absolute inset-0 bg-[#f2c75c]/32 rounded-full blur-3xl scale-110" />
             <img
               src={CHEONGRANGI_AWARD_SRC}
-              alt="트로피를 든 청랑이"
-              className="relative h-52 sm:h-72 w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.55)]"
+              alt=""
+              className="relative h-64 sm:h-80 xl:h-96 w-auto drop-shadow-[0_20px_40px_rgba(0,0,0,0.6)]"
             />
           </div>
 
-          <div className="text-center md:text-right space-y-4 flex-1">
-            <span className="inline-block px-4 py-1 rounded-full brand-gold-badge text-xs sm:text-sm font-black">
-              STORY 02 · NEW YEAR MOTTO QUIZ
+          <div className="text-center md:text-right space-y-5 flex-1">
+            <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-sm sm:text-lg font-black">
+              GRAND AWARD · {yearLabel} 표어를{'\u00A0'}맞춰라!
             </span>
-            <h2 className="text-3xl sm:text-6xl font-black text-white leading-[1.15]">
-              다가오는 새해,
+            <h2 className="text-[clamp(2.1rem,1.4rem+3vw,4.5rem)] font-black text-white leading-[1.16]">
+              수백 개의 상상{'\u00A0'}너머,
               <br />
-              <span className="text-gold-gradient">약속의 표어</span>를 맞춰라!
+              <span className="text-gold-gradient">최고의 주인공</span>은{'\u00A0'}누구일까요?
             </h2>
-            <p className="text-sm sm:text-xl text-blue-100/90 font-bold">
-              핵심 단어 · 배열 순서 · 조사 · 띄어쓰기 100점 정밀 채점 & 현장 시상
-            </p>
           </div>
         </div>
       )}
 
-      {/* =================================================================== */}
-      {/* ACT 4 (7.8s ~ 10.0s): GRAND FINALE GALA LOCKUP                      */}
-      {/* =================================================================== */}
+      {/* ACT 4 (7.8s ~ 10.0s): GRAND CEREMONY LOCKUP */}
       {act === 4 && (
-        <div className="relative z-20 text-center px-6 space-y-5 max-w-4xl mx-auto">
-          <div className="flex items-end justify-center gap-4 sm:gap-8">
+        <div className="relative z-20 text-center px-8 space-y-6 max-w-5xl mx-auto">
+          <div className="flex items-end justify-center gap-8 sm:gap-14">
             <img
-              src={CHEONGRANGI_SRC}
+              src={CHEONGRANGI_AWARD_SRC}
               alt=""
-              className="h-32 sm:h-48 w-auto drop-shadow-2xl"
+              className="h-44 sm:h-64 w-auto drop-shadow-2xl"
             />
             <img
               src={CHEONGSUNI_SRC}
               alt=""
-              className="h-32 sm:h-48 w-auto drop-shadow-2xl"
+              className="h-44 sm:h-64 w-auto drop-shadow-2xl"
             />
           </div>
 
           <div className="space-y-2">
-            <p className="text-xs sm:text-base font-black tracking-[0.28em] text-[#fde9a7] uppercase">
-              WELCOME TO 2026 ZION NIGHT
+            <p className="text-sm sm:text-xl font-black tracking-[0.32em] text-[#fde9a7] uppercase">
+              {yearLabel} MOTTO AWARD CEREMONY
             </p>
-            <h1 className="text-4xl sm:text-7xl font-black text-white tracking-tight">
-              신 43년 거제교회 <span className="text-gold-gradient">시온의 밤</span>
+            <h1 className="text-[clamp(2.4rem,1.6rem+3.4vw,5.2rem)] font-black text-white tracking-tight leading-[1.14]">
+              시온의 밤 <span className="text-gold-gradient">시상식을{'\u00A0'}시작합니다!</span>
             </h1>
           </div>
         </div>
       )}
 
-      {/* Bottom 10-Second Motion Timeline Bar */}
-      <div className="absolute bottom-6 left-6 right-6 max-w-xl mx-auto z-40 space-y-1.5">
-        <div className="flex items-center justify-between text-[11px] font-extrabold text-blue-200/80 px-1">
-          <span>OPENING MOTION GRAPHIC</span>
-          <span className="tabular-nums">{sec.toFixed(1)}s / 10.0s</span>
-        </div>
-        <div className="h-1.5 w-full rounded-full bg-white/15 overflow-hidden">
-          <div
-            className="h-full rounded-full bg-gradient-to-r from-[#fde9a7] via-[#f2c75c] to-[#ffffff]"
-            style={{ width: `${Math.min(100, (elapsedMs / 10000) * 100)}%` }}
-          />
-        </div>
+      {/* Subtle Bottom Progress Line */}
+      <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-white/10 z-40">
+        <div
+          className="h-full bg-gradient-to-r from-[#fde9a7] via-[#f2c75c] to-[#ffffff]"
+          style={{ width: `${Math.min(100, (elapsedMs / 10000) * 100)}%` }}
+        />
       </div>
     </div>
   );

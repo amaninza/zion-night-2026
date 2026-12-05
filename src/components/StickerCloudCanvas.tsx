@@ -10,7 +10,13 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { CHEONGRANGI_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
-import { STICKER_FONTS, STICKER_THEMES } from '../lib/styles';
+import {
+  formatAuthorSignature,
+  formatKoreanText,
+  getAdaptiveStickerSizeClass,
+  STICKER_FONTS,
+  STICKER_THEMES,
+} from '../lib/styles';
 import { DEPARTMENTS, type Department, type ParticipantRecord } from '../lib/types';
 
 interface StickerCloudCanvasProps {
@@ -89,7 +95,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
   const [viewMode, setViewMode] = useState<'CANVAS' | 'GRID'>('CANVAS');
   const [deptFilter, setDeptFilter] = useState<'ALL' | Department>('ALL');
 
-  const [scale, setScale] = useState(0.76);
+  const [scale, setScale] = useState(0.7);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [highlightMine, setHighlightMine] = useState(false);
 
@@ -118,11 +124,11 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
     let slotInRing = 0;
     let ringCapacity = 12;
 
-    // Protected center stadium half-extents (including card half-size 120x85 + safety margin):
-    // Center artwork spans roughly x: [-290, +290], y: [-165, +165].
-    // Adding card half-extents (120, 88) + 35px buffer => min center-to-card-center clearance:
-    const MIN_SAFE_X = 455;
-    const MIN_SAFE_Y = 295;
+    // Protected center stadium half-extents (including wider 248px card half-size 124x90 + safety margin):
+    // Center artwork + wide-flanking mascots span roughly x: [-316, +316], y: [-170, +170].
+    // Adding card half-extents (130, 92) + 48px buffer => min center-to-card-center clearance:
+    const MIN_SAFE_X = 495;
+    const MIN_SAFE_Y = 315;
 
     for (let i = 0; i < visibleItems.length; i++) {
       if (slotInRing >= ringCapacity) {
@@ -131,8 +137,8 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
         ringCapacity = Math.floor(12 + ringIndex * 7);
       }
 
-      const radiusX = 610 + ringIndex * 270;
-      const radiusY = 425 + ringIndex * 235;
+      const radiusX = 655 + ringIndex * 295;
+      const radiusY = 455 + ringIndex * 250;
       const angleOffset = (ringIndex % 2) * (Math.PI / ringCapacity);
       const angle = (slotInRing / ringCapacity) * Math.PI * 2 + angleOffset - Math.PI / 2;
 
@@ -146,7 +152,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
       const normX = Math.abs(x) / MIN_SAFE_X;
       const normY = Math.abs(y) / MIN_SAFE_Y;
       if (normX < 1 && normY < 1) {
-        const scaleOut = 1.06 / Math.max(0.2, Math.max(normX, normY));
+        const scaleOut = 1.08 / Math.max(0.2, Math.max(normX, normY));
         x *= scaleOut;
         y *= scaleOut;
       }
@@ -365,13 +371,14 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                 const text = msg.editedText ?? msg.text;
                 const theme = STICKER_THEMES[msg.theme] || STICKER_THEMES.butter;
                 const fontMeta = STICKER_FONTS[msg.font] || STICKER_FONTS.gaegu;
+                const adaptiveSize = getAdaptiveStickerSizeClass(msg.font, text.length, 'canvas');
                 const isMine = participant.id === currentUserId;
-                const authorLabel = `- ${participant.department} ${participant.name}`;
+                const authorLabel = formatAuthorSignature(participant.department, participant.name);
 
                 return (
                   <article
                     key={participant.id}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-[218px] min-h-[148px] rounded-xl p-3.5 border-2 shadow-[0_10px_30px_rgba(1,16,44,0.52)] transition-shadow z-10 ${
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-[248px] min-h-[154px] rounded-xl p-3.5 border-2 shadow-[0_10px_30px_rgba(1,16,44,0.52)] transition-shadow z-10 ${
                       theme.cardBg
                     } ${theme.cardBorder} ${
                       isMine
@@ -387,7 +394,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                     }}
                   >
                     <div
-                      className={`w-full h-full min-h-[120px] rounded-lg border ${theme.innerBorder} px-3 py-2.5 flex flex-col justify-between relative`}
+                      className={`w-full h-full min-h-[126px] rounded-lg border ${theme.innerBorder} px-3.5 py-2.5 flex flex-col justify-between relative`}
                     >
                       <span
                         aria-hidden="true"
@@ -409,13 +416,13 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                       )}
 
                       <p
-                        className={`${fontMeta.className} ${fontMeta.fontSizeClass} ${theme.textColor} break-words my-auto text-center pt-2`}
+                        className={`${fontMeta.className} ${adaptiveSize} ${theme.textColor} quote-balanced my-auto text-center pt-2`}
                       >
-                        {text}
+                        {formatKoreanText(text)}
                       </p>
 
                       <div
-                        className={`mt-2 text-right ${fontMeta.className} ${fontMeta.authorSizeClass} ${theme.subTextColor}`}
+                        className={`mt-2 text-right whitespace-nowrap ${fontMeta.className} ${fontMeta.authorSizeClass} ${theme.subTextColor}`}
                       >
                         {authorLabel}
                       </div>
@@ -502,12 +509,13 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
               const text = msg.editedText ?? msg.text;
               const theme = STICKER_THEMES[msg.theme] || STICKER_THEMES.butter;
               const fontMeta = STICKER_FONTS[msg.font] || STICKER_FONTS.gaegu;
+              const gridSize = getAdaptiveStickerSizeClass(msg.font, text.length, 'grid');
               const isMine = p.id === currentUserId;
 
               return (
                 <article
                   key={p.id}
-                  className={`relative p-4 rounded-2xl border-2 shadow-lg flex flex-col justify-between min-h-[152px] ${
+                  className={`relative p-4 rounded-2xl border-2 shadow-lg flex flex-col justify-between min-h-[158px] ${
                     theme.cardBg
                   } ${theme.cardBorder} ${isMine ? 'ring-3 ring-[#fde9a7]' : ''}`}
                 >
@@ -515,15 +523,14 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                     className={`h-full rounded-xl border ${theme.innerBorder} p-3.5 flex flex-col justify-between`}
                   >
                     <p
-                      className={`${fontMeta.className} text-xl leading-relaxed ${theme.textColor} text-center my-auto`}
+                      className={`${fontMeta.className} ${gridSize} ${theme.textColor} quote-balanced text-center my-auto`}
                     >
-                      {text}
+                      {formatKoreanText(text)}
                     </p>
                     <div
-                      className={`mt-3 text-right ${fontMeta.className} text-base ${theme.subTextColor}`}
+                      className={`mt-3 text-right whitespace-nowrap ${fontMeta.className} text-sm sm:text-base ${theme.subTextColor}`}
                     >
-                      - {p.department} {p.name}
-                      {isMine && ' (나)'}
+                      {formatAuthorSignature(p.department, p.name, isMine ? '(나)' : '')}
                     </div>
                   </div>
                 </article>

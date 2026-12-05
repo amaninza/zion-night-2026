@@ -77,7 +77,10 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               <AlertTriangle className="w-3 h-3" aria-hidden="true" />
               수정 불가 최종 확인
             </span>
-            <h1 id={titleId} className="text-lg sm:text-xl font-extrabold text-white">
+            <h1
+              id={titleId}
+              className="text-lg sm:text-xl font-extrabold text-white whitespace-pre-line leading-snug"
+            >
               {title}
             </h1>
             <p id={descId} className="text-xs sm:text-sm text-blue-100/90 mt-1.5 leading-relaxed">

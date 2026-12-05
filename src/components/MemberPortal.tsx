@@ -26,6 +26,10 @@ import {
 import { hasYearPrefix, makeParticipantId, normalizeName, stripYearPrefix } from '../lib/scoring';
 import {
   DEPARTMENT_BADGE_STYLES,
+  formatAuthorSignature,
+  formatKoreanText,
+  getAdaptiveMottoSizeClass,
+  getAdaptiveStickerSizeClass,
   pickStyleFromSeed,
   STICKER_FONTS,
   STICKER_FONT_IDS,
@@ -173,8 +177,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   // ---------------------------------------------------------------------------
   if (phase === 'BEFORE_OPEN') {
     return (
-      <div className="max-w-2xl mx-auto py-6 sm:py-10 px-4">
-        <div className="brand-royal-hero rounded-[2.25rem] relative overflow-hidden text-white pt-9 pb-44 sm:pb-52 px-6 sm:px-12 text-center">
+      <div className="max-w-3xl mx-auto py-6 sm:py-10 px-4">
+        <div className="brand-royal-hero rounded-[2.25rem] relative overflow-hidden text-white pt-9 pb-40 sm:pb-48 px-6 sm:px-12 text-center">
           <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full brand-gold-badge font-extrabold text-xs sm:text-sm mb-5">
             <Clock className="w-4 h-4" aria-hidden="true" />
             COMING SOON · 12.31 PM 06:00
@@ -186,15 +190,17 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <span className="text-gold-gradient">시온의 밤</span>이 열립니다
           </h1>
 
-          {/* Clean 2-line poetic break at top */}
-          <p className="text-blue-100/95 text-base sm:text-xl font-medium leading-relaxed mt-4">
-            청랑이·청순이와 함께 한 해의 감사를 등불로 띄우고
+          {/* Semantic phrase breaks so '띄우고' or single words never hang alone on mobile or PC */}
+          <p className="text-blue-100/95 text-[0.95rem] sm:text-xl font-medium leading-relaxed mt-4">
+            청랑이·청순이와 함께{' '}
+            <br className="sm:hidden" />
+            한 해의 감사를 등불로 띄우고
             <br />
-            <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 표어</strong>를 맞춰보세요.
+            <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 표어</strong>를{'\u00A0'}맞춰보세요.
           </p>
 
           {/* Enlarged, bold, easy-to-read center info card */}
-          <div className="relative z-20 mt-7 max-w-lg mx-auto bg-[#011536]/65 backdrop-blur-md rounded-3xl p-5 sm:p-6 text-left space-y-3.5 border border-[#fde9a7]/30 shadow-xl">
+          <div className="relative z-20 mt-7 max-w-lg mx-auto bg-[#011536]/68 backdrop-blur-md rounded-3xl p-5 sm:p-6 text-left space-y-3.5 border border-[#fde9a7]/30 shadow-xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-white/12">
               <span className="text-sm sm:text-base text-blue-200 font-bold">⏰ 참여 시간</span>
               <strong className="text-base sm:text-xl font-black text-[#fde9a7]">
@@ -204,21 +210,24 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-white/12">
               <span className="text-sm sm:text-base text-blue-200 font-bold">✍️ 작성 횟수</span>
               <strong className="text-base sm:text-xl font-black text-white">
-                각 항목 단 1회 확정 <span className="text-sm font-semibold text-blue-200">(수정 불가)</span>
+                각 항목 단 1회 확정{' '}
+                <span className="text-sm font-semibold text-blue-200 whitespace-nowrap">
+                  (수정 불가)
+                </span>
               </strong>
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <span className="text-sm sm:text-base text-blue-200 font-bold">🏆 표어 시상</span>
               <strong className="text-base sm:text-xl font-black text-[#fde9a7]">
-                송구영신예배 현장 참석 본인 한정
+                송구영신예배 현장 참석 본인{'\u00A0'}한정
               </strong>
             </div>
           </div>
 
-          {/* Large '조금만 기다려 주세요!' centered right in the open space between Cheongrangi & Cheongsuni! */}
-          <div className="relative z-20 mt-10 sm:mt-14 px-20 sm:px-36">
-            <p className="font-jua text-2xl sm:text-4xl text-gold-gradient drop-shadow-[0_4px_14px_rgba(0,0,0,0.5)]">
-              조금만 기다려 주세요! ✨
+          {/* Crisp single-line '조금만 기다려 주세요! ✨' centered cleanly in the open space between mascots! */}
+          <div className="relative z-20 mt-10 sm:mt-14 px-12 sm:px-32">
+            <p className="font-jua text-xl sm:text-4xl text-gold-gradient whitespace-nowrap drop-shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
+              조금만 기다려{'\u00A0'}주세요!{'\u00A0'}✨
             </p>
           </div>
 
@@ -227,13 +236,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             src={CHEONGRANGI_SRC}
             alt="청랑이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -left-3 h-36 sm:h-52 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -left-5 sm:-left-3 h-32 sm:h-50 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt="청순이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -right-3 h-36 sm:h-52 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -right-5 sm:-right-3 h-32 sm:h-50 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
         </div>
       </div>
@@ -326,8 +335,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
             거제교회 <span className="text-gold-gradient">시온의 밤</span>
           </h1>
-          <p className="text-xs sm:text-sm text-blue-100/85 mt-1.5 max-w-xs mx-auto">
-            한 해의 은혜를 등불로 남기고 새해 표어의 주인공에 도전하세요
+          <p className="text-xs sm:text-sm text-blue-100/85 mt-1.5 max-w-md mx-auto leading-relaxed">
+            한 해의 은혜를 등불로 남기고
+            <br className="sm:hidden" /> 새해 표어의 주인공에{'\u00A0'}도전하세요
           </p>
 
           {/* Compact 3-Pillar Glass Info Strip */}
@@ -425,7 +435,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => setDept(d)}
-                    className={`py-2.5 px-1.5 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer truncate ${
+                    className={`py-2.5 px-1 rounded-2xl text-[11px] sm:text-sm font-extrabold transition-all cursor-pointer whitespace-nowrap ${
                       selected
                         ? 'brand-royal-btn text-white scale-[1.02]'
                         : 'bg-[#f2f5fb] text-slate-600 hover:bg-[#e6ecf8]'
@@ -700,16 +710,20 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     <p
                       className={`${
                         STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
-                      } text-2xl text-[#26190b] text-center`}
+                      } ${getAdaptiveStickerSizeClass(
+                        liveRecord.message.font,
+                        (liveRecord.message.editedText ?? liveRecord.message.text).length,
+                        'grid'
+                      )} text-[#26190b] quote-balanced text-center`}
                     >
-                      {liveRecord.message.editedText ?? liveRecord.message.text}
+                      {formatKoreanText(liveRecord.message.editedText ?? liveRecord.message.text)}
                     </p>
                     <p
                       className={`${
                         STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
-                      } text-base text-[#5c3f1c] text-right mt-3`}
+                      } text-base text-[#5c3f1c] text-right whitespace-nowrap mt-3`}
                     >
-                      - {liveRecord.department} {liveRecord.name}
+                      {formatAuthorSignature(liveRecord.department, liveRecord.name)}
                     </p>
                   </div>
                 </div>
@@ -730,8 +744,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </span>
               {liveRecord.motto ? (
                 <div className="p-5 rounded-2xl bg-[#f3f6fb] space-y-2 relative z-10">
-                  <p className="font-jua text-2xl text-[#0b1933]">
-                    “{stripYearPrefix(liveRecord.motto.rawText)}”
+                  <p
+                    className={`font-jua ${getAdaptiveMottoSizeClass(
+                      stripYearPrefix(liveRecord.motto.rawText).length,
+                      'card'
+                    )} text-[#0b1933] quote-balanced`}
+                  >
+                    “{formatKoreanText(stripYearPrefix(liveRecord.motto.rawText))}”
                   </p>
                   <p className="text-xs font-bold text-[#03317b]">
                     받은 공감 {liveRecord.motto.likes || 0}회
@@ -863,7 +882,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               {liveRecord.message && (
                 <div className="zion-night-canvas p-4 rounded-2xl">
                   <div
-                    className={`p-4 rounded-xl border-2 shadow-md space-y-1 ${
+                    className={`p-4 rounded-xl border-2 shadow-md space-y-1.5 ${
                       STICKER_THEMES[liveRecord.message.theme]?.cardBg ?? STICKER_THEMES.butter.cardBg
                     } ${
                       STICKER_THEMES[liveRecord.message.theme]?.cardBorder ??
@@ -873,16 +892,20 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     <p
                       className={`${
                         STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
-                      } text-xl text-[#26190b] text-center`}
+                      } ${getAdaptiveStickerSizeClass(
+                        liveRecord.message.font,
+                        (liveRecord.message.editedText ?? liveRecord.message.text).length,
+                        'grid'
+                      )} text-[#26190b] quote-balanced text-center`}
                     >
-                      {liveRecord.message.editedText ?? liveRecord.message.text}
+                      {formatKoreanText(liveRecord.message.editedText ?? liveRecord.message.text)}
                     </p>
                     <p
                       className={`${
                         STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
-                      } text-sm text-right text-[#5c3f1c]`}
+                      } text-sm text-right whitespace-nowrap text-[#5c3f1c]`}
                     >
-                      - {liveRecord.department} {liveRecord.name}
+                      {formatAuthorSignature(liveRecord.department, liveRecord.name)}
                     </p>
                   </div>
                 </div>
@@ -917,10 +940,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               src={CHEONGRANGI_AWARD_SRC}
               alt="트로피를 든 청랑이"
               draggable={false}
-              className="pointer-events-none select-none absolute -bottom-3 -right-3 h-36 sm:h-42 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)] opacity-95 z-10"
+              className="pointer-events-none select-none absolute -bottom-4 -right-4 h-34 sm:h-40 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)] opacity-95 z-10"
             />
 
-            <div className="space-y-3 relative z-20 pr-20 sm:pr-28">
+            <div className="space-y-3 relative z-20 pr-16 sm:pr-24">
               <div className="flex items-center gap-2">
                 <span className="px-2.5 py-1 rounded-lg brand-gold-badge font-extrabold text-xs">
                   STEP 02 · 현장 시상
@@ -933,23 +956,23 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </div>
 
               <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                <span className="text-gold-gradient">{yearLabel} 표어</span>를 맞춰라!
+                <span className="text-gold-gradient">{yearLabel} 표어</span>를{'\u00A0'}맞춰라!
               </h2>
               <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed">
-                다가오는 새해 표어를 진지하게 상상해 적어보세요! 핵심 단어·배열 순서·조사·띄어쓰기 정밀 채점 고득점자께 송구영신예배 직후 강사님께서 직접 시상하십니다.
+                다가오는 새해 표어를 진지하게 상상해 적어보세요! 핵심 단어·배열 순서·조사·띄어쓰기 정밀 채점 고득점자께 송구영신예배 직후 강사님께서 직접{'\u00A0'}시상하십니다.
               </p>
 
               {liveRecord.motto && (
                 <div className="p-3.5 rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 space-y-0.5">
                   <span className="text-[10px] font-bold text-[#fde9a7] block">내 제출 표어</span>
-                  <p className="font-jua text-lg sm:text-xl text-white">
-                    “{stripYearPrefix(liveRecord.motto.rawText)}”
+                  <p className="font-jua text-lg sm:text-xl text-white quote-balanced">
+                    “{formatKoreanText(stripYearPrefix(liveRecord.motto.rawText))}”
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="pt-2 relative z-20 pr-24 sm:pr-32">
+            <div className="pt-2 relative z-20 pr-20 sm:pr-28">
               {!hasMotto ? (
                 <button
                   type="button"
@@ -1062,14 +1085,20 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     </span>
 
                     <p
-                      className={`${previewStickerFont.className} ${previewStickerFont.fontSizeClass} ${previewStickerTheme.textColor} text-center my-auto break-words pt-2`}
+                      className={`${previewStickerFont.className} ${getAdaptiveStickerSizeClass(
+                        activeStickerFont,
+                        (msgText.trim() || '여기에 입력하신 따뜻한 한마디가 등불 카드에 담깁니다!').length,
+                        'preview'
+                      )} ${previewStickerTheme.textColor} quote-balanced text-center my-auto pt-2`}
                     >
-                      {msgText.trim() || '여기에 입력하신 따뜻한 한마디가 등불 카드에 담깁니다!'}
+                      {formatKoreanText(
+                        msgText.trim() || '여기에 입력하신 따뜻한 한마디가 등불 카드에 담깁니다!'
+                      )}
                     </p>
                     <div
-                      className={`text-right mt-2 ${previewStickerFont.className} ${previewStickerFont.authorSizeClass} ${previewStickerTheme.subTextColor}`}
+                      className={`text-right whitespace-nowrap mt-2 ${previewStickerFont.className} ${previewStickerFont.authorSizeClass} ${previewStickerTheme.subTextColor}`}
                     >
-                      - {liveRecord.department} {liveRecord.name}
+                      {formatAuthorSignature(liveRecord.department, liveRecord.name)}
                     </div>
                   </div>
                 </div>
@@ -1252,16 +1281,24 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       {/* 2nd Irreversible Confirmation Dialog for Message */}
       <ConfirmDialog
         open={confirmMsgOpen}
-        title="이제 수정이 안 됩니다. 진짜 확정하시겠습니까?"
+        title={'이제 수정이 안 됩니다.\n진짜 확정하시겠습니까?'}
         warningText="확정 후에는 작성하신 한마디를 다시 고치거나 삭제할 수 없습니다."
         previewLabel="최종 제출될 나의 등불 카드"
         previewContent={
           <div className="space-y-2">
-            <p className={`${previewStickerFont.className} text-2xl text-slate-900 text-center`}>
-              {msgText.trim()}
+            <p
+              className={`${previewStickerFont.className} ${getAdaptiveStickerSizeClass(
+                activeStickerFont,
+                msgText.trim().length,
+                'grid'
+              )} text-slate-900 quote-balanced text-center`}
+            >
+              {formatKoreanText(msgText.trim())}
             </p>
-            <p className={`${previewStickerFont.className} text-base text-slate-600 text-right`}>
-              - {liveRecord.department} {liveRecord.name}
+            <p
+              className={`${previewStickerFont.className} text-base text-slate-600 text-right whitespace-nowrap`}
+            >
+              {formatAuthorSignature(liveRecord.department, liveRecord.name)}
             </p>
           </div>
         }
@@ -1288,13 +1325,18 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       {/* 2nd Irreversible Confirmation Dialog for Motto */}
       <ConfirmDialog
         open={confirmMottoOpen}
-        title="제출 후 수정할 수 없습니다. 확정하시겠습니까?"
+        title={'제출 후 수정할 수 없습니다.\n확정하시겠습니까?'}
         warningText="확정 버튼을 누르는 즉시 예상 표어가 등록되며 수정이 불가합니다. 띄어쓰기와 철자를 마지막으로 확인해 주세요!"
         previewLabel={`최종 제출될 ${yearLabel} 예상 표어`}
         previewContent={
           <div className="space-y-1">
-            <p className="font-jua text-2xl text-[#03317b] text-center">
-              “{stripYearPrefix(mottoText)}”
+            <p
+              className={`font-jua ${getAdaptiveMottoSizeClass(
+                stripYearPrefix(mottoText).length,
+                'card'
+              )} text-[#03317b] quote-balanced text-center`}
+            >
+              “{formatKoreanText(stripYearPrefix(mottoText))}”
             </p>
             <p className="text-xs font-bold text-slate-500 text-center">
               {liveRecord.department} · {liveRecord.name}

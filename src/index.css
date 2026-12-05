@@ -35,6 +35,8 @@ html {
 
 body {
   min-block-size: 100dvh;
+  line-height: 1.5;
+  word-break: keep-all;
   overflow-wrap: break-word;
   background:
     radial-gradient(circle at 12% 0%, rgba(3, 49, 123, 0.09) 0%, transparent 40%),
@@ -42,13 +44,22 @@ body {
     linear-gradient(180deg, #f8faff 0%, #f1f5fc 55%, #eaf0fb 100%);
 }
 
-h1, h2, h3 {
+h1, h2, h3, h4 {
   text-wrap: balance;
+  word-break: keep-all;
   letter-spacing: -0.03em;
 }
 
-p, li {
+p, blockquote, li {
   text-wrap: pretty;
+  word-break: keep-all;
+}
+
+/* Balanced multi-line wrapping for short 1-4 line quotes inside cards (no border/bg on the <p> itself) */
+.quote-balanced {
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: break-word;
 }
 
 :where(
