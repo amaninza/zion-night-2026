@@ -1,306 +1,209 @@
 /**
- * Broadcast Motion-Design Sound Effects Engine (Web Audio API)
- * Pure physical-transient & cinematic UI/stage SFX (air whooshes, tactile card ticks,
- * sub-bass impacts, realistic firework crackles, rank-overtake swooshes, crystal chimes)
- * — ZERO cheesy MIDI/brass tones!
+ * Real Recorded Acoustic Sound Effects + Automatic BGM Ducking Engine
+ * Uses 100% real microphone-recorded public-domain audio files (./audio/sfx/*.mp3):
+ *   - champion_fireworks_cheer.mp3 : Real fireworks finale bursts + roaring crowd cheers & applause
+ *   - winner_applause.mp3          : Real crash cymbal shimmer + auditorium applause & cheering
+ *   - drumroll_build.mp3           : Real US Air Force Concert Band snare drumroll crescendo
+ *   - lantern_bell.mp3             : Real acoustic chiming little bells
+ *   - card_flip.mp3                : Real microphone-recorded crisp card/page flip
  */
 
-class BroadcastSoundEngine {
+export type SfxKey =
+  | 'card_flip'
+  | 'lantern_bell'
+  | 'drumroll_build'
+  | 'winner_applause'
+  | 'champion_fireworks_cheer';
+
+const SFX_PATHS: Record<SfxKey, string> = {
+  card_flip: './audio/sfx/card_flip.mp3',
+  lantern_bell: './audio/sfx/lantern_bell.mp3',
+  drumroll_build: './audio/sfx/drumroll_build.mp3',
+  winner_applause: './audio/sfx/winner_applause.mp3',
+  champion_fireworks_cheer: './audio/sfx/champion_fireworks_cheer.mp3',
+};
+
+class RealBroadcastSoundEngine {
   private ctx: AudioContext | null = null;
-  private noiseBuf: AudioBuffer | null = null;
+  private buffers = new Map<SfxKey, AudioBuffer>();
+  private loadingStarted = false;
+  private activeDrumrollSource: AudioBufferSourceNode | null = null;
   private lastOvertakeMs = 0;
+
+  // BGM Ducking State (1.0 = normal BGM volume, 0.15 = ducked during loud SFX)
+  private duckFactor = 1.0;
+  private duckHoldUntilMs = 0;
+  private duckTarget = 1.0;
+  private duckRafId = 0;
+  private onDuckChange: ((factor: number) => void) | null = null;
 
   private ensureCtx(): AudioContext | null {
     if (typeof window === 'undefined') return null;
     if (!this.ctx) {
-      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const Ctor =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return null;
       this.ctx = new Ctor();
     }
     if (this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
-    if (!this.noiseBuf && this.ctx) {
-      const len = this.ctx.sampleRate * 2;
-      const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
-      const data = buf.getChannelData(0);
-      let b0 = 0, b1 = 0, b2 = 0;
-      for (let i = 0; i < len; i++) {
-        const white = Math.random() * 2 - 1;
-        // Soft pink-ish tilt for smooth cinematic air textures
-        b0 = 0.99765 * b0 + white * 0.099046;
-        b1 = 0.96300 * b1 + white * 0.2965164;
-        b2 = 0.57000 * b2 + white * 1.0526913;
-        data[i] = (b0 + b1 + b2 + white * 0.1848) * 0.22;
-      }
-      this.noiseBuf = buf;
-    }
     return this.ctx;
   }
 
-  /** Cue transition sleek air-whoosh + subtle sub tap */
+  /** Preload & decode all real recorded SFX MP3s when BroadcastProjectorView mounts */
+  preloadAll(onDuckFactorChange: (factor: number) => void) {
+    this.onDuckChange = onDuckFactorChange;
+    const ctx = this.ensureCtx();
+    if (!ctx || this.loadingStarted) return;
+    this.loadingStarted = true;
+
+    (Object.keys(SFX_PATHS) as SfxKey[]).forEach((key) => {
+      fetch(SFX_PATHS[key])
+        .then((res) => res.arrayBuffer())
+        .then((arr) => ctx.decodeAudioData(arr))
+        .then((decoded) => {
+          this.buffers.set(key, decoded);
+        })
+        .catch(() => {});
+    });
+  }
+
+  dispose() {
+    this.stopDrumroll();
+    if (this.duckRafId) cancelAnimationFrame(this.duckRafId);
+    this.duckFactor = 1.0;
+    this.onDuckChange = null;
+  }
+
+  private triggerDuck(targetDuck: number, holdMs: number) {
+    const now = performance.now();
+    this.duckHoldUntilMs = Math.max(this.duckHoldUntilMs, now + holdMs);
+    this.duckTarget = Math.min(this.duckFactor, targetDuck);
+
+    if (this.duckRafId) return;
+
+    const step = () => {
+      const t = performance.now();
+      if (t < this.duckHoldUntilMs) {
+        // Fast attack down to ducked level (~80ms) so SFX punches right through!
+        this.duckFactor += (this.duckTarget - this.duckFactor) * 0.32;
+      } else {
+        // Smooth musical recovery back to 1.0 (~850ms) after SFX finishes
+        this.duckTarget = 1.0;
+        this.duckFactor += (1.0 - this.duckFactor) * 0.065;
+        if (Math.abs(1.0 - this.duckFactor) < 0.008) {
+          this.duckFactor = 1.0;
+          this.onDuckChange?.(1.0);
+          this.duckRafId = 0;
+          return;
+        }
+      }
+      this.onDuckChange?.(this.duckFactor);
+      this.duckRafId = requestAnimationFrame(step);
+    };
+
+    this.duckRafId = requestAnimationFrame(step);
+  }
+
+  private playBuffer(
+    key: SfxKey,
+    volume: number,
+    gainBoost = 1.2,
+    playbackRate = 1.0
+  ): AudioBufferSourceNode | null {
+    if (volume <= 0) return null;
+    const ctx = this.ensureCtx();
+    if (!ctx) return null;
+
+    const buf = this.buffers.get(key);
+    if (!buf) {
+      // Fallback HTMLAudioElement if clicked in the first 100ms before decode finishes
+      const fallback = new Audio(SFX_PATHS[key]);
+      fallback.volume = Math.min(1, volume);
+      fallback.playbackRate = playbackRate;
+      fallback.play().catch(() => {});
+      return null;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = playbackRate;
+
+    const gain = ctx.createGain();
+    gain.gain.value = volume * gainBoost;
+
+    src.connect(gain).connect(ctx.destination);
+    src.start(0);
+    return src;
+  }
+
+  stopDrumroll() {
+    if (this.activeDrumrollSource) {
+      try {
+        this.activeDrumrollSource.stop();
+      } catch {
+        // ignore
+      }
+      this.activeDrumrollSource = null;
+    }
+  }
+
+  /** Cue left/right navigation transition */
   playCueTransition(volume = 0.75, direction: 'NEXT' | 'PREV' = 'NEXT') {
     if (volume <= 0) return;
-    const ctx = this.ensureCtx();
-    if (!ctx || !this.noiseBuf) return;
-    const now = ctx.currentTime;
-
-    // 1. Filtered air swoosh
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 1.4;
-    const fStart = direction === 'NEXT' ? 260 : 980;
-    const fPeak = direction === 'NEXT' ? 1250 : 340;
-    filter.frequency.setValueAtTime(fStart, now);
-    filter.frequency.exponentialRampToValueAtTime(fPeak, now + 0.11);
-    filter.frequency.exponentialRampToValueAtTime(220, now + 0.22);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.24 * volume, now + 0.055);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.23);
-
-    src.connect(filter).connect(gain).connect(ctx.destination);
-    src.start(now);
-    src.stop(now + 0.25);
-
-    // 2. Soft low tactile thud
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(115, now);
-    osc.frequency.exponentialRampToValueAtTime(46, now + 0.09);
-    const subGain = ctx.createGain();
-    subGain.gain.setValueAtTime(0.18 * volume, now);
-    subGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.1);
-    osc.connect(subGain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.11);
+    this.triggerDuck(0.55, 280);
+    this.playBuffer('card_flip', volume, 1.35, direction === 'NEXT' ? 1.04 : 0.92);
   }
 
-  /** Soft tactile card-flip swoosh when lantern panorama flips page */
+  /** Lantern panorama page flip */
   playCardFlip(volume = 0.75) {
     if (volume <= 0) return;
-    const ctx = this.ensureCtx();
-    if (!ctx || !this.noiseBuf) return;
-    const now = ctx.currentTime;
-
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.Q.value = 2.2;
-    filter.frequency.setValueAtTime(650, now);
-    filter.frequency.exponentialRampToValueAtTime(1900, now + 0.08);
-
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.15 * volume, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
-
-    src.connect(filter).connect(gain).connect(ctx.destination);
-    src.start(now);
-    src.stop(now + 0.13);
+    this.triggerDuck(0.6, 260);
+    this.playBuffer('card_flip', volume, 1.25, 1.0);
   }
 
-  /** Warm crystal starlight chime when a new 5-second lantern card arrives */
+  /** New 5-second lantern arrival: real acoustic chiming bells */
   playLanternArrival(volume = 0.75) {
     if (volume <= 0) return;
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    const freqs = [698.46, 1046.5, 1318.51, 1567.98]; // F5 - C6 - E6 - G6 warm lydian sparkle
-    freqs.forEach((f, idx) => {
-      const t = now + idx * 0.055;
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, t);
-
-      const overtone = ctx.createOscillator();
-      overtone.type = 'triangle';
-      overtone.frequency.setValueAtTime(f * 2, t);
-
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.11 * volume, t + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.75);
-
-      const g2 = ctx.createGain();
-      g2.gain.setValueAtTime(0.03 * volume, t);
-      g2.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
-
-      osc.connect(g).connect(ctx.destination);
-      overtone.connect(g2).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 0.8);
-      overtone.start(t);
-      overtone.stop(t + 0.28);
-    });
+    this.triggerDuck(0.32, 1350);
+    this.playBuffer('lantern_bell', volume, 1.45, 1.0);
   }
 
-  /** Crisp mechanical roulette / card-slot tick during winner draw rolling */
-  playSlotTick(step: number, totalSteps: number, volume = 0.75) {
+  /** Start real USAF Concert Band snare drumroll crescendo during 2.04s slot draw */
+  startSlotDrumroll(volume = 0.75) {
     if (volume <= 0) return;
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const progress = Math.min(1, step / Math.max(1, totalSteps));
-
-    // Pitch rises subtly as roulette nears lock-in
-    const baseFreq = 780 + progress * 520;
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(baseFreq * 1.4, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 0.55, now + 0.022);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.19 * volume, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
-
-    osc.connect(g).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.032);
+    this.stopDrumroll();
+    this.triggerDuck(0.18, 2100);
+    this.activeDrumrollSource = this.playBuffer('drumroll_build', volume, 1.25, 1.0);
   }
 
-  /** Cinematic sub-impact + crystal lock-in chime when winner card reveals */
-  playWinnerReveal(volume = 0.75, grand = false) {
+  /** Winner reveal (2nd/3rd place, Race Spotlight): real cymbal + auditorium applause & cheering */
+  playWinnerApplause(volume = 0.75) {
     if (volume <= 0) return;
-    const ctx = this.ensureCtx();
-    if (!ctx || !this.noiseBuf) return;
-    const now = ctx.currentTime;
-
-    // Cinematic sub drop
-    const sub = ctx.createOscillator();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime(grand ? 135 : 110, now);
-    sub.frequency.exponentialRampToValueAtTime(34, now + (grand ? 0.65 : 0.42));
-    const subG = ctx.createGain();
-    subG.gain.setValueAtTime((grand ? 0.42 : 0.3) * volume, now);
-    subG.gain.exponentialRampToValueAtTime(0.0001, now + (grand ? 0.7 : 0.45));
-    sub.connect(subG).connect(ctx.destination);
-    sub.start(now);
-    sub.stop(now + 0.72);
-
-    // Crisp transient shimmer burst
-    const src = ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 1800;
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.2 * volume, now);
-    ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
-    src.connect(hp).connect(ng).connect(ctx.destination);
-    src.start(now);
-    src.stop(now + 0.38);
-
-    // Pure crystal bell chord (zero cheesy brass!)
-    const chord = grand
-      ? [587.33, 880, 1174.66, 1479.98, 1760] // Bright D major9 crystal bell
-      : [523.25, 783.99, 1046.5, 1318.51]; // C major9 bell
-    chord.forEach((f, i) => {
-      const t = now + i * 0.035;
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(f, t);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime((grand ? 0.13 : 0.1) * volume, t + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + (grand ? 1.35 : 0.9));
-      osc.connect(g).connect(ctx.destination);
-      osc.start(t);
-      osc.stop(t + 1.4);
-    });
+    this.stopDrumroll();
+    this.triggerDuck(0.16, 3300);
+    this.playBuffer('winner_applause', volume, 1.45, 1.0);
   }
 
-  /** Full-screen 1st-Place Supernova Explosion: deep impact + multi-shell firework pops & crackles */
-  playChampionExplosion(volume = 0.75) {
+  /** 1st-Place Explosion & Race 100% Finale: real fireworks finale bursts + roaring crowd cheers! */
+  playChampionFireworksAndCheer(volume = 0.75) {
     if (volume <= 0) return;
-    const ctx = this.ensureCtx();
-    if (!ctx || !this.noiseBuf) return;
-    const now = ctx.currentTime;
-
-    // Initial supernova impact
-    this.playWinnerReveal(volume, true);
-
-    // 5 staggered firework shell bursts + high-frequency gold crackle grains across 2.2s
-    const burstOffsets = [0.18, 0.52, 0.92, 1.35, 1.78];
-    burstOffsets.forEach((offset) => {
-      const t = now + offset;
-      // Mortar thump
-      const thump = ctx.createOscillator();
-      thump.type = 'sine';
-      thump.frequency.setValueAtTime(150, t);
-      thump.frequency.exponentialRampToValueAtTime(42, t + 0.16);
-      const tg = ctx.createGain();
-      tg.gain.setValueAtTime(0.26 * volume, t);
-      tg.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-      thump.connect(tg).connect(ctx.destination);
-      thump.start(t);
-      thump.stop(t + 0.2);
-
-      // Firework shell sizzle burst
-      const src = ctx.createBufferSource();
-      src.buffer = this.noiseBuf!;
-      const bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.Q.value = 0.9;
-      bp.frequency.setValueAtTime(2600, t);
-      bp.frequency.exponentialRampToValueAtTime(900, t + 0.42);
-      const sg = ctx.createGain();
-      sg.gain.setValueAtTime(0.22 * volume, t + 0.01);
-      sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.46);
-      src.connect(bp).connect(sg).connect(ctx.destination);
-      src.start(t);
-      src.stop(t + 0.48);
-    });
+    this.stopDrumroll();
+    this.triggerDuck(0.12, 5400);
+    this.playBuffer('champion_fireworks_cheer', volume, 1.5, 1.0);
   }
 
-  /** Subtle digital telemetry pulse during live ranking race (0% -> 100%) */
-  playRaceCountPulse(pct: number, volume = 0.75) {
-    if (volume <= 0) return;
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(1150 + pct * 6.5, now);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.045 * volume, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.024);
-    osc.connect(g).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.028);
-  }
-
-  /** Sleek upward swoosh-ping when ranking bars swap positions during live race */
+  /** Live ranking race lead-swap overtake: crisp fast card snap */
   playRankOvertake(volume = 0.75) {
     if (volume <= 0) return;
     const nowMs = performance.now();
-    if (nowMs - this.lastOvertakeMs < 460) return; // Prevent overlap spam
+    if (nowMs - this.lastOvertakeMs < 480) return;
     this.lastOvertakeMs = nowMs;
-
-    const ctx = this.ensureCtx();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(520, now);
-    osc.frequency.exponentialRampToValueAtTime(1180, now + 0.11);
-
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.13 * volume, now + 0.025);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
-
-    osc.connect(g).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.18);
+    this.triggerDuck(0.45, 250);
+    this.playBuffer('card_flip', volume, 1.3, 1.18);
   }
 }
 
-export const broadcastSfx = new BroadcastSoundEngine();
+export const broadcastSfx = new RealBroadcastSoundEngine();

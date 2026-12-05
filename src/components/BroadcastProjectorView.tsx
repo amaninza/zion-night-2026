@@ -457,36 +457,39 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   const [rollingMottoIdx, setRollingMottoIdx] = useState(0);
 
   useEffect(() => {
-    if (currentCue.type !== 'AWARD_WINNER') return;
+    if (currentCue.type !== 'AWARD_WINNER') {
+      broadcastSfx.stopDrumroll();
+      return;
+    }
     const target = topWinners[currentCue.winnerIdx];
     if (!target) return;
 
     setDrawPhase('ROLLING');
+    broadcastSfx.startSlotDrumroll(sfxVolRef.current);
     let ticks = 0;
     let explosionTimeout = 0;
 
     const interval = window.setInterval(() => {
       ticks++;
       setRollingMottoIdx((prev) => (prev + 1) % Math.max(1, rankedEntries.length));
-      broadcastSfx.playSlotTick(ticks, 24, sfxVolRef.current);
       if (ticks >= 24) {
         window.clearInterval(interval);
         if (target.rank === 1) {
           setDrawPhase('CHAMPION_EXPLOSION');
-          broadcastSfx.playChampionExplosion(sfxVolRef.current);
+          broadcastSfx.playChampionFireworksAndCheer(sfxVolRef.current);
           explosionTimeout = window.setTimeout(() => {
             setDrawPhase('REVEALED');
-            broadcastSfx.playWinnerReveal(sfxVolRef.current, true);
           }, 2500);
         } else {
           setDrawPhase('REVEALED');
-          broadcastSfx.playWinnerReveal(sfxVolRef.current, false);
+          broadcastSfx.playWinnerApplause(sfxVolRef.current);
         }
       }
     }, 85);
 
     return () => {
       window.clearInterval(interval);
+      broadcastSfx.stopDrumroll();
       if (explosionTimeout) window.clearTimeout(explosionTimeout);
     };
   }, [currentCue, topWinners, rankedEntries.length]);
@@ -499,7 +502,11 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       if (currentCue.type === 'RACE_STANDBY') setCountingPct(0);
       if (currentCue.type === 'RACE_SPOTLIGHT') {
         setCountingPct(100);
-        broadcastSfx.playWinnerReveal(sfxVolRef.current * 0.85, currentCue.spotIdx === 0);
+        if (currentCue.spotIdx === 0) {
+          broadcastSfx.playChampionFireworksAndCheer(sfxVolRef.current);
+        } else {
+          broadcastSfx.playWinnerApplause(sfxVolRef.current);
+        }
       }
       if (currentCue.type === 'GRAND_ENDING') {
         broadcastSfx.playLanternArrival(sfxVolRef.current);
@@ -508,16 +515,12 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     }
 
     setCountingPct(0);
-    let step = 0;
     const timer = window.setInterval(() => {
-      step++;
       setCountingPct((prev) => {
         const next = Math.min(100, Number((prev + 1.25).toFixed(2)));
         if (next >= 100) {
           window.clearInterval(timer);
-          broadcastSfx.playWinnerReveal(sfxVolRef.current, true);
-        } else if (step % 2 === 0) {
-          broadcastSfx.playRaceCountPulse(next, sfxVolRef.current);
+          broadcastSfx.playChampionFireworksAndCheer(sfxVolRef.current);
         }
         return next;
       });
@@ -599,6 +602,9 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   // ===========================================================================
   const bgmMainRef = useRef<HTMLAudioElement | null>(null);
   const bgmAwardRef = useRef<HTMLAudioElement | null>(null);
+  const bgmDuckFactorRef = useRef<number>(1.0);
+  const cueTypeRef = useRef<CueItem['type']>(currentCue.type);
+  cueTypeRef.current = currentCue.type;
   const prevTrackKindRef = useRef<'RUN_TOGETHER' | 'AWARD_CINEMATIC' | null>(null);
 
   const targetTrackKind: 'RUN_TOGETHER' | 'AWARD_CINEMATIC' = useMemo(() => {
@@ -618,37 +624,53 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       ? '🎵 함께 달려간다 (반복 BGM)'
       : '🎬 시작전 Cinematic (시상 반복 BGM)';
 
-  // Initialize audio instances ONLY inside BroadcastProjectorView (zero bandwidth used on phones!)
+  const applyLiveBgmVolumes = useCallback(() => {
+    const mainAudio = bgmMainRef.current;
+    const awardAudio = bgmAwardRef.current;
+    if (!mainAudio || !awardAudio) return;
+
+    const effectiveVol = sfxVolRef.current;
+    const duck = bgmDuckFactorRef.current;
+    mainAudio.volume = Math.max(0, Math.min(1, effectiveVol * 0.85 * duck));
+    const awardBase = cueTypeRef.current === 'AWARD_INTRO_VIDEO' ? 0.95 : 0.68;
+    awardAudio.volume = Math.max(0, Math.min(1, effectiveVol * awardBase * duck));
+  }, []);
+
+  // Initialize & pre-load BGM + Real Recorded SFX ONLY inside BroadcastProjectorView!
   useEffect(() => {
     const mainAudio = new Audio('./audio/bgm_run_together.mp3');
     mainAudio.loop = true;
     mainAudio.preload = 'auto';
+    mainAudio.load();
 
     const awardAudio = new Audio('./audio/bgm_award_cinematic.mp3');
     awardAudio.loop = true;
     awardAudio.preload = 'auto';
+    awardAudio.load(); // Pre-buffer trimmed track so Cue 4 hits immediately at 0.00s!
 
     bgmMainRef.current = mainAudio;
     bgmAwardRef.current = awardAudio;
 
+    broadcastSfx.preloadAll((duckFactor) => {
+      bgmDuckFactorRef.current = duckFactor;
+      applyLiveBgmVolumes();
+    });
+
     return () => {
+      broadcastSfx.dispose();
       [mainAudio, awardAudio].forEach((a) => {
         a.pause();
         a.src = '';
       });
     };
-  }, []);
+  }, [applyLiveBgmVolumes]);
 
   const syncActiveBgmPlayback = useCallback(() => {
     const mainAudio = bgmMainRef.current;
     const awardAudio = bgmAwardRef.current;
     if (!mainAudio || !awardAudio) return;
 
-    const effectiveVol = bgmMuted ? 0 : bgmVolume;
-    mainAudio.volume = effectiveVol * 0.85;
-    // Full cinematic presence on 10s Opening Video, balanced speaker-friendly bed during award calls
-    awardAudio.volume =
-      currentCue.type === 'AWARD_INTRO_VIDEO' ? effectiveVol * 0.92 : effectiveVol * 0.7;
+    applyLiveBgmVolumes();
 
     if (bgmMuted) {
       mainAudio.pause();
@@ -670,17 +692,17 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     } else {
       mainAudio.pause();
       if (trackChanged) {
-        awardAudio.currentTime = 0; // Start '시작전 Cinematic' from 0:00 entering Award Intro, then loop continuously!
+        awardAudio.currentTime = 0; // Trimmed '시작전 Cinematic' starts immediately on beat 1 at 0.00s!
       }
       if (awardAudio.paused) {
         awardAudio.play().catch(() => {});
       }
     }
-  }, [targetTrackKind, currentCue.type, bgmMuted, bgmVolume]);
+  }, [targetTrackKind, currentCue.type, bgmMuted, applyLiveBgmVolumes]);
 
   useEffect(() => {
     syncActiveBgmPlayback();
-  }, [syncActiveBgmPlayback]);
+  }, [syncActiveBgmPlayback, bgmVolume]);
 
   // Unlock browser autoplay seamlessly on first click or keydown if needed
   useEffect(() => {
@@ -907,8 +929,8 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* CUE 1: PRE-OPEN WAITING SCREEN (18:00 이전 프로젝터 대기화면 + 현재시각) */}
       {/* ===================================================================== */}
       {currentCue.type === 'PRE_OPEN_WAITING' && (
-        <section className="flex-1 zion-night-canvas relative flex flex-col justify-between items-center px-8 sm:px-14 lg:px-52 xl:px-64 py-8 pb-14 overflow-hidden text-center">
-          <div className="max-w-4xl 2xl:max-w-5xl w-full mx-auto my-auto space-y-6 relative z-20">
+        <section className="flex-1 zion-night-canvas relative flex flex-col justify-between items-center px-8 sm:px-14 lg:px-[28dvh] xl:px-[35dvh] pt-8 pb-16 overflow-hidden text-center">
+          <div className="max-w-4xl 2xl:max-w-[1020px] w-full mx-auto my-auto space-y-6 relative z-20">
             <div className="space-y-3">
               <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-sm sm:text-lg font-black tracking-wider">
                 <Clock className="w-4 h-4 sm:w-5 sm:h-5" />
@@ -993,24 +1015,24 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             src={CHEONGRANGI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden lg:block pointer-events-none absolute -bottom-4 left-4 xl:left-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 mascot-bob"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 -left-4 xl:-left-2 h-[42dvh] xl:h-[50dvh] min-h-[300px] max-h-[600px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden lg:block pointer-events-none absolute -bottom-4 right-4 xl:right-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 mascot-bob"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 -right-4 xl:-right-2 h-[42dvh] xl:h-[50dvh] min-h-[300px] max-h-[600px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
             style={{ animationDelay: '1.1s' }}
           />
         </section>
       )}
 
       {/* ===================================================================== */}
-      {/* CUE 2: OPENING WALLPAPER + QR (Pulled inward so mascots NEVER cover!) */}
+      {/* CUE 2: OPENING WALLPAPER + QR (Large left/right mascots + safe center!) */}
       {/* ===================================================================== */}
       {currentCue.type === 'OPENING_WALLPAPER' && (
-        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-52 xl:px-64 py-10 pb-16 overflow-hidden">
-          <div className="max-w-4xl xl:max-w-[1040px] 2xl:max-w-[1120px] mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-center relative z-20">
+        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-[28dvh] xl:px-[35dvh] pt-8 pb-20 xl:pb-28 overflow-hidden">
+          <div className="max-w-4xl xl:max-w-[1000px] 2xl:max-w-[1080px] mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-center relative z-20">
             <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
               <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-sm sm:text-base font-black tracking-wide">
                 <Sparkles className="w-4 h-4" />
@@ -1070,13 +1092,13 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             src={CHEONGRANGI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden lg:block pointer-events-none absolute -bottom-4 left-4 xl:left-6 h-56 xl:h-68 w-auto opacity-95 drop-shadow-2xl z-10 mascot-bob"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 -left-4 xl:-left-2 h-[40dvh] xl:h-[48dvh] min-h-[290px] max-h-[580px] w-auto opacity-95 drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden lg:block pointer-events-none absolute -bottom-4 right-4 xl:right-6 h-56 xl:h-68 w-auto opacity-95 drop-shadow-2xl z-10 mascot-bob"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 -right-4 xl:-right-2 h-[40dvh] xl:h-[48dvh] min-h-[290px] max-h-[580px] w-auto opacity-95 drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
             style={{ animationDelay: '1.1s' }}
           />
         </section>
@@ -1197,7 +1219,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* CUE 5 & 6..N: OFFICIAL MOTTO REVEAL & HANDS-FREE WINNER DRAWS         */}
       {/* ===================================================================== */}
       {(currentCue.type === 'AWARD_STANDBY' || currentCue.type === 'AWARD_WINNER') && (
-        <section className="flex-1 zion-night-canvas relative flex flex-col justify-center px-6 sm:px-12 lg:px-52 xl:px-64 py-8 pb-14 overflow-hidden">
+        <section className="flex-1 zion-night-canvas relative flex flex-col justify-center px-6 sm:px-12 lg:px-[27dvh] xl:px-[34dvh] pt-8 pb-16 overflow-hidden">
           {/* FULL-SCREEN 1ST PLACE GOLDEN SUPERNOVA EXPLOSION! */}
           {currentCue.type === 'AWARD_WINNER' && drawPhase === 'CHAMPION_EXPLOSION' && (
             <div className="absolute inset-0 z-30 bg-[#01112e]/95 flex flex-col items-center justify-center text-center p-8 overflow-hidden">
@@ -1327,7 +1349,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             src={CHEONGRANGI_AWARD_SRC}
             alt=""
             aria-hidden="true"
-            className={`hidden lg:block pointer-events-none absolute -bottom-4 left-4 xl:left-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 ${
+            className={`hidden lg:block pointer-events-none absolute -bottom-6 -left-4 xl:-left-2 h-[38dvh] xl:h-[45dvh] min-h-[270px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 ${
               currentCue.type === 'AWARD_WINNER' && drawPhase === 'ROLLING'
                 ? 'animate-bounce'
                 : 'mascot-bob'
@@ -1337,7 +1359,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             src={CHEONGSUNI_SRC}
             alt=""
             aria-hidden="true"
-            className={`hidden lg:block pointer-events-none absolute -bottom-4 right-4 xl:right-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 ${
+            className={`hidden lg:block pointer-events-none absolute -bottom-6 -right-4 xl:-right-2 h-[38dvh] xl:h-[45dvh] min-h-[270px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 ${
               currentCue.type === 'AWARD_WINNER' && drawPhase === 'ROLLING'
                 ? 'animate-bounce'
                 : 'mascot-bob'
@@ -1350,7 +1372,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* CUE: SECRET SURPRISE RANKING RACE STANDBY                             */}
       {/* ===================================================================== */}
       {currentCue.type === 'RACE_STANDBY' && (
-        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-52 xl:px-64 py-12 pb-16 text-center overflow-hidden">
+        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-[27dvh] xl:px-[34dvh] pt-10 pb-20 text-center overflow-hidden">
           <div className="max-w-4xl mx-auto space-y-6 relative z-20">
             <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-rose-600 text-white text-base sm:text-xl font-black tracking-wider shadow-xl">
               <Sparkles className="w-5 h-5" /> SURPRISE SPECIAL AWARD
@@ -1368,13 +1390,13 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             src={CHEONGRANGI_AWARD_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden lg:block pointer-events-none absolute -bottom-4 left-4 xl:left-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 mascot-bob"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 -left-4 xl:-left-2 h-[38dvh] xl:h-[45dvh] min-h-[270px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden lg:block pointer-events-none absolute -bottom-4 right-4 xl:right-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 mascot-bob"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 -right-4 xl:-right-2 h-[38dvh] xl:h-[45dvh] min-h-[270px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
             style={{ animationDelay: '1.1s' }}
           />
         </section>
@@ -1521,8 +1543,8 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {currentCue.type === 'RACE_SPOTLIGHT' && finalRaceStandings[currentCue.spotIdx] && (() => {
         const entry = finalRaceStandings[currentCue.spotIdx];
         return (
-          <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-52 xl:px-64 py-10 pb-14 overflow-hidden">
-            <div className="max-w-4xl 2xl:max-w-5xl w-full brand-royal-hero rounded-[3rem] p-10 sm:p-16 text-center relative overflow-hidden space-y-8 z-20">
+          <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-[27dvh] xl:px-[34dvh] pt-8 pb-16 overflow-hidden">
+            <div className="max-w-4xl 2xl:max-w-[1000px] w-full brand-royal-hero rounded-[3rem] p-10 sm:p-16 text-center relative overflow-hidden space-y-8 z-20">
               <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-base sm:text-xl font-black">
                 <Award className="w-5 h-5" /> 화제 · 센스 표어 특별상 TOP {currentCue.spotIdx + 1}
               </span>
@@ -1550,13 +1572,13 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               src={CHEONGRANGI_AWARD_SRC}
               alt=""
               aria-hidden="true"
-              className="hidden lg:block pointer-events-none absolute -bottom-4 left-4 xl:left-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 mascot-bob"
+              className="hidden lg:block pointer-events-none absolute -bottom-6 -left-4 xl:-left-2 h-[38dvh] xl:h-[45dvh] min-h-[270px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
             />
             <img
               src={CHEONGSUNI_SRC}
               alt=""
               aria-hidden="true"
-              className="hidden lg:block pointer-events-none absolute -bottom-4 right-4 xl:right-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 mascot-bob"
+              className="hidden lg:block pointer-events-none absolute -bottom-6 -right-4 xl:-right-2 h-[38dvh] xl:h-[45dvh] min-h-[270px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
               style={{ animationDelay: '1.1s' }}
             />
           </section>
@@ -1567,7 +1589,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* FINAL CUE: OFFICIAL MOTTO GRAND ENDING SCREEN (표어 입력 엔딩 화면!)   */}
       {/* ===================================================================== */}
       {currentCue.type === 'GRAND_ENDING' && (
-        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-52 xl:px-64 py-10 pb-14 overflow-hidden text-center">
+        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-[28dvh] xl:px-[35dvh] pt-8 pb-20 xl:pb-24 overflow-hidden text-center">
           {/* Warm Golden Radial Aura */}
           <div
             aria-hidden="true"
@@ -1578,7 +1600,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             }}
           />
 
-          <div className="max-w-4xl 2xl:max-w-5xl w-full relative z-20 space-y-7">
+          <div className="max-w-4xl 2xl:max-w-[1020px] w-full relative z-20 space-y-7">
             <div className="space-y-3">
               <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-sm sm:text-xl font-black tracking-[0.2em] shadow-xl">
                 <Sparkles className="w-5 h-5" />
@@ -1613,13 +1635,13 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             src={CHEONGRANGI_AWARD_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden lg:block pointer-events-none absolute -bottom-4 left-4 xl:left-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 mascot-bob"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 -left-4 xl:-left-2 h-[42dvh] xl:h-[50dvh] min-h-[300px] max-h-[600px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden lg:block pointer-events-none absolute -bottom-4 right-4 xl:right-6 h-56 xl:h-68 w-auto drop-shadow-2xl z-10 mascot-bob"
+            className="hidden lg:block pointer-events-none absolute -bottom-6 -right-4 xl:-right-2 h-[42dvh] xl:h-[50dvh] min-h-[300px] max-h-[600px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
             style={{ animationDelay: '1.2s' }}
           />
         </section>

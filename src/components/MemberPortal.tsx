@@ -179,8 +179,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   // ---------------------------------------------------------------------------
   if (phase === 'BEFORE_OPEN') {
     return (
-      <div className="max-w-3xl mx-auto py-6 sm:py-10 px-4">
-        <div className="brand-royal-hero rounded-[2.25rem] relative overflow-hidden text-white pt-9 pb-36 sm:pb-44 px-6 sm:px-12 text-center">
+      <div className="max-w-4xl mx-auto py-6 sm:py-10 px-4">
+        <div className="brand-royal-hero rounded-[2.25rem] relative overflow-hidden text-white pt-9 pb-40 sm:pb-52 md:pb-56 px-6 sm:px-14 text-center">
           <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full brand-gold-badge font-extrabold text-xs sm:text-sm mb-5">
             <Clock className="w-4 h-4" aria-hidden="true" />
             COMING SOON · 12.31 PM 06:00
@@ -250,13 +250,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             src={CHEONGRANGI_SRC}
             alt="청랑이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -left-5 sm:-left-3 h-30 sm:h-48 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -left-5 sm:-left-3 h-34 sm:h-52 md:h-64 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt="청순이"
             draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -right-5 sm:-right-3 h-30 sm:h-48 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+            className="pointer-events-none select-none absolute -bottom-3 -right-5 sm:-right-3 h-34 sm:h-52 md:h-64 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
         </div>
       </div>
