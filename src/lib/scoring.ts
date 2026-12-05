@@ -1,7 +1,9 @@
 import type { ParticipantRecord, RankedMottoEntry, ScoreBreakdown } from './types';
 
-const YEAR_PREFIX_REGEX =
-  /^\s*(?:신천지\s*)?(?:신\s*\d{1,3}\s*년|20\d{2}\s*년)\s*(?:표어(?:는|란)?\s*)?[:\-~]?\s*/i;
+const EXPLICIT_YEAR_HEAD_REGEX =
+  /^\s*(?:신천지\s*)?(?:신\s*\d{1,3}\s*년도?|20\d{2}\s*년도?)\s*(?:표어(?:는|란)?\s*)?[:\-~]?\s*/i;
+
+const EXPLICIT_MOTTO_LABEL_REGEX = /^\s*(?:새해\s*)?표어(?:는|란)?\s*[:\-~]\s*/i;
 
 const PARTICLES = [
   '으로부터',
@@ -40,13 +42,16 @@ const PARTICLES = [
 ];
 
 export function hasYearPrefix(raw: string): boolean {
-  return YEAR_PREFIX_REGEX.test(raw);
+  const unquoted = raw.replace(/^['"“”‘’\s]+|['"“”‘’\s]+$/g, '');
+  return EXPLICIT_YEAR_HEAD_REGEX.test(unquoted) || EXPLICIT_MOTTO_LABEL_REGEX.test(unquoted);
 }
 
 export function stripYearPrefix(raw: string): string {
   return raw
-    .replace(/^['"“”‘’\s]+|['"“”‘’\s]+$/g, '')
-    .replace(YEAR_PREFIX_REGEX, '')
+    .replace(/^['"“”‘’!?.~…\s]+|['"“”‘’!?.~…\s]+$/g, '')
+    .replace(EXPLICIT_YEAR_HEAD_REGEX, '')
+    .replace(EXPLICIT_MOTTO_LABEL_REGEX, '')
+    .replace(/^['"“”‘’!?.~…\s]+|['"“”‘’!?.~…\s]+$/g, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -136,7 +141,7 @@ function lcsLength(a: string, b: string): number {
 }
 
 function extractBoundaryMap(text: string): { chars: string; spaceAfter: boolean[] } {
-  const norm = stripYearPrefix(text);
+  const norm = cleanPunctuation(stripYearPrefix(text));
   const chars: string[] = [];
   const spaceAfter: boolean[] = [];
 

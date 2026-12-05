@@ -255,10 +255,6 @@ dialog::backdrop {
   }
 }
 
-.lantern-float {
-  animation: floatLantern 5.5s ease-in-out infinite;
-}
-
 @keyframes gentleMascotBob {
   0%, 100% {
     transform: translateY(0px);
@@ -269,12 +265,42 @@ dialog::backdrop {
 }
 
 .mascot-bob {
-  animation: gentleMascotBob 4s ease-in-out infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: gentleMascotBob 4s ease-in-out infinite;
+  }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lantern-float,
-  .mascot-bob {
-    animation: none;
+.lantern-float {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: floatLantern 5.5s ease-in-out infinite;
   }
+}
+
+/* Seamless GPU-composited leftward marquee for Projector Lantern Wall */
+@keyframes lanternStreamLeft {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.lantern-marquee-mask {
+  mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 96%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 4%, #000 96%, transparent 100%);
+}
+
+.lantern-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: lanternStreamLeft var(--marquee-duration, 56s) linear infinite;
+  @media (prefers-reduced-motion: reduce) {
+    animation-duration: 180s;
+  }
+}
+
+.lantern-marquee-track[data-paused="true"] {
+  animation-play-state: paused;
 }

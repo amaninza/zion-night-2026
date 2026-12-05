@@ -86,6 +86,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [draftAnswer, setDraftAnswer] = useState(config.officialMottoAnswer);
   const [announceSavedMsg, setAnnounceSavedMsg] = useState<string | null>(null);
 
+  React.useEffect(() => {
+    setDraftAnswer(config.officialMottoAnswer);
+  }, [config.officialMottoAnswer]);
+
   const previewRanked = useMemo(
     () => computeRankedMottos(participants, draftAnswer),
     [participants, draftAnswer]

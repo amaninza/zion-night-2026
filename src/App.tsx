@@ -31,10 +31,10 @@ import type {
 } from './lib/types';
 
 const STORAGE_KEYS = {
-  PARTICIPANTS: 'zion_night_2026_participants_v3',
+  PARTICIPANTS: 'zion_night_2026_participants_v4',
   CONFIG: 'zion_night_2026_config_v4',
-  DEVICE_LOCK: 'zion_night_2026_device_lock_v3',
-  DISPUTES: 'zion_night_2026_disputes_v3',
+  DEVICE_LOCK: 'zion_night_2026_device_lock_v4',
+  DISPUTES: 'zion_night_2026_disputes_v4',
 };
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -536,9 +536,9 @@ export function App() {
                       type="button"
                       onClick={() => setDemoBarCollapsed(true)}
                       aria-label="시연 상단바 접기"
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-blue-200 cursor-pointer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-blue-200 cursor-pointer whitespace-nowrap"
                     >
-                      <ChevronUp className="w-3.5 h-3.5" />
+                      <ChevronUp className="w-3.5 h-3.5 shrink-0" />
                       바 숨기기
                     </button>
                   </div>
@@ -553,7 +553,7 @@ export function App() {
           <div
             role="status"
             aria-live="polite"
-            className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-stone-900 text-amber-200 px-5 py-3 rounded-2xl shadow-2xl border border-amber-400/50 text-xs sm:text-sm font-extrabold max-w-[92vw] text-center"
+            className="pointer-events-none fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 bg-stone-900/95 text-amber-200 px-5 py-3 rounded-2xl shadow-2xl border border-amber-400/50 text-xs sm:text-sm font-extrabold max-w-[92vw] text-center"
           >
             ✨ {toastMsg}
           </div>
@@ -576,6 +576,7 @@ export function App() {
               participants={participants}
               rankedEntries={rankedEntries}
               joinUrl={currentUrl}
+              isSampleMode={config.mode === 'SAMPLE'}
               isLiveAutoSchedule={config.phaseMode === 'AUTO'}
               effectivePhase={effectivePhase}
               onExit={() => setScenarioScreen('LAUNCHER')}
@@ -652,7 +653,11 @@ export function App() {
 
       {/* Subtle Bottom Footer with Hidden Role Entry (A5 확정 사항 반영) */}
       {scenarioScreen === 'APP' && roleView === 'MEMBER' && (
-        <footer className="py-6 px-4 text-center text-xs text-stone-400 space-y-2 mt-8">
+        <footer
+          className={`pt-6 px-4 text-center text-xs text-stone-400 space-y-2 mt-8 ${
+            effectivePhase === 'ANNOUNCED' && currentUser ? 'pb-28' : 'pb-6'
+          }`}
+        >
           <p>신 43년 거제교회 시온의 밤 · 성도 소통 공간</p>
           <div className="flex items-center justify-center gap-3">
             <button

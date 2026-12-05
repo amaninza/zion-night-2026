@@ -92,14 +92,19 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
   yearLabel = '신 44년',
   onGoToWriteMotto,
 }) => {
+  const defaultCanvasScale = () =>
+    typeof window !== 'undefined' && window.innerWidth < 640 ? 0.43 : 0.68;
+
   const [viewMode, setViewMode] = useState<'CANVAS' | 'GRID'>('CANVAS');
   const [deptFilter, setDeptFilter] = useState<'ALL' | Department>('ALL');
 
-  const [scale, setScale] = useState(0.7);
+  const [scale, setScale] = useState<number>(defaultCanvasScale);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [highlightMine, setHighlightMine] = useState(false);
 
   const viewportRef = useRef<HTMLDivElement>(null);
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchRef = useRef<{ initialDist: number; initialScale: number } | null>(null);
   const dragRef = useRef<{
     dragging: boolean;
     startX: number;
@@ -184,24 +189,57 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
   };
 
   const handleResetView = () => {
-    setScale(0.68);
+    setScale(defaultCanvasScale());
     setOffset({ x: 0, y: 0 });
+  };
+
+  const getTwoPointerDistance = () => {
+    const pts = Array.from(activePointersRef.current.values());
+    if (pts.length < 2) return 0;
+    return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).closest('button')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      dragging: true,
-      startX: e.clientX,
-      startY: e.clientY,
-      origX: offset.x,
-      origY: offset.y,
-    };
+    activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (activePointersRef.current.size === 2) {
+      dragRef.current.dragging = false;
+      const dist = getTwoPointerDistance();
+      if (dist > 8) {
+        pinchRef.current = { initialDist: dist, initialScale: scale };
+      }
+      return;
+    }
+
+    if (activePointersRef.current.size === 1) {
+      dragRef.current = {
+        dragging: true,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: offset.x,
+        origY: offset.y,
+      };
+    }
   };
 
   const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.dragging) return;
+    if (activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+
+    if (activePointersRef.current.size === 2 && pinchRef.current) {
+      const dist = getTwoPointerDistance();
+      if (dist > 8) {
+        const ratio = dist / pinchRef.current.initialDist;
+        const nextScale = Math.min(1.6, Math.max(0.28, Number((pinchRef.current.initialScale * ratio).toFixed(2))));
+        setScale(nextScale);
+      }
+      return;
+    }
+
+    if (!dragRef.current.dragging || activePointersRef.current.size !== 1) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
     setOffset({
@@ -210,8 +248,23 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
     });
   };
 
-  const onPointerUp = () => {
-    dragRef.current.dragging = false;
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    activePointersRef.current.delete(e.pointerId);
+    if (activePointersRef.current.size < 2) {
+      pinchRef.current = null;
+    }
+    if (activePointersRef.current.size === 0) {
+      dragRef.current.dragging = false;
+    } else if (activePointersRef.current.size === 1) {
+      const remaining = Array.from(activePointersRef.current.values())[0];
+      dragRef.current = {
+        dragging: true,
+        startX: remaining.x,
+        startY: remaining.y,
+        origX: offset.x,
+        origY: offset.y,
+      };
+    }
   };
 
   const onWheel = (e: React.WheelEvent<HTMLDivElement>) => {
@@ -466,8 +519,8 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
             </button>
           </div>
 
-          <div className="absolute top-3.5 left-3.5 bg-[#011638]/80 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-100 border border-white/15 pointer-events-none">
-            👆 드래그하여 밤하늘 등불을 둘러보세요
+          <div className="hidden sm:block absolute bottom-3.5 left-3.5 bg-[#011638]/80 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-100 border border-white/15 pointer-events-none">
+            👆 드래그 · 두 손가락 확대로 밤하늘 등불을 둘러보세요
           </div>
         </div>
       ) : (

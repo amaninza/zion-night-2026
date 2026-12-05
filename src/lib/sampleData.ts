@@ -34,7 +34,7 @@ const RAW_SEEDS: RawSeedItem[] = [
     minutesOffset: 15,
     msg: '서로 기도해주고 보듬어주셔서 큰 힘을 얻은 감사한 한 해였어요.',
     featured: true,
-    motto: '사명완수의 해',
+    motto: '사명 완수의해',
     likes: 11,
   },
   {
@@ -401,7 +401,8 @@ const RAW_SEEDS: RawSeedItem[] = [
 ];
 
 export function createInitialSampleParticipants(): ParticipantRecord[] {
-  const baseTime = new Date('2026-12-31T18:00:00+09:00').getTime();
+  // Anchor sample timestamps ~3.5 hours in the past so any live demo submission is always #1 newest!
+  const baseTime = Date.now() - 210 * 60_000;
 
   return RAW_SEEDS.map((seed, index) => {
     const id = makeParticipantId(seed.name, seed.last4);

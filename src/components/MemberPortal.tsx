@@ -140,6 +140,20 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [closedTab, setClosedTab] = useState<ClosedTab>('RANKING');
 
   React.useEffect(() => {
+    setOpenView('HUB');
+    setMsgText('');
+    setMottoText('');
+    setStyleIdx(0);
+    setMsgError(null);
+    setMottoError(null);
+    setConfirmMsgOpen(false);
+    setConfirmMottoOpen(false);
+    setDisputeSent(false);
+  }, [currentUser?.id]);
+
+  React.useEffect(() => {
+    setLoginError(null);
+    setBlockedReason(null);
     if (phase === 'ANNOUNCED') {
       setClosedTab('RANKING');
     } else if (phase === 'CLOSED_WAITING') {
@@ -227,8 +241,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           </div>
 
           {/* Center gap between Cheongrangi & Cheongsuni: '조금만 기다려 주세요!' + Live Current Time below! */}
-          <div className="relative z-20 mt-9 sm:mt-12 px-10 sm:px-24 flex flex-col items-center gap-2.5">
-            <p className="font-jua text-[clamp(1.3rem,0.9rem+2vw,2.25rem)] text-gold-gradient whitespace-nowrap drop-shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
+          <div className="relative z-20 mt-7 sm:mt-11 px-2 sm:px-20 flex flex-col items-center gap-2">
+            <p className="font-jua text-[clamp(1.2rem,0.85rem+2vw,2.25rem)] text-gold-gradient whitespace-nowrap drop-shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
               조금만 기다려{'\u00A0'}주세요!{'\u00A0'}✨
             </p>
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#011333]/85 border border-[#fde9a7]/45 shadow-lg">

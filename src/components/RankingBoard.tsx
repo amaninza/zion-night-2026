@@ -234,31 +234,26 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
                   : 'bento-card'
               }`}
             >
-              <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
-                <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center justify-between gap-2 flex-nowrap">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                   <div
-                    className={`px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm shrink-0 text-center min-w-[4rem] ${medalStyle}`}
+                    className={`px-2.5 sm:px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm shrink-0 text-center min-w-[3.5rem] sm:min-w-[4rem] ${medalStyle}`}
                   >
                     {entry.isTied ? `공동 ${entry.rank}위` : `${entry.rank}위`}
                   </div>
 
-                  <div className="flex items-center gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0">
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${deptStyle.bg} ${deptStyle.text} ${deptStyle.border}`}
+                      className={`px-2 sm:px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-extrabold border whitespace-nowrap ${deptStyle.bg} ${deptStyle.text} ${deptStyle.border}`}
                     >
                       {entry.department}
                     </span>
-                    <span className="font-extrabold text-base text-[#0b1933]">
+                    <span className="font-extrabold text-sm sm:text-base text-[#0b1933] whitespace-nowrap">
                       {entry.name}
                     </span>
                     {isMine && (
                       <span className="px-2 py-0.5 rounded-full bg-[#03317b] text-[#fde9a7] text-[11px] font-extrabold">
                         MY
-                      </span>
-                    )}
-                    {entry.specialAwarded && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-purple-700 text-white text-xs font-extrabold">
-                        🏅 특별상
                       </span>
                     )}
                   </div>
@@ -334,7 +329,7 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
                     <div className="text-[11px] text-[#fde9a7] font-bold truncate">
                       {myRankEntry.department} · {myRankEntry.name}
                     </div>
-                    <div className="font-jua text-base sm:text-xl text-white truncate">
+                    <div className="font-jua text-sm sm:text-xl text-white leading-snug line-clamp-2">
                       “{myRankEntry.mottoText}”
                     </div>
                   </div>
