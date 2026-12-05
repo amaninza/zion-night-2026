@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { CHEONGRANGI_SRC } from '../lib/mascots';
+import { CHEONGSUNI_PEEK_SRC } from '../lib/mascots';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -22,7 +22,7 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   previewLabel,
   previewContent,
   subNotice,
-  confirmLabel = '네, 최종 확정합니다 (수정 불가)',
+  confirmLabel = '네, 최종 확정합니다',
   cancelLabel = '다시 수정하기',
   onConfirm,
   onCancel,
@@ -62,61 +62,63 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 
   return (
     <dialog ref={dialogRef} aria-labelledby={titleId} aria-describedby={descId}>
-      <div className="bg-white rounded-3xl shadow-2xl border-2 border-[#e2b040] overflow-hidden text-slate-900">
-        <div className="brand-royal-hero px-6 py-5 flex items-center gap-3.5 text-white border-0 border-b-2 border-[#e2b040]/60">
+      <div className="pt-14 px-1">
+        {/* 2D Peeking Cheongsuni resting her paws right over the modal top edge! */}
+        <div className="relative bg-white rounded-[1.75rem] shadow-2xl border border-[#e5b446]/60 text-slate-900">
           <img
-            src={CHEONGRANGI_SRC}
+            src={CHEONGSUNI_PEEK_SRC}
             alt=""
             aria-hidden="true"
-            className="w-12 h-auto shrink-0 drop-shadow-[0_4px_10px_rgba(0,0,0,0.4)]"
+            className="pointer-events-none select-none absolute -top-14 left-1/2 -translate-x-1/2 h-20 w-auto drop-shadow-[0_6px_12px_rgba(3,49,123,0.22)] z-20"
           />
-          <div>
-            <div className="inline-flex items-center gap-1 text-[11px] font-extrabold text-[#fbe8a6] mb-0.5">
-              <AlertTriangle className="w-3.5 h-3.5" aria-hidden="true" />
-              최종 제출 확인
-            </div>
+
+          <div className="brand-royal-hero rounded-t-[1.7rem] pt-7 pb-5 px-6 text-center text-white border-0">
+            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full brand-gold-badge text-[11px] font-extrabold mb-2">
+              <AlertTriangle className="w-3 h-3" aria-hidden="true" />
+              수정 불가 최종 확인
+            </span>
             <h1 id={titleId} className="text-lg sm:text-xl font-extrabold text-white">
               {title}
             </h1>
-            <p id={descId} className="text-xs sm:text-sm text-blue-100/90 mt-1 font-medium leading-relaxed">
+            <p id={descId} className="text-xs sm:text-sm text-blue-100/90 mt-1.5 leading-relaxed">
               {warningText}
             </p>
           </div>
-        </div>
 
-        <div className="p-6 space-y-4">
-          <div>
-            <span className="text-xs font-extrabold uppercase tracking-wider text-[#03317b] block mb-2">
-              {previewLabel}
-            </span>
-            <div className="rounded-2xl bg-[#f4f7fc] border border-[#03317b]/20 p-4">
-              {previewContent}
+          <div className="p-6 space-y-4">
+            <div>
+              <span className="text-xs font-extrabold text-[#03317b] block mb-2">
+                {previewLabel}
+              </span>
+              <div className="rounded-2xl bg-[#f3f6fb] border border-[#03317b]/12 p-4">
+                {previewContent}
+              </div>
             </div>
+
+            {subNotice && (
+              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-100 rounded-xl px-3.5 py-2.5 font-bold">
+                ※ {subNotice}
+              </p>
+            )}
+
+            <form method="dialog" className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="submit"
+                value="cancel"
+                autoFocus
+                className="w-full py-3.5 px-4 rounded-2xl bg-[#f2f5fb] hover:bg-[#e5ecf8] text-slate-700 font-extrabold text-sm sm:text-base transition cursor-pointer"
+              >
+                {cancelLabel}
+              </button>
+              <button
+                type="submit"
+                value="confirm"
+                className="w-full py-3.5 px-4 rounded-2xl brand-royal-btn font-extrabold text-sm sm:text-base cursor-pointer"
+              >
+                {confirmLabel}
+              </button>
+            </form>
           </div>
-
-          {subNotice && (
-            <p className="text-xs sm:text-sm text-rose-800 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 font-semibold">
-              ※ {subNotice}
-            </p>
-          )}
-
-          <form method="dialog" className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-            <button
-              type="submit"
-              value="cancel"
-              autoFocus
-              className="w-full py-3.5 px-4 rounded-xl border-2 border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-base transition cursor-pointer"
-            >
-              {cancelLabel}
-            </button>
-            <button
-              type="submit"
-              value="confirm"
-              className="w-full py-3.5 px-4 rounded-xl brand-royal-btn font-extrabold text-base transition cursor-pointer"
-            >
-              {confirmLabel}
-            </button>
-          </form>
         </div>
       </div>
     </dialog>

@@ -1,6 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Award, Clock, Search, Sparkles, Trophy } from 'lucide-react';
-import { CHEONGRANGI_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
+import {
+  CHEONGRANGI_AWARD_SRC,
+  CHEONGRANGI_SRC,
+  CHEONGSUNI_SRC,
+} from '../lib/mascots';
 import { DEPARTMENT_BADGE_STYLES } from '../lib/styles';
 import type { EventPhase, ParticipantRecord, RankedMottoEntry } from '../lib/types';
 import { MottoFeedBoard } from './MottoFeedBoard';
@@ -47,23 +51,33 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
   if (phase !== 'ANNOUNCED' || !officialAnswer.trim()) {
     return (
       <div className="space-y-6">
-        <div className="brand-royal-hero text-white rounded-3xl p-6 sm:p-8 text-center space-y-3">
-          <div className="flex items-end justify-center gap-3">
-            <img src={CHEONGRANGI_SRC} alt="청랑이" className="h-16 w-auto drop-shadow-md" />
-            <div className="w-12 h-12 rounded-2xl bg-white/15 border border-[#fbe8a6]/50 flex items-center justify-center mb-1">
-              <Clock className="w-6 h-6 text-[#fbe8a6]" aria-hidden="true" />
-            </div>
-            <img src={CHEONGSUNI_SRC} alt="청순이" className="h-17 w-auto drop-shadow-md" />
+        <div className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-8 pb-32 sm:pb-12 px-6 sm:px-10 text-center space-y-3">
+          <div className="relative z-20 max-w-lg mx-auto space-y-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-1 rounded-full brand-gold-badge">
+              <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+              입력 마감 · 공식 표어 발표 대기 중
+            </span>
+            <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
+              송구영신예배에서 <span className="text-gold-gradient">{yearLabel} 표어</span>가 발표되면
+              <br className="hidden sm:inline" /> 즉시 채점 순위가 공개됩니다!
+            </h2>
+            <p className="text-xs sm:text-sm text-blue-100/85">
+              표어가 발표되는 순간 핵심 단어·어순·조사·띄어쓰기 점수가 합산되어 전체 순위가 나타납니다.
+            </p>
           </div>
-          <span className="inline-block text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full brand-gold-badge">
-            입력 마감 · 공식 표어 발표 대기 중
-          </span>
-          <h2 className="font-jua text-2xl sm:text-3xl text-white">
-            송구영신예배에서 <span className="text-[#fbe8a6]">{yearLabel} 표어</span>가 발표되면 즉시 순위가 공개됩니다!
-          </h2>
-          <p className="text-sm text-blue-100/90 max-w-xl mx-auto">
-            표어가 공표되는 순간 입력하신 예상 표어의 핵심 단어·배열 순서·조사·띄어쓰기 점수가 자동 합산되어 전체 순위와 내 등수가 나타납니다.
-          </p>
+
+          <img
+            src={CHEONGRANGI_SRC}
+            alt="청랑이"
+            draggable={false}
+            className="pointer-events-none select-none absolute -bottom-3 -left-3 h-28 sm:h-36 w-auto drop-shadow-xl z-10"
+          />
+          <img
+            src={CHEONGSUNI_SRC}
+            alt="청순이"
+            draggable={false}
+            className="pointer-events-none select-none absolute -bottom-3 -right-3 h-28 sm:h-36 w-auto drop-shadow-xl z-10"
+          />
         </div>
 
         <MottoFeedBoard
@@ -83,44 +97,81 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
     }, 60);
   };
 
+  const topThree = rankedEntries.slice(0, 3);
+
   return (
     <div className="space-y-5 pb-28">
-      {/* Top Official Motto Announcement Gala Card with Cheongrangi & Cheongsuni */}
+      {/* Editorial Gala Official Motto Banner with Large Left/Right 2D Mascot Bleed */}
       <section
         aria-label={`${yearLabel} 공식 표어 공지`}
-        className="relative overflow-hidden brand-royal-hero text-white rounded-3xl p-6 sm:p-8 text-center"
+        className="relative overflow-hidden brand-royal-hero text-white rounded-[2rem] pt-7 pb-28 sm:py-10 px-6 sm:px-12 text-center"
       >
-        <div className="flex items-center justify-center gap-4 sm:gap-8">
-          <img
-            src={CHEONGRANGI_SRC}
-            alt="청랑이"
-            className="hidden sm:block h-24 w-auto drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)] mascot-bob"
-          />
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge font-extrabold text-xs sm:text-sm mb-3">
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
-              {yearLabel} 공식 표어 발표
-            </div>
-            <h2 className="font-jua text-3xl sm:text-5xl text-[#fbe8a6] tracking-wide drop-shadow my-1">
-              “{officialAnswer}”
-            </h2>
-            <p className="text-xs sm:text-sm text-blue-100/95 mt-3">
-              총 <strong>{rankedEntries.length}명</strong> 참여 · 핵심어(45) + 어순(25) + 조사·음절(15) + 띄어쓰기(15) 정밀 채점 결과
-              <br className="hidden sm:inline" /> (시상은 예배 현장에 계신 본인에게만 진행됩니다)
-            </p>
+        <div className="relative z-20 max-w-xl mx-auto">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge font-extrabold text-xs mb-3">
+            <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
+            {yearLabel} 공식 표어 발표
           </div>
-          <img
-            src={CHEONGSUNI_SRC}
-            alt="청순이"
-            className="hidden sm:block h-25 w-auto drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)] mascot-bob"
-            style={{ animationDelay: '0.8s' }}
-          />
+          <h2 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide drop-shadow my-1">
+            “{officialAnswer}”
+          </h2>
+          <p className="text-xs sm:text-sm text-blue-100/85 mt-3">
+            총 <strong>{rankedEntries.length}명</strong> 채점 완료 · 핵심어(45) + 어순(25) + 조사(15) + 띄어쓰기(15)
+            <br className="hidden sm:inline" /> · 예배 현장 참석 본인 한정 시상
+          </p>
         </div>
+
+        <img
+          src={CHEONGRANGI_AWARD_SRC}
+          alt="트로피를 든 청랑이"
+          draggable={false}
+          className="pointer-events-none select-none absolute -bottom-3 -left-2 sm:left-4 h-30 sm:h-42 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+        />
+        <img
+          src={CHEONGSUNI_SRC}
+          alt="풍등을 든 청순이"
+          draggable={false}
+          className="pointer-events-none select-none absolute -bottom-3 -right-2 sm:right-4 h-30 sm:h-42 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+        />
       </section>
 
+      {/* Top 3 Podium Bento Showcase (Visible when not searching) */}
+      {!searchQuery.trim() && topThree.length >= 3 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {topThree.map((item, idx) => {
+            const medal = idx === 0 ? '🥇' : idx === 1 ? '🥈' : '🥉';
+            const isFirst = idx === 0;
+            return (
+              <div
+                key={item.participantId}
+                className={`p-5 relative overflow-hidden flex flex-col justify-between gap-2 ${
+                  isFirst ? 'bento-card-gold ring-2 ring-[#e5b446]/60' : 'bento-card'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`px-2.5 py-1 rounded-xl text-xs font-black ${
+                      isFirst ? 'brand-gold-badge' : 'bg-[#eef3fb] text-[#03317b]'
+                    }`}
+                  >
+                    {medal} {item.isTied ? `공동 ${item.rank}위` : `${item.rank}위`}
+                  </span>
+                  <strong className="text-lg font-black text-[#03317b]">
+                    {item.score.total}점
+                  </strong>
+                </div>
+                <p className="font-jua text-xl text-[#0b1933] pt-1">“{item.mottoText}”</p>
+                <div className="text-xs font-bold text-slate-500 pt-1 border-t border-slate-100">
+                  {item.department} · <span className="text-[#0b1933] font-extrabold">{item.name}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Search Bar */}
-      <search className="bg-white rounded-2xl p-3 border-2 border-[#03317b]/15 shadow-xs flex items-center gap-2.5">
-        <Search className="w-5 h-5 text-[#03317b]/60 ml-1 shrink-0" aria-hidden="true" />
+      <search className="bento-card px-4 py-3 flex items-center gap-2.5">
+        <Search className="w-5 h-5 text-[#03317b]/50 shrink-0" aria-hidden="true" />
         <label htmlFor="rank-search" className="sr-only">
           성함, 소속 회 또는 작성 표어 검색
         </label>
@@ -129,11 +180,11 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
           type="search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="성함, 소속 회, 또는 예상 표어로 검색..."
+          placeholder="성함, 소속 회, 또는 예상 표어 검색..."
           autoCorrect="off"
           autoCapitalize="none"
           spellCheck={false}
-          className="w-full bg-transparent text-slate-800 placeholder:text-slate-400 border-0 focus:outline-none text-sm sm:text-base"
+          className="w-full bg-transparent text-[#0b1933] placeholder:text-slate-400 border-0 focus:outline-none text-sm sm:text-base font-medium"
         />
         {searchQuery && (
           <button
@@ -146,7 +197,7 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
         )}
       </search>
 
-      {/* Ranked List */}
+      {/* Clean Bento Ranked List */}
       <div className="space-y-2.5">
         {filteredEntries.map((entry) => {
           const isMine = entry.participantId === currentUserId;
@@ -157,31 +208,26 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
             entry.rank === 1
               ? 'brand-gold-badge'
               : entry.rank === 2
-              ? 'bg-slate-200 text-slate-900 border border-slate-300'
+              ? 'bg-slate-200 text-slate-900'
               : entry.rank === 3
-              ? 'bg-amber-100 text-amber-950 border border-amber-300'
+              ? 'bg-amber-100 text-amber-950'
               : 'bg-[#eef3fb] text-[#03317b]';
 
           return (
             <div
               key={entry.participantId}
               ref={isMine ? myRowRef : undefined}
-              className={`rounded-2xl border-2 p-4 transition shadow-xs ${
+              className={`p-4 sm:p-5 transition ${
                 isMine
-                  ? 'bg-[#fefaf0] border-[#e2b040] ring-2 ring-[#e2b040]/45'
-                  : entry.rank <= 3
-                  ? 'bg-white border-[#e2b040]/70 shadow-sm'
-                  : 'bg-white border-[#03317b]/12'
+                  ? 'bento-card-gold ring-2 ring-[#03317b]'
+                  : 'bento-card'
               }`}
             >
               <div className="flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
                 <div className="flex items-center gap-3 min-w-0">
                   <div
-                    className={`px-3 py-1.5 rounded-xl font-extrabold text-sm sm:text-base shrink-0 text-center min-w-[4.2rem] ${medalStyle}`}
+                    className={`px-3 py-1.5 rounded-xl font-black text-xs sm:text-sm shrink-0 text-center min-w-[4rem] ${medalStyle}`}
                   >
-                    {entry.rank === 1 && '🥇 '}
-                    {entry.rank === 2 && '🥈 '}
-                    {entry.rank === 3 && '🥉 '}
                     {entry.isTied ? `공동 ${entry.rank}위` : `${entry.rank}위`}
                   </div>
 
@@ -191,17 +237,17 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
                     >
                       {entry.department}
                     </span>
-                    <span className="font-extrabold text-base sm:text-lg text-[#021c47]">
+                    <span className="font-extrabold text-base text-[#0b1933]">
                       {entry.name}
                     </span>
                     {isMine && (
-                      <span className="px-2.5 py-0.5 rounded-full bg-[#03317b] text-[#fbe8a6] text-xs font-extrabold border border-[#e2b040]">
-                        나
+                      <span className="px-2 py-0.5 rounded-full bg-[#03317b] text-[#fde9a7] text-[11px] font-extrabold">
+                        MY
                       </span>
                     )}
                     {entry.specialAwarded && (
                       <span className="px-2.5 py-0.5 rounded-full bg-purple-700 text-white text-xs font-extrabold">
-                        🏅 특별상 선정
+                        🏅 특별상
                       </span>
                     )}
                   </div>
@@ -213,36 +259,36 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
                     setExpandedScoreId(isExpanded ? null : entry.participantId)
                   }
                   aria-expanded={isExpanded}
-                  className="ml-auto px-3.5 py-1.5 rounded-xl bg-[#eef3fb] hover:bg-[#dce7f7] text-[#03317b] border border-[#03317b]/20 font-extrabold text-base sm:text-lg shrink-0 transition cursor-pointer"
+                  className="ml-auto px-3.5 py-1.5 rounded-xl bg-[#f2f5fb] hover:bg-[#e4ebf8] text-[#03317b] font-black text-sm sm:text-base shrink-0 transition cursor-pointer"
                 >
                   {entry.score.total}점{' '}
-                  <span className="text-xs font-semibold opacity-75 ml-0.5">
+                  <span className="text-[10px] font-semibold opacity-70 ml-0.5">
                     {isExpanded ? '▲' : '▼'}
                   </span>
                 </button>
               </div>
 
-              <p className="mt-2.5 font-jua text-xl sm:text-2xl text-slate-800 pl-1">
+              <p className="mt-2 font-jua text-lg sm:text-2xl text-slate-800 pl-1">
                 “{entry.mottoText}”
               </p>
 
               {isExpanded && (
-                <div className="mt-3 pt-3 border-t border-slate-200/80 grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-                  <div className="bg-[#f4f7fc] rounded-xl p-2.5 border border-[#03317b]/15">
-                    <span className="text-slate-500 block">핵심 단어 (45점)</span>
-                    <strong className="text-[#03317b] text-sm">{entry.score.keywordScore}점</strong>
+                <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-4 gap-2 text-xs text-center">
+                  <div className="bg-[#f4f7fc] rounded-xl p-2">
+                    <span className="text-slate-400 block text-[11px]">단어(45)</span>
+                    <strong className="text-[#03317b] font-black">{entry.score.keywordScore}</strong>
                   </div>
-                  <div className="bg-[#f4f7fc] rounded-xl p-2.5 border border-[#03317b]/15">
-                    <span className="text-slate-500 block">배열 순서 (25점)</span>
-                    <strong className="text-[#03317b] text-sm">{entry.score.orderScore}점</strong>
+                  <div className="bg-[#f4f7fc] rounded-xl p-2">
+                    <span className="text-slate-400 block text-[11px]">어순(25)</span>
+                    <strong className="text-[#03317b] font-black">{entry.score.orderScore}</strong>
                   </div>
-                  <div className="bg-[#f4f7fc] rounded-xl p-2.5 border border-[#03317b]/15">
-                    <span className="text-slate-500 block">조사·음절 (15점)</span>
-                    <strong className="text-[#03317b] text-sm">{entry.score.particleScore}점</strong>
+                  <div className="bg-[#f4f7fc] rounded-xl p-2">
+                    <span className="text-slate-400 block text-[11px]">조사(15)</span>
+                    <strong className="text-[#03317b] font-black">{entry.score.particleScore}</strong>
                   </div>
-                  <div className="bg-[#f4f7fc] rounded-xl p-2.5 border border-[#03317b]/15">
-                    <span className="text-slate-500 block">띄어쓰기 (15점)</span>
-                    <strong className="text-[#03317b] text-sm">{entry.score.spacingScore}점</strong>
+                  <div className="bg-[#f4f7fc] rounded-xl p-2">
+                    <span className="text-slate-400 block text-[11px]">띄어쓰기(15)</span>
+                    <strong className="text-[#03317b] font-black">{entry.score.spacingScore}</strong>
                   </div>
                 </div>
               )}
@@ -251,25 +297,25 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
         })}
       </div>
 
-      {/* Sticky Bottom My Rank Box in Brand Royal Cobalt + Metallic Gold */}
+      {/* Floating Frosted-Glass Sticky My Rank Dock */}
       {currentUserId && (
         <div
           role="region"
           aria-label="나의 표어 순위 고정 안내창"
           className="safe-bottom-bar z-40 pointer-events-none"
         >
-          <div className="max-w-3xl mx-auto pointer-events-auto brand-royal-hero text-white rounded-2xl p-3.5 sm:p-4 flex items-center justify-between gap-3">
+          <div className="max-w-3xl mx-auto pointer-events-auto bg-[#011638]/92 backdrop-blur-xl text-white rounded-3xl p-3.5 sm:px-5 shadow-[0_18px_40px_rgba(1,16,44,0.55)] border border-[#f2c75c]/55 flex items-center justify-between gap-3">
             {myRankEntry ? (
               <>
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="brand-gold-badge font-extrabold px-3.5 py-2 rounded-xl text-center shrink-0">
-                    <span className="block text-[10px] uppercase leading-none opacity-80">내 순위</span>
+                  <div className="brand-gold-badge font-black px-3.5 py-2 rounded-2xl text-center shrink-0">
+                    <span className="block text-[10px] uppercase leading-none opacity-75">MY RANK</span>
                     <span className="text-base sm:text-lg leading-tight">
                       {myRankEntry.isTied ? `공동 ${myRankEntry.rank}위` : `${myRankEntry.rank}위`}
                     </span>
                   </div>
                   <div className="min-w-0">
-                    <div className="text-xs text-[#fbe8a6] font-bold truncate">
+                    <div className="text-[11px] text-[#fde9a7] font-bold truncate">
                       {myRankEntry.department} · {myRankEntry.name}
                     </div>
                     <div className="font-jua text-base sm:text-xl text-white truncate">
@@ -278,29 +324,29 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2.5 shrink-0">
                   <div className="text-right">
-                    <span className="block text-[11px] text-blue-200">내 점수</span>
-                    <strong className="text-lg sm:text-2xl font-extrabold text-[#fbe8a6]">
+                    <span className="block text-[10px] text-blue-200">SCORE</span>
+                    <strong className="text-lg sm:text-2xl font-black text-[#fde9a7]">
                       {myRankEntry.score.total}점
                     </strong>
                   </div>
                   <button
                     type="button"
                     onClick={scrollToMyRow}
-                    className="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-[#fbe8a6]/40 text-xs font-bold text-[#fbe8a6] transition cursor-pointer"
+                    className="px-3.5 py-2 rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-xs font-extrabold text-[#fde9a7] transition cursor-pointer"
                   >
                     내 위치
                   </button>
                 </div>
               </>
             ) : (
-              <div className="w-full flex items-center justify-between gap-2 text-sm">
-                <span className="flex items-center gap-2 text-[#fbe8a6] font-bold">
+              <div className="w-full flex items-center justify-between gap-2 text-xs sm:text-sm px-1">
+                <span className="flex items-center gap-2 text-[#fde9a7] font-bold">
                   <Award className="w-5 h-5 shrink-0" />
-                  올해의 한마디에 참여해주셔서 감사합니다! (예상 표어는 미제출 상태입니다)
+                  올해의 한마디 참여 완료 (예상 표어는 미제출)
                 </span>
-                <Trophy className="w-5 h-5 text-[#fbe8a6] shrink-0" />
+                <Trophy className="w-5 h-5 text-[#fde9a7] shrink-0" />
               </div>
             )}
           </div>

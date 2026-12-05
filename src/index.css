@@ -2,18 +2,24 @@
 
 :root {
   --target-size: 24px;
-  --sticky-bar-offset: 6.25rem;
-  --brand-royal-deep: #011f52;
+  --sticky-bar-offset: 6.5rem;
+  --brand-royal-deep: #01183d;
   --brand-royal: #03317b;
-  --brand-royal-bright: #063f8e;
-  --brand-royal-soft: #eef3fb;
-  --brand-gold-light: #fbe8a6;
-  --brand-gold: #e2b040;
+  --brand-royal-bright: #0847a6;
+  --brand-gold-light: #fde9a7;
+  --brand-gold: #e5b446;
   --brand-gold-deep: #b88418;
 
-  font-family: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  color: #10203b;
-  background-color: #f3f6fc;
+  font-family:
+    'Pretendard Variable',
+    Pretendard,
+    -apple-system,
+    BlinkMacSystemFont,
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.02em;
+  color: #0f1d38;
+  background-color: #f4f7fc;
 }
 
 @media (pointer: coarse) {
@@ -31,13 +37,14 @@ body {
   min-block-size: 100dvh;
   overflow-wrap: break-word;
   background:
-    radial-gradient(circle at 15% 0%, rgba(226, 176, 64, 0.12) 0%, transparent 38%),
-    radial-gradient(circle at 85% 5%, rgba(3, 49, 123, 0.10) 0%, transparent 42%),
-    linear-gradient(180deg, #fafcff 0%, #f1f5fc 55%, #e7eef9 100%);
+    radial-gradient(circle at 12% 0%, rgba(3, 49, 123, 0.09) 0%, transparent 40%),
+    radial-gradient(circle at 88% 8%, rgba(229, 180, 70, 0.12) 0%, transparent 38%),
+    linear-gradient(180deg, #f8faff 0%, #f1f5fc 55%, #eaf0fb 100%);
 }
 
 h1, h2, h3 {
   text-wrap: balance;
+  letter-spacing: -0.03em;
 }
 
 p, li {
@@ -64,59 +71,115 @@ textarea {
 }
 
 :where(button, input, select, textarea, a):focus-visible {
-  outline: 3px solid #d4a024;
+  outline: 3px solid #e5b446;
   outline-offset: 2px;
 }
 
-/* Brand Royal Cobalt & Year-End Champagne Gold Surfaces */
+/* Trendy Editorial Hero & Bento Surfaces */
 .brand-royal-hero {
   background:
-    radial-gradient(circle at 82% 18%, rgba(251, 232, 166, 0.20) 0%, transparent 36%),
-    radial-gradient(circle at 12% 85%, rgba(6, 63, 142, 0.75) 0%, transparent 45%),
-    linear-gradient(135deg, #011c4a 0%, #03317b 52%, #07439c 100%);
-  border: 2px solid rgba(234, 185, 73, 0.68);
+    radial-gradient(circle at 50% 0%, rgba(253, 233, 167, 0.22) 0%, transparent 48%),
+    radial-gradient(circle at 15% 90%, rgba(12, 83, 191, 0.72) 0%, transparent 50%),
+    radial-gradient(circle at 85% 85%, rgba(232, 93, 136, 0.16) 0%, transparent 45%),
+    linear-gradient(145deg, #011638 0%, #03317b 54%, #06429c 100%);
   box-shadow:
-    0 18px 42px -12px rgba(2, 28, 74, 0.42),
-    inset 0 1px 0 rgba(255, 244, 204, 0.35);
+    0 24px 52px -14px rgba(2, 24, 64, 0.42),
+    inset 0 1px 0 rgba(255, 247, 214, 0.32);
+  border: 1px solid rgba(245, 204, 102, 0.45);
+}
+
+.bento-card {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  border-radius: 1.75rem;
+  border: 1px solid rgba(3, 49, 123, 0.09);
+  box-shadow:
+    0 14px 36px -10px rgba(3, 49, 123, 0.08),
+    0 2px 6px rgba(3, 49, 123, 0.03);
+}
+
+.bento-card-gold {
+  background: linear-gradient(180deg, #ffffff 0%, #fffdf7 100%);
+  border-radius: 1.75rem;
+  border: 1px solid rgba(229, 180, 70, 0.42);
+  box-shadow:
+    0 16px 40px -12px rgba(184, 132, 24, 0.13),
+    0 2px 8px rgba(3, 49, 123, 0.04);
+}
+
+.text-gold-gradient {
+  background: linear-gradient(135deg, #fff4c7 0%, #f7d06b 52%, #e0a628 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
 .brand-gold-badge {
-  background: linear-gradient(135deg, #fcf0c2 0%, #f1c65b 50%, #d49d26 100%);
-  color: #021c47;
-  border: 1px solid rgba(255, 250, 225, 0.8);
-  box-shadow: 0 2px 10px rgba(212, 157, 38, 0.28);
+  background: linear-gradient(135deg, #fef1c4 0%, #f2c75c 52%, #d89f26 100%);
+  color: #021a44;
+  border: 1px solid rgba(255, 252, 235, 0.85);
+  box-shadow: 0 4px 14px rgba(216, 159, 38, 0.28);
 }
 
 .brand-royal-btn {
-  background: linear-gradient(135deg, #03317b 0%, #063f8e 60%, #094da8 100%);
+  background: linear-gradient(135deg, #03317b 0%, #06429c 65%, #0a52bd 100%);
   color: #ffffff;
-  border: 1.5px solid rgba(241, 198, 91, 0.65);
-  box-shadow: 0 8px 20px -4px rgba(3, 49, 123, 0.38);
+  border: 1px solid rgba(253, 233, 167, 0.45);
+  box-shadow:
+    0 10px 24px -6px rgba(3, 49, 123, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, filter 0.16s ease;
 }
 .brand-royal-btn:hover {
-  background: linear-gradient(135deg, #022663 0%, #03317b 60%, #063f8e 100%);
-  border-color: rgba(252, 240, 194, 0.95);
+  filter: brightness(1.07);
+  box-shadow: 0 14px 28px -6px rgba(3, 49, 123, 0.52);
+}
+.brand-royal-btn:active {
+  transform: scale(0.985);
 }
 
 .brand-gold-btn {
-  background: linear-gradient(135deg, #fbe8a6 0%, #edc052 52%, #d69e26 100%);
-  color: #021c47;
-  border: 1.5px solid #fff5d1;
-  box-shadow: 0 8px 22px -4px rgba(214, 158, 38, 0.42);
+  background: linear-gradient(135deg, #fef0be 0%, #f1c453 54%, #da9f24 100%);
+  color: #021a44;
+  border: 1px solid rgba(255, 252, 235, 0.9);
+  box-shadow:
+    0 10px 24px -6px rgba(218, 159, 36, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  transition: transform 0.16s ease, filter 0.16s ease;
 }
 .brand-gold-btn:hover {
-  background: linear-gradient(135deg, #fff1bd 0%, #f3cb65 52%, #dfaa32 100%);
+  filter: brightness(1.04);
+}
+.brand-gold-btn:active {
+  transform: scale(0.985);
+}
+
+/* Soft Toss-style Input Surface */
+.soft-input {
+  background-color: #f2f5fb;
+  border: 1.5px solid transparent;
+  border-radius: 1rem;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.soft-input:hover {
+  background-color: #ebf0f9;
+}
+.soft-input:focus {
+  background-color: #ffffff;
+  border-color: #03317b;
+  box-shadow: 0 0 0 4px rgba(3, 49, 123, 0.10);
+  outline: none;
 }
 
 /* Native <dialog> scroll containment & styling per modern-web-guidance */
 dialog:modal {
   overscroll-behavior: contain;
   margin: auto;
-  max-inline-size: min(92vw, 32rem);
+  max-inline-size: min(92vw, 31rem);
   inline-size: 100%;
   border: 0;
   padding: 0;
-  border-radius: 1.5rem;
+  border-radius: 1.75rem;
   background: transparent;
 }
 
@@ -127,8 +190,8 @@ dialog.dialog-wide:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(1, 20, 54, 0.68);
-  backdrop-filter: blur(5px);
+  background: rgba(1, 18, 48, 0.65);
+  backdrop-filter: blur(6px);
 }
 
 .safe-bottom-bar {
@@ -141,33 +204,33 @@ dialog::backdrop {
   padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
 }
 
-/* Commercial-print-free Korean font classes */
+/* Commercial-print-free Korean handwriting/display fonts for cards & quotes */
 .font-jua {
-  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  font-family: 'Jua', 'Pretendard Variable', sans-serif;
 }
 .font-gaegu {
-  font-family: 'Gaegu', 'Noto Sans KR', cursive;
+  font-family: 'Gaegu', 'Pretendard Variable', cursive;
 }
 .font-dodum {
-  font-family: 'Gowun Dodum', 'Noto Sans KR', sans-serif;
+  font-family: 'Gowun Dodum', 'Pretendard Variable', sans-serif;
 }
 .font-batang {
-  font-family: 'Gowun Batang', 'Noto Sans KR', serif;
+  font-family: 'Gowun Batang', serif;
 }
 .font-melody {
-  font-family: 'Hi Melody', 'Noto Sans KR', cursive;
+  font-family: 'Hi Melody', 'Pretendard Variable', cursive;
 }
 
 /* Concept B: Brand Royal Cobalt (#03317B) Starry Night & Golden Sky Lanterns */
 .zion-night-canvas {
-  background-color: #022054;
+  background-color: #021d4d;
   background-image:
-    radial-gradient(circle at 18% 24%, rgba(251, 211, 96, 0.17) 0%, transparent 26%),
-    radial-gradient(circle at 82% 28%, rgba(245, 180, 51, 0.16) 0%, transparent 28%),
-    radial-gradient(circle at 50% 50%, rgba(6, 63, 142, 0.72) 0%, transparent 64%),
+    radial-gradient(circle at 18% 24%, rgba(251, 211, 96, 0.18) 0%, transparent 26%),
+    radial-gradient(circle at 82% 28%, rgba(245, 180, 51, 0.17) 0%, transparent 28%),
+    radial-gradient(circle at 50% 50%, rgba(8, 71, 166, 0.72) 0%, transparent 64%),
     radial-gradient(#fde68a 1.1px, transparent 1.3px),
     radial-gradient(rgba(252, 231, 156, 0.72) 0.85px, transparent 1.1px),
-    linear-gradient(180deg, #011840 0%, #03317b 52%, #063f8e 100%);
+    linear-gradient(180deg, #011538 0%, #03317b 52%, #06429c 100%);
   background-size: 100% 100%, 100% 100%, 100% 100%, 92px 92px, 60px 60px, 100% 100%;
   background-position: 0 0, 0 0, 0 0, 14px 20px, 46px 50px, 0 0;
 }
@@ -190,12 +253,12 @@ dialog::backdrop {
     transform: translateY(0px);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translateY(-5px);
   }
 }
 
 .mascot-bob {
-  animation: gentleMascotBob 3.8s ease-in-out infinite;
+  animation: gentleMascotBob 4s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

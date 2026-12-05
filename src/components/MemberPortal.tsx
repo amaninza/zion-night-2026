@@ -1,7 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Dice5,
   FileCheck2,
@@ -14,7 +17,12 @@ import {
   Sparkles,
   Trophy,
 } from 'lucide-react';
-import { CHEONGRANGI_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
+import {
+  CHEONGRANGI_AWARD_SRC,
+  CHEONGRANGI_SRC,
+  CHEONGSUNI_PEEK_SRC,
+  CHEONGSUNI_SRC,
+} from '../lib/mascots';
 import { hasYearPrefix, makeParticipantId, normalizeName, stripYearPrefix } from '../lib/scoring';
 import {
   DEPARTMENT_BADGE_STYLES,
@@ -161,65 +169,61 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [confirmMottoOpen, setConfirmMottoOpen] = useState(false);
 
   // ---------------------------------------------------------------------------
-  // PHASE 1: BEFORE OPEN (~ 12/31 17:59)
+  // PHASE 1: BEFORE OPEN (~ 12/31 17:59) — Editorial Poster Style
   // ---------------------------------------------------------------------------
   if (phase === 'BEFORE_OPEN') {
     return (
       <div className="max-w-xl mx-auto py-8 px-4">
-        <div className="brand-royal-hero text-white rounded-3xl p-7 sm:p-10 text-center space-y-5">
-          <div className="flex items-end justify-center gap-4">
-            <img
-              src={CHEONGRANGI_SRC}
-              alt="청랑이"
-              className="h-24 sm:h-28 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.45)] mascot-bob"
-            />
-            <img
-              src={CHEONGSUNI_SRC}
-              alt="청순이"
-              className="h-25 sm:h-29 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.45)] mascot-bob"
-              style={{ animationDelay: '0.8s' }}
-            />
-          </div>
-
-          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge font-extrabold text-xs tracking-wide">
+        <div className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-8 pb-44 sm:pb-52 px-6 sm:px-10 text-center">
+          <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge font-extrabold text-xs mb-4">
             <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-            신 43년 거제교회 시온의 밤
+            COMING SOON · 12.31 PM 06:00
           </span>
 
-          <h1 className="font-jua text-3xl sm:text-4xl text-white leading-snug">
-            12월 31일 저녁 6시부터
+          <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-tight">
+            저녁 6시부터
             <br />
-            <span className="text-[#fbe8a6]">기록이 가능합니다!</span>
+            <span className="text-gold-gradient">시온의 밤</span>이 열립니다
           </h1>
-          <p className="text-blue-100/95 text-sm sm:text-base leading-relaxed">
-            청랑이·청순이와 함께하는 <strong>올해의 한마디 등불 캔버스</strong>와{' '}
-            <strong>{yearLabel} 예상 표어</strong> 공간을 준비하고 있습니다. 조금만 기다려 주세요!
+          <p className="text-blue-100/90 text-sm sm:text-base leading-relaxed mt-3 max-w-md mx-auto">
+            청랑이·청순이와 함께 한 해의 감사를 등불로 띄우고 <strong>{yearLabel} 표어</strong>를 맞춰보세요. 조금만 기다려 주세요!
           </p>
 
-          <div className="bg-[#011840]/70 backdrop-blur rounded-2xl p-4 text-left space-y-2 text-xs sm:text-sm text-blue-50 border border-[#fbe8a6]/35">
-            <p className="font-extrabold text-[#fbe8a6]">📌 참여 전 미리 확인해 주세요</p>
-            <ul className="list-disc pl-5 space-y-1 text-blue-100/95">
-              <li>
-                참여 가능 시간: <strong>12월 31일 18:00 ~ 23:55</strong> (이후 관전만 가능)
-              </li>
-              <li>
-                모든 항목은 <strong>단 한 번만 작성 가능</strong>하며 제출 후 수정할 수 없습니다.
-              </li>
-              <li>
-                정해진 시간 내에 기록을 남기신 성도님만 마감 후 결과를 열람하실 수 있습니다.
-              </li>
-              <li>
-                표어 시상은 <strong>송구영신예배 현장에 계신 본인</strong>만 수상 가능합니다.
-              </li>
-            </ul>
+          <div className="relative z-20 mt-6 bg-white/10 backdrop-blur-md rounded-2xl p-4 text-left space-y-2 text-xs sm:text-sm border border-white/15">
+            <div className="flex items-center justify-between py-1 border-b border-white/10">
+              <span className="text-blue-200 font-semibold">참여 시간</span>
+              <strong className="text-[#fde9a7]">12월 31일 18:00 ~ 23:55</strong>
+            </div>
+            <div className="flex items-center justify-between py-1 border-b border-white/10">
+              <span className="text-blue-200 font-semibold">작성 횟수</span>
+              <strong className="text-white">각 항목 단 1회 (수정 불가)</strong>
+            </div>
+            <div className="flex items-center justify-between py-1">
+              <span className="text-blue-200 font-semibold">표어 시상</span>
+              <strong className="text-white">송구영신예배 현장 참석 본인 한정</strong>
+            </div>
           </div>
+
+          {/* Left & Right Large Cropped 2D Mascots */}
+          <img
+            src={CHEONGRANGI_SRC}
+            alt="청랑이"
+            draggable={false}
+            className="pointer-events-none select-none absolute -bottom-3 -left-3 h-40 sm:h-48 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+          />
+          <img
+            src={CHEONGSUNI_SRC}
+            alt="청순이"
+            draggable={false}
+            className="pointer-events-none select-none absolute -bottom-3 -right-3 h-40 sm:h-48 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
+          />
         </div>
       </div>
     );
   }
 
   // ---------------------------------------------------------------------------
-  // ENTRY GATE (When not logged in yet)
+  // ENTRY GATE (Trendy Editorial Hero + One-Tap Chip Selector Form)
   // ---------------------------------------------------------------------------
   if (!currentUser) {
     const handleEntrySubmit = (e: React.FormEvent) => {
@@ -273,7 +277,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
       if (!agreedNotice) {
         setLoginError(
-          '참여 안내사항(1회 제출 수정 불가 및 현장 본인 시상 원칙) 확인에 체크해 주세요.'
+          '하단의 참여 안내사항(1회 제출 수정 불가 및 현장 본인 시상) 확인에 체크해 주세요.'
         );
         return;
       }
@@ -290,88 +294,67 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
     };
 
     return (
-      <div className="max-w-xl mx-auto py-4 sm:py-6 px-4 space-y-5">
-        {/* Luxury Royal Blue & Gold Welcome Notice Card with Cheongrangi & Cheongsuni */}
+      <div className="max-w-xl mx-auto py-4 sm:py-7 px-4 space-y-5">
+        {/* Trendy Left/Right Bleed Mascot Hero Banner */}
         <section
-          aria-label="시온의 밤 참여 안내문"
-          className="rounded-3xl overflow-hidden shadow-xl border-2 border-[#e2b040]/80 bg-white"
+          aria-label="시온의 밤 환영 배너"
+          className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-6 pb-28 sm:pb-32 px-6 text-center"
         >
-          <div className="brand-royal-hero p-5 sm:p-6 text-white border-0 border-b-2 border-[#e2b040]/60">
-            <div className="flex items-center justify-between gap-3">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="px-3 py-0.5 rounded-full brand-gold-badge font-extrabold text-xs">
-                    필독 안내
-                  </span>
-                  <span className="text-xs font-bold text-[#fbe8a6]">
-                    {phase === 'OPEN' ? '현재 참여 가능 (23:55 마감)' : '입력 마감 · 참여자 열람 모드'}
-                  </span>
-                </div>
-                <h1 className="font-jua text-2xl sm:text-3xl text-white pt-1">
-                  거제교회 <span className="text-[#fbe8a6]">시온의 밤</span> 소통 공간 ✨
-                </h1>
-              </div>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full brand-gold-badge text-[11px] font-extrabold tracking-wide mb-3">
+            <Sparkles className="w-3 h-3" />
+            {phase === 'OPEN' ? '2026 ZION NIGHT · LIVE OPEN' : '2026 ZION NIGHT · RESULT VIEW'}
+          </span>
 
-              <div className="flex items-end gap-1.5 shrink-0">
-                <img
-                  src={CHEONGRANGI_SRC}
-                  alt="청랑이"
-                  className="h-16 sm:h-20 w-auto drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
-                />
-                <img
-                  src={CHEONGSUNI_SRC}
-                  alt="청순이"
-                  className="h-17 sm:h-21 w-auto drop-shadow-[0_6px_12px_rgba(0,0,0,0.45)]"
-                />
-              </div>
+          <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
+            거제교회 <span className="text-gold-gradient">시온의 밤</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-blue-100/85 mt-1.5 max-w-xs mx-auto">
+            한 해의 은혜를 등불로 남기고 새해 표어의 주인공에 도전하세요
+          </p>
+
+          {/* Compact 3-Pillar Glass Info Strip */}
+          <div className="relative z-20 grid grid-cols-3 gap-2 mt-5 max-w-md mx-auto">
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl py-2.5 px-2 border border-white/15">
+              <span className="block text-[11px] text-blue-200 font-semibold">작성 기회</span>
+              <strong className="text-xs sm:text-sm font-extrabold text-[#fde9a7]">단 1회 확정</strong>
+            </div>
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl py-2.5 px-2 border border-white/15">
+              <span className="block text-[11px] text-blue-200 font-semibold">입력 마감</span>
+              <strong className="text-xs sm:text-sm font-extrabold text-white">23:55 까지</strong>
+            </div>
+            <div className="bg-white/10 backdrop-blur-md rounded-2xl py-2.5 px-2 border border-white/15">
+              <span className="block text-[11px] text-blue-200 font-semibold">표어 시상</span>
+              <strong className="text-xs sm:text-sm font-extrabold text-[#fde9a7]">현장 참석자</strong>
             </div>
           </div>
 
-          <div className="p-5 sm:p-6 bg-white">
-            <ul className="space-y-2.5 text-sm text-slate-700 bg-[#f4f7fc] rounded-2xl p-4 border border-[#03317b]/15">
-              <li className="flex items-start gap-2">
-                <span className="text-[#03317b] font-extrabold shrink-0">1.</span>
-                <span>
-                  <strong>단 한 번만 제출 가능</strong>합니다. 확정 후에는 수정이 불가하며, 이미 제출하신 분이 재접속하면 작성하신 내역과 게시판을 보실 수 있습니다.
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-[#03317b] font-extrabold shrink-0">2.</span>
-                <span>
-                  <strong>12월 31일 18:00 ~ 23:55</strong> 안에 기록을 남기신 분만 마감 이후 결과를 보실 수 있습니다. (미참여자 열람 불가)
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-rose-700 font-extrabold shrink-0">3.</span>
-                <span className="text-rose-900 font-semibold">
-                  표어 맞추기 시상은 <strong>송구영신예배 현장에 계신 본인</strong>만 수상 가능합니다! (대리 입력 및 대리 수상 절대 불가, 휴대폰 뒷자리 현장 확인)
-                </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="text-[#03317b] font-extrabold shrink-0">4.</span>
-                <span>
-                  전화번호 뒷자리 4자리는 본인 확인용으로만 관리되며 다른 성도님 화면에 <strong>절대 공개되지 않습니다.</strong>
-                </span>
-              </li>
-            </ul>
-          </div>
+          {/* Left & Right Cropped Upper-Body 2D Mascots */}
+          <img
+            src={CHEONGRANGI_SRC}
+            alt="청랑이"
+            draggable={false}
+            className="pointer-events-none select-none absolute -bottom-3 -left-4 h-30 sm:h-38 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
+          />
+          <img
+            src={CHEONGSUNI_SRC}
+            alt="청순이"
+            draggable={false}
+            className="pointer-events-none select-none absolute -bottom-3 -right-4 h-30 sm:h-38 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
+          />
         </section>
 
-        {/* Blocked State Alert */}
+        {/* Blocked Alerts */}
         {blockedReason === 'NOT_REGISTERED_BEFORE_DEADLINE' && (
           <div
             role="alert"
-            className="bg-rose-50 border-2 border-rose-300 rounded-3xl p-5 text-rose-950 space-y-2 shadow-sm"
+            className="bg-rose-50 border border-rose-200 rounded-3xl p-5 text-rose-950 space-y-1.5 shadow-sm"
           >
-            <div className="flex items-center gap-2 font-extrabold text-base sm:text-lg text-rose-800">
-              <ShieldAlert className="w-6 h-6 shrink-0" />
-              열람 대상자가 아닙니다 (참여 기간 내 미기록)
+            <div className="flex items-center gap-2 font-extrabold text-base text-rose-800">
+              <ShieldAlert className="w-5 h-5 shrink-0" />
+              참여 기간 내 등록된 기록이 없습니다
             </div>
-            <p className="text-sm leading-relaxed text-rose-900/90">
-              입력하신 <strong>[{nameInput || '성함'}]</strong>님 정보로 참여 시간(12월 31일 18:00 ~ 23:55) 내에 등록된 기록이 없습니다. 정해진 시간 내에 참여하신 성도님만 이후 게시판과 표어 순위를 확인하실 수 있습니다.
-            </p>
-            <p className="text-xs text-rose-700 pt-1">
-              ※ 동명이인 알파벳(예: 홍길동A)을 포함해 작성하셨다면 알파벳까지 정확히 입력해 다시 조회해 주세요.
+            <p className="text-xs sm:text-sm leading-relaxed text-rose-900/90">
+              입력하신 <strong>[{nameInput || '성함'}]</strong>님 정보로 12월 31일 18:00 ~ 23:55 사이에 제출된 기록이 없어 결과를 열람하실 수 없습니다. (동명이인 알파벳 A·B 해당자는 포함해 다시 조회해 주세요)
             </p>
           </div>
         )}
@@ -379,58 +362,69 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         {blockedReason === 'DEVICE_LOCKED' && (
           <div
             role="alert"
-            className="bg-rose-50 border-2 border-rose-300 rounded-3xl p-5 text-rose-950 space-y-2 shadow-sm"
+            className="bg-rose-50 border border-rose-200 rounded-3xl p-5 text-rose-950 space-y-1.5 shadow-sm"
           >
             <div className="flex items-center gap-2 font-extrabold text-base text-rose-800">
-              <Lock className="w-5 h-5 shrink-0" />한 휴대폰(기기)에서는 본인 1회만 참여할 수 있습니다
+              <Lock className="w-5 h-5 shrink-0" />한 기기에서는 본인 1회만 참여할 수 있습니다
             </div>
-            <p className="text-sm text-rose-900/90">
-              무분별한 대리 입력을 방지하기 위해 이미 다른 성도님 명의로 제출이 완료된 기기에서는 추가 신규 등록이 제한됩니다. 본인이 이미 제출한 내역을 보시려면 본인의 성함과 번호 뒷자리를 입력해 주세요.
+            <p className="text-xs sm:text-sm text-rose-900/90">
+              대리 입력 방지를 위해 이미 다른 명의로 제출이 완료된 휴대폰에서는 신규 등록이 제한됩니다.
             </p>
             {isSampleMode && (
-              <p className="text-xs font-bold text-[#03317b] bg-[#eef3fb] border border-[#03317b]/20 rounded-xl px-3 py-2 mt-2">
-                💡 [보고용 샘플 모드 안내] 상단 시연 바의 &lsquo;샘플 입력 리셋&rsquo; 버튼을 누르면 기기 잠금이 즉시 해제됩니다!
+              <p className="text-xs font-bold text-[#03317b] bg-white rounded-xl px-3 py-2 mt-2 border border-[#03317b]/15">
+                💡 상단 시연 바의 &lsquo;샘플 리셋&rsquo; 버튼을 누르면 기기 잠금이 즉시 해제됩니다.
               </p>
             )}
           </div>
         )}
 
-        {/* Entry Form */}
+        {/* Trendy Bento Entry Card with One-Tap Department Chips */}
         <form
           onSubmit={handleEntrySubmit}
           aria-labelledby="entry-form-heading"
-          className="bg-white rounded-3xl p-5 sm:p-6 shadow-md border-2 border-[#03317b]/15 space-y-4"
+          className="bento-card p-6 sm:p-7 space-y-5"
         >
-          <h2 id="entry-form-heading" className="font-extrabold text-lg text-[#021c47]">
-            {phase === 'OPEN' ? '본인 확인 및 입장하기' : '참여 성도 본인 확인 (결과 조회)'}
-          </h2>
-
-          <div>
-            <label htmlFor="member-dept" className="block text-sm font-bold text-slate-800 mb-1.5">
-              소속 회 선택 <span aria-hidden="true" className="text-rose-600">*</span>
-            </label>
-            <select
-              id="member-dept"
-              name="department"
-              value={dept}
-              onChange={(e) => setDept(e.target.value as Department)}
-              className="w-full rounded-xl border-2 border-slate-300 bg-[#f8faff] px-3.5 py-3 font-bold text-slate-900 focus:border-[#03317b] focus:bg-white"
-            >
-              {DEPARTMENTS.map((d) => (
-                <option key={d} value={d}>
-                  {d}
-                </option>
-              ))}
-            </select>
-            <p className="text-xs text-slate-500 mt-1">
-              ※ 소속 회를 다르게 선택하더라도 성함과 번호 뒷자리가 같으면 동일인으로 인식됩니다.
-            </p>
+          <div className="flex items-center justify-between">
+            <h2 id="entry-form-heading" className="font-extrabold text-lg sm:text-xl text-[#0b1933]">
+              {phase === 'OPEN' ? '본인 확인 후 시작하기' : '참여 성도 결과 조회'}
+            </h2>
+            <span className="text-[11px] font-bold text-slate-400">번호 외부 비공개</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* One-Tap 8-Department Tactile Chip Grid */}
+          <fieldset className="space-y-2">
+            <legend className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">
+              소속 회 선택
+            </legend>
+            <div className="grid grid-cols-4 gap-2 pt-0.5">
+              {DEPARTMENTS.map((d) => {
+                const selected = dept === d;
+                const shortLabel = d === '중진 및 교역자' ? '중진·교역자' : d;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => setDept(d)}
+                    className={`py-2.5 px-1.5 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer truncate ${
+                      selected
+                        ? 'brand-royal-btn text-white scale-[1.02]'
+                        : 'bg-[#f2f5fb] text-slate-600 hover:bg-[#e6ecf8]'
+                    }`}
+                  >
+                    {shortLabel}
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* Soft Toss-Style Inputs */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label htmlFor="member-name" className="block text-sm font-bold text-slate-800 mb-1.5">
-                성함 <span aria-hidden="true" className="text-rose-600">*</span>
+              <label htmlFor="member-name" className="block text-xs font-extrabold text-slate-500 mb-1.5">
+                성함 <span className="font-medium text-slate-400">(동명이인 A·B 포함)</span>
               </label>
               <input
                 id="member-name"
@@ -443,23 +437,19 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   setNameInput(e.target.value);
                   if (loginError) setLoginError(null);
                 }}
-                placeholder="예: 홍길동 또는 홍길동A"
+                placeholder="홍길동 / 홍길동A"
                 autoComplete="name"
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="next"
-                aria-describedby="name-help"
-                className="w-full rounded-xl border-2 border-slate-300 bg-[#f8faff] px-3.5 py-3 font-bold text-slate-900 focus:border-[#03317b] focus:bg-white"
+                className="soft-input w-full px-4 py-3.5 font-extrabold text-[#0b1933] placeholder:text-slate-400 placeholder:font-medium"
               />
-              <span id="name-help" className="block text-xs text-slate-500 mt-1">
-                동명이인 알파벳(A, B 등) 해당자는 함께 기재
-              </span>
             </div>
 
             <div>
-              <label htmlFor="member-last4" className="block text-sm font-bold text-slate-800 mb-1.5">
-                전화번호 뒷자리 (4자리) <span aria-hidden="true" className="text-rose-600">*</span>
+              <label htmlFor="member-last4" className="block text-xs font-extrabold text-slate-500 mb-1.5">
+                휴대폰 뒷자리 4자리
               </label>
               <input
                 id="member-last4"
@@ -475,22 +465,34 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   setLast4Input(digits);
                   if (loginError) setLoginError(null);
                 }}
-                placeholder="예: 1234"
+                placeholder="1234"
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="done"
-                aria-describedby="last4-help"
-                className="w-full rounded-xl border-2 border-slate-300 bg-[#f8faff] px-3.5 py-3 font-extrabold tracking-widest text-slate-900 focus:border-[#03317b] focus:bg-white"
+                className="soft-input w-full px-4 py-3.5 font-black tracking-[0.2em] text-[#0b1933] placeholder:text-slate-400 placeholder:tracking-normal placeholder:font-medium"
               />
-              <span id="last4-help" className="block text-xs text-slate-500 mt-1">
-                본인 확인용이며 외부에 노출되지 않습니다
-              </span>
             </div>
           </div>
 
+          {/* Expandable Detailed Rules + Single Clean Agreement Toggle */}
+          <details className="group bg-[#f7f9fd] rounded-2xl border border-slate-200/70 px-4 py-3 text-xs text-slate-600">
+            <summary className="font-bold text-slate-700 cursor-pointer flex items-center justify-between list-none">
+              <span>📌 참여 및 현장 시상 유의사항 자세히 보기</span>
+              <ChevronDown className="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" />
+            </summary>
+            <ul className="mt-2.5 pt-2.5 border-t border-slate-200/70 space-y-1.5 leading-relaxed list-disc pl-4">
+              <li>소속 회가 달라도 <strong>성함 + 전화번호 뒷자리</strong>가 같으면 동일인(중복)으로 처리됩니다.</li>
+              <li>이미 제출하신 분이 다시 입장하시면 작성하신 내용과 게시판을 바로 보실 수 있습니다.</li>
+              <li>18:00~23:55 내 미기록자는 마감 후 게시판 및 순위 열람이 불가합니다.</li>
+              <li className="text-rose-700 font-bold">
+                표어 시상은 송구영신예배 현장에 계신 본인만 수상 가능합니다. (대리 입력·대리 수상 불가)
+              </li>
+            </ul>
+          </details>
+
           {phase === 'OPEN' && (
-            <label className="flex items-start gap-2.5 p-3.5 rounded-2xl bg-[#f4f7fc] border border-[#03317b]/25 cursor-pointer">
+            <label className="flex items-center gap-3 p-3.5 rounded-2xl bg-[#f2f5fb] hover:bg-[#eaf0fb] transition cursor-pointer">
               <input
                 type="checkbox"
                 checked={agreedNotice}
@@ -498,10 +500,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   setAgreedNotice(e.target.checked);
                   if (loginError) setLoginError(null);
                 }}
-                className="mt-1 w-5 h-5 accent-[#03317b] shrink-0"
+                className="w-5 h-5 accent-[#03317b] rounded shrink-0"
               />
-              <span className="text-xs sm:text-sm font-bold text-[#021c47] leading-snug">
-                [필수] 각 항목은 단 1회만 제출 가능(수정 불가)하며, 표어 시상은 송구영신예배 현장에 있는 본인만 받을 수 있음을 확인했습니다.
+              <span className="text-xs sm:text-sm font-bold text-[#0b1933] leading-snug">
+                1회 확정 후 수정 불가 및 현장 본인 시상 원칙을 확인했습니다
               </span>
             </label>
           )}
@@ -509,7 +511,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           {loginError && (
             <p
               role="alert"
-              className="text-sm font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 flex items-center gap-2"
+              className="text-xs sm:text-sm font-bold text-rose-700 bg-rose-50 border border-rose-100 rounded-2xl px-4 py-3 flex items-center gap-2"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               {loginError}
@@ -518,9 +520,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
           <button
             type="submit"
-            className="w-full py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base sm:text-lg transition cursor-pointer"
+            className="w-full py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 cursor-pointer"
           >
-            {phase === 'OPEN' ? '입장하기 (작성 및 조회)' : '내 기록 및 표어 순위 확인하기'}
+            <span>{phase === 'OPEN' ? '시작하기' : '내 기록 및 순위 보기'}</span>
+            <ArrowRight className="w-5 h-5 text-[#fde9a7]" />
           </button>
         </form>
       </div>
@@ -570,71 +573,71 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   // ---------------------------------------------------------------------------
   if (phase === 'CLOSED_WAITING' || phase === 'ANNOUNCED') {
     return (
-      <div className="max-w-5xl mx-auto py-4 px-4 space-y-5">
-        <div className="bg-white rounded-2xl p-3.5 sm:p-4 border border-[#03317b]/20 shadow-xs flex flex-wrap items-center justify-between gap-2">
+      <div className="max-w-5xl mx-auto py-4 sm:py-6 px-4 space-y-5">
+        <div className="bento-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span
               className={`px-3 py-1 rounded-full text-xs font-extrabold border ${deptBadge.bg} ${deptBadge.text} ${deptBadge.border}`}
             >
               {liveRecord.department}
             </span>
-            <strong className="text-[#021c47] font-extrabold text-base">
-              {liveRecord.name} 성도님
+            <strong className="text-[#0b1933] font-extrabold text-sm sm:text-base">
+              {liveRecord.name}님
             </strong>
-            <span className="text-xs text-[#03317b] bg-[#eef3fb] border border-[#03317b]/20 px-2.5 py-0.5 rounded-full font-bold">
-              참여 인증됨
+            <span className="inline-flex items-center gap-1 text-[11px] text-[#03317b] bg-[#eef3fb] px-2.5 py-0.5 rounded-full font-bold">
+              <Check className="w-3 h-3" /> 참여 인증
             </span>
           </div>
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-[#03317b] px-3 py-1.5 rounded-xl bg-slate-100 cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#03317b] px-3 py-1.5 rounded-xl bg-slate-100 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            다른 이름으로 조회
+            다른 이름 조회
           </button>
         </div>
 
-        {/* 3-Tab Switcher after 23:55 */}
+        {/* Modern Pill Segmented Control */}
         <nav
           aria-label="마감 후 메뉴"
-          className="grid grid-cols-3 gap-2 bg-[#dfe7f5] p-1.5 rounded-2xl"
+          className="grid grid-cols-3 gap-1.5 bg-[#e5ecf8] p-1.5 rounded-2xl"
         >
           <button
             type="button"
             onClick={() => setClosedTab('RANKING')}
             className={`py-2.5 px-2 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer ${
               closedTab === 'RANKING'
-                ? 'brand-royal-btn text-[#fbe8a6]'
-                : 'text-slate-700 hover:text-[#03317b]'
+                ? 'brand-royal-btn text-white'
+                : 'text-slate-600 hover:text-[#03317b]'
             }`}
           >
-            <Trophy className="w-4 h-4 shrink-0" />
-            <span>표어 순위 확인</span>
+            <Trophy className="w-4 h-4 text-[#fde9a7] shrink-0" />
+            <span>표어 순위</span>
           </button>
           <button
             type="button"
             onClick={() => setClosedTab('CANVAS')}
             className={`py-2.5 px-2 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer ${
               closedTab === 'CANVAS'
-                ? 'brand-royal-btn text-[#fbe8a6]'
-                : 'text-slate-700 hover:text-[#03317b]'
+                ? 'brand-royal-btn text-white'
+                : 'text-slate-600 hover:text-[#03317b]'
             }`}
           >
             <MessageSquareHeart className="w-4 h-4 shrink-0" />
-            <span>한마디 게시판</span>
+            <span>한마디 캔버스</span>
           </button>
           <button
             type="button"
             onClick={() => setClosedTab('MY_SUMMARY')}
             className={`py-2.5 px-2 rounded-xl font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 transition cursor-pointer ${
               closedTab === 'MY_SUMMARY'
-                ? 'brand-royal-btn text-[#fbe8a6]'
-                : 'text-slate-700 hover:text-[#03317b]'
+                ? 'brand-royal-btn text-white'
+                : 'text-slate-600 hover:text-[#03317b]'
             }`}
           >
             <FileCheck2 className="w-4 h-4 shrink-0" />
-            <span>내가 쓴 기록</span>
+            <span>내 기록</span>
           </button>
         </nav>
 
@@ -655,14 +658,17 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         )}
 
         {closedTab === 'MY_SUMMARY' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-white rounded-3xl p-6 border-2 border-[#e2b040]/60 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-[#7c5308] bg-[#fef6dc] border border-[#e2b040]/50 px-3 py-1 rounded-full">
-                  1. 거제교회 한 해를 돌아보며 한마디
-                </span>
-                <img src={CHEONGSUNI_SRC} alt="" aria-hidden="true" className="h-10 w-auto" />
-              </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-6">
+            <div className="bento-card-gold p-6 relative space-y-3">
+              <img
+                src={CHEONGSUNI_PEEK_SRC}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-11 right-5 h-16 w-auto"
+              />
+              <span className="text-xs font-extrabold text-[#7c5308] bg-[#fef4d1] px-3 py-1 rounded-full">
+                나의 올해 한마디
+              </span>
               {liveRecord.message ? (
                 <div className="zion-night-canvas rounded-2xl p-5 flex justify-center">
                   <div
@@ -690,28 +696,31 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   </div>
                 </div>
               ) : (
-                <p className="text-sm text-slate-500 py-6 text-center">작성하지 않으셨습니다.</p>
+                <p className="text-sm text-slate-400 py-8 text-center">작성 내역이 없습니다.</p>
               )}
             </div>
 
-            <div className="bg-white rounded-3xl p-6 border-2 border-[#03317b]/25 shadow-sm space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-extrabold text-[#03317b] bg-[#eef3fb] px-3 py-1 rounded-full">
-                  2. {yearLabel} 예상 표어
-                </span>
-                <img src={CHEONGRANGI_SRC} alt="" aria-hidden="true" className="h-10 w-auto" />
-              </div>
+            <div className="bento-card p-6 relative overflow-hidden space-y-3">
+              <img
+                src={CHEONGRANGI_AWARD_SRC}
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute -bottom-3 -right-2 h-24 w-auto opacity-20"
+              />
+              <span className="text-xs font-extrabold text-[#03317b] bg-[#eef3fb] px-3 py-1 rounded-full">
+                나의 {yearLabel} 예상 표어
+              </span>
               {liveRecord.motto ? (
-                <div className="p-5 rounded-2xl bg-[#f4f7fc] border-2 border-[#03317b]/20 space-y-2">
-                  <p className="font-jua text-2xl text-[#021c47]">
+                <div className="p-5 rounded-2xl bg-[#f3f6fb] space-y-2 relative z-10">
+                  <p className="font-jua text-2xl text-[#0b1933]">
                     “{stripYearPrefix(liveRecord.motto.rawText)}”
                   </p>
                   <p className="text-xs font-bold text-[#03317b]">
-                    받은 성도 센스 공감: {liveRecord.motto.likes || 0}회
+                    성도 센스 공감 {liveRecord.motto.likes || 0}회
                   </p>
                 </div>
               ) : (
-                <p className="text-sm text-slate-500 py-6 text-center">작성하지 않으셨습니다.</p>
+                <p className="text-sm text-slate-400 py-8 text-center">작성 내역이 없습니다.</p>
               )}
             </div>
           </div>
@@ -721,27 +730,25 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // OPEN PHASE (18:00 ~ 23:55): MISSION HUB + COMPOSERS + BOARDS
+  // OPEN PHASE (18:00 ~ 23:55): TRENDY CHARACTER-INTEGRATED BENTO HUB & COMPOSERS
   // ---------------------------------------------------------------------------
   const previewStickerTheme = STICKER_THEMES[activeStickerTheme];
   const previewStickerFont = STICKER_FONTS[activeStickerFont];
 
   return (
-    <div className="max-w-5xl mx-auto py-4 px-4 space-y-5">
-      {/* Top User Bar */}
-      <div className="bg-white rounded-2xl p-3.5 sm:p-4 border-2 border-[#03317b]/15 shadow-xs flex flex-wrap items-center justify-between gap-2.5">
+    <div className="max-w-5xl mx-auto py-4 sm:py-6 px-4 space-y-5">
+      {/* Compact User Pill Header */}
+      <div className="bento-card px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 flex-wrap">
           <span
             className={`px-3 py-1 rounded-full text-xs font-extrabold border ${deptBadge.bg} ${deptBadge.text} ${deptBadge.border}`}
           >
             {liveRecord.department}
           </span>
-          <strong className="text-[#021c47] font-extrabold text-base">
-            {liveRecord.name} 성도님
-          </strong>
+          <strong className="text-[#0b1933] font-extrabold text-base">{liveRecord.name}님</strong>
           {(hasMessage || hasMotto) && (
             <span className="text-xs font-extrabold brand-gold-badge px-2.5 py-0.5 rounded-full">
-              {hasMessage && hasMotto ? '2개 모두 제출 완료' : '1개 제출 완료'}
+              {hasMessage && hasMotto ? '모든 미션 완료' : '1개 제출 완료'}
             </span>
           )}
         </div>
@@ -751,15 +758,15 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <button
               type="button"
               onClick={() => setOpenView('HUB')}
-              className="px-3.5 py-1.5 rounded-xl brand-royal-btn text-xs sm:text-sm font-extrabold cursor-pointer transition"
+              className="px-3.5 py-1.5 rounded-xl brand-royal-btn text-xs sm:text-sm font-extrabold cursor-pointer"
             >
-              ← 참여 홈으로
+              ← 홈으로
             </button>
           )}
           <button
             type="button"
             onClick={onLogout}
-            className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-[#03317b] px-3 py-1.5 rounded-xl bg-slate-100 cursor-pointer"
+            className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#03317b] px-3 py-1.5 rounded-xl bg-slate-100 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             나가기
@@ -767,19 +774,15 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         </div>
       </div>
 
-      {/* Already Submitted Notice */}
+      {/* Returning User Banner + Dispute Link */}
       {(hasMessage || hasMotto) && openView === 'HUB' && (
-        <div className="bg-[#eef3fb] border-2 border-[#03317b]/25 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="w-5 h-5 text-[#03317b] shrink-0 mt-0.5" />
-            <div className="text-sm text-[#021c47]">
-              <strong className="font-extrabold">
-                {hasMessage && hasMotto
-                  ? '이미 모든 항목이 제출되었습니다!'
-                  : '제출하신 항목이 안전하게 기록되어 있습니다.'}
-              </strong>{' '}
-              제출된 내용은 수정할 수 없으며, 아래에서 작성하신 내역과 성도님들의 게시판을 확인하실 수 있습니다.
-            </div>
+        <div className="bg-white/90 rounded-2xl px-4 py-3.5 border border-[#03317b]/15 shadow-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="w-5 h-5 text-[#03317b] shrink-0" />
+            <span className="text-xs sm:text-sm text-slate-700 font-medium">
+              <strong className="font-extrabold text-[#0b1933]">제출이 완료된 기록입니다.</strong>{' '}
+              확정된 내용은 수정할 수 없으며 아래에서 게시판을 자유롭게 관람하실 수 있습니다.
+            </span>
           </div>
 
           {!disputeSent ? (
@@ -795,66 +798,60 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 });
                 setDisputeSent(true);
               }}
-              className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-rose-700 underline cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
             >
               <HelpCircle className="w-3.5 h-3.5" />
-              본인이 작성한 적이 없나요?
+              제가 쓴 게 아니에요
             </button>
           ) : (
-            <span className="text-xs font-bold text-[#03317b] bg-white px-2.5 py-1 rounded-lg border border-[#03317b]/20">
-              ✓ 관리자에게 확인 요청이 접수되었습니다
-            </span>
+            <span className="text-xs font-bold text-[#03317b]">✓ 관리자 확인 접수됨</span>
           )}
         </div>
       )}
 
-      {/* SUBVIEW 1: HUB (Cheongsuni Card 1 + Cheongrangi Card 2) */}
+      {/* SUBVIEW 1: HUB — Peeking Cheongsuni Card + Corner-Bleed Trophy Cheongrangi Card */}
       {openView === 'HUB' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          {/* Card 1: 올해의 한마디 with Cheongsuni */}
-          <section className="bg-white rounded-3xl p-6 border-2 border-[#e2b040]/80 shadow-md flex flex-col justify-between space-y-5 relative overflow-hidden">
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="px-3 py-1 rounded-full bg-[#fef6dc] text-[#7c5308] border border-[#e2b040]/60 font-extrabold text-xs">
-                  참여 1 · 성전 현수막 제작
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-8">
+          {/* Card 1: Peeking Cheongsuni resting her paws right over the top border! */}
+          <section className="bento-card-gold p-6 sm:p-7 relative flex flex-col justify-between space-y-5">
+            <img
+              src={CHEONGSUNI_PEEK_SRC}
+              alt="카드 위로 빼꼼 인사하는 청순이"
+              draggable={false}
+              className="pointer-events-none select-none absolute -top-14 right-6 h-20 sm:h-22 w-auto drop-shadow-[0_6px_14px_rgba(3,49,123,0.16)] z-20"
+            />
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-lg bg-[#fef4d1] text-[#7c5308] font-extrabold text-xs">
+                  STEP 01 · 본당 현수막
                 </span>
-                {hasMessage ? (
-                  <span className="text-xs font-extrabold text-[#03317b] bg-[#eef3fb] px-2.5 py-1 rounded-full border border-[#03317b]/20">
+                {hasMessage && (
+                  <span className="text-xs font-extrabold text-[#03317b] bg-[#eef3fb] px-2.5 py-1 rounded-lg">
                     ✓ 제출 완료
                   </span>
-                ) : (
-                  <span className="text-xs font-bold text-slate-500">선택 참여 · 1회 한정</span>
                 )}
               </div>
 
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <h2 className="font-jua text-2xl text-[#021c47]">
-                  거제교회 한 해를 돌아보며 한마디!
-                </h2>
-                <img
-                  src={CHEONGSUNI_SRC}
-                  alt="청순이"
-                  className="h-16 w-auto shrink-0 drop-shadow-sm"
-                />
-              </div>
-
-              <p className="text-sm text-slate-600 leading-relaxed">
-                올 한 해 감사했던 일, 식구들에게 전하고 싶은 따뜻한 마음을 남겨주세요. 성도님들의 등불 카드가 밤하늘에 모여 <strong>성전 본당 대형 현수막</strong>으로 게시됩니다!
+              <h2 className="text-xl sm:text-2xl font-black text-[#0b1933] tracking-tight">
+                올 한 해를 돌아보며
+                <br />
+                따뜻한 한마디 등불 띄우기
+              </h2>
+              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed font-medium">
+                청순이와 함께 남긴 한마디 등불이 밤하늘 캔버스를 수놓고, 성전 본당 대형 현수막으로 제작됩니다.
               </p>
 
               {liveRecord.message && (
-                <div className="mt-3 zion-night-canvas p-4 rounded-2xl border border-[#e2b040]/50">
+                <div className="zion-night-canvas p-4 rounded-2xl">
                   <div
-                    className={`p-4 rounded-xl border-2 shadow-md space-y-1.5 ${
+                    className={`p-4 rounded-xl border-2 shadow-md space-y-1 ${
                       STICKER_THEMES[liveRecord.message.theme]?.cardBg ?? STICKER_THEMES.butter.cardBg
                     } ${
                       STICKER_THEMES[liveRecord.message.theme]?.cardBorder ??
                       STICKER_THEMES.butter.cardBorder
                     }`}
                   >
-                    <span className="text-[11px] font-extrabold text-amber-900/70 block">
-                      내가 남긴 한마디 (확정됨)
-                    </span>
                     <p
                       className={`${
                         STICKER_FONTS[liveRecord.message.font]?.className ?? 'font-gaegu font-bold'
@@ -874,86 +871,83 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               )}
             </div>
 
-            <div className="space-y-2 pt-2">
+            <div className="pt-2">
               {!hasMessage ? (
                 <button
                   type="button"
                   onClick={() => setOpenView('WRITE_MESSAGE')}
-                  className="w-full py-3.5 px-4 rounded-2xl brand-gold-btn font-extrabold text-base transition cursor-pointer"
+                  className="w-full py-4 px-5 rounded-2xl brand-gold-btn font-extrabold text-base flex items-center justify-center gap-2 cursor-pointer"
                 >
-                  따뜻한 한마디 등불 띄우기 →
+                  <span>한마디 등불 작성하기</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setOpenView('CANVAS')}
-                  className="w-full py-3.5 px-4 rounded-2xl brand-royal-btn text-[#fbe8a6] font-extrabold text-base transition cursor-pointer"
+                  className="w-full py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base cursor-pointer"
                 >
-                  시온의 밤 별빛·풍등 캔버스 전체 보기 🏮
+                  별빛·풍등 캔버스 전체 보기 🏮
                 </button>
               )}
             </div>
           </section>
 
-          {/* Card 2: 신 44년 표어를 맞춰라! with Cheongrangi */}
-          <section className="bg-white rounded-3xl p-6 border-2 border-[#03317b]/30 shadow-md flex flex-col justify-between space-y-5 relative overflow-hidden">
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="px-3 py-1 rounded-full bg-[#eef3fb] text-[#03317b] border border-[#03317b]/20 font-extrabold text-xs">
-                  참여 2 · 송구영신예배 현장 시상
+          {/* Card 2: Dark Royal Editorial Card with Large Cropped Trophy Cheongrangi in Bottom-Right! */}
+          <section className="brand-royal-hero rounded-[1.75rem] p-6 sm:p-7 relative overflow-hidden text-white flex flex-col justify-between space-y-5">
+            <img
+              src={CHEONGRANGI_AWARD_SRC}
+              alt="트로피를 든 청랑이"
+              draggable={false}
+              className="pointer-events-none select-none absolute -bottom-3 -right-3 h-36 sm:h-42 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)] opacity-95 z-10"
+            />
+
+            <div className="space-y-3 relative z-20 pr-20 sm:pr-28">
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded-lg brand-gold-badge font-extrabold text-xs">
+                  STEP 02 · 현장 시상
                 </span>
-                {hasMotto ? (
-                  <span className="text-xs font-extrabold text-[#03317b] bg-[#eef3fb] px-2.5 py-1 rounded-full border border-[#03317b]/20">
+                {hasMotto && (
+                  <span className="text-xs font-extrabold text-[#fde9a7] bg-white/15 px-2.5 py-1 rounded-lg">
                     ✓ 제출 완료
                   </span>
-                ) : (
-                  <span className="text-xs font-bold text-slate-500">단 1회 도전</span>
                 )}
               </div>
 
-              <div className="flex items-center justify-between gap-3 pt-1">
-                <h2 className="font-jua text-2xl text-[#021c47]">
-                  {yearLabel} 표어를 맞춰라!
-                </h2>
-                <img
-                  src={CHEONGRANGI_SRC}
-                  alt="청랑이"
-                  className="h-16 w-auto shrink-0 drop-shadow-sm"
-                />
-              </div>
-
-              <p className="text-sm text-slate-600 leading-relaxed">
-                다가오는 새해 표어를 상상해 적어보세요! 단어·어순·조사·띄어쓰기 고득점자와 기발하고 재밌는 이색 표어 작성자께 예배 직후 <strong>강사님께서 직접 시상</strong>하십니다.
+              <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                <span className="text-gold-gradient">{yearLabel} 표어</span>를 맞춰라!
+              </h2>
+              <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed">
+                단어·어순·조사·띄어쓰기 정밀 채점 고득점자와 기발한 이색 표어 주인공께 예배 직후 강사님께서 직접 시상하십니다!
               </p>
 
               {liveRecord.motto && (
-                <div className="mt-3 p-4 rounded-2xl bg-[#f4f7fc] border-2 border-[#03317b]/20 space-y-1">
-                  <span className="text-[11px] font-extrabold text-[#03317b] block">
-                    내가 제출한 예상 표어 (확정됨)
-                  </span>
-                  <p className="font-jua text-xl text-[#021c47]">
+                <div className="p-3.5 rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 space-y-0.5">
+                  <span className="text-[10px] font-bold text-[#fde9a7] block">내 제출 표어</span>
+                  <p className="font-jua text-lg sm:text-xl text-white">
                     “{stripYearPrefix(liveRecord.motto.rawText)}”
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="space-y-2 pt-2">
+            <div className="pt-2 relative z-20 pr-24 sm:pr-32">
               {!hasMotto ? (
                 <button
                   type="button"
                   onClick={() => setOpenView('WRITE_MOTTO')}
-                  className="w-full py-3.5 px-4 rounded-2xl brand-royal-btn font-extrabold text-base transition cursor-pointer"
+                  className="w-full py-4 px-5 rounded-2xl brand-gold-btn font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  {yearLabel} 예상 표어 도전하기 →
+                  <span>예상 표어 도전하기</span>
+                  <ArrowRight className="w-4 h-4" />
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={() => setOpenView('MOTTO_FEED')}
-                  className="w-full py-3.5 px-4 rounded-2xl brand-royal-btn font-extrabold text-base transition cursor-pointer"
+                  className="w-full py-4 px-5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-[#fde9a7]/50 text-[#fde9a7] font-extrabold text-sm sm:text-base cursor-pointer transition"
                 >
-                  성도님들의 예상 표어 구경하기 👀
+                  예상 표어 구경하기 👀
                 </button>
               )}
             </div>
@@ -961,265 +955,255 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         </div>
       )}
 
-      {/* SUBVIEW 2: WRITE MESSAGE */}
+      {/* SUBVIEW 2: WRITE MESSAGE with Peeking Cheongsuni */}
       {openView === 'WRITE_MESSAGE' && !hasMessage && (
-        <form
-          onSubmit={handleTrySubmitMessage}
-          className="max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-7 border-2 border-[#e2b040]/80 shadow-lg space-y-5"
-        >
-          <div className="flex items-center justify-between gap-3">
+        <div className="max-w-2xl mx-auto pt-10">
+          <form
+            onSubmit={handleTrySubmitMessage}
+            className="bento-card-gold p-6 sm:p-8 relative space-y-5"
+          >
+            <img
+              src={CHEONGSUNI_PEEK_SRC}
+              alt="청순이"
+              draggable={false}
+              className="pointer-events-none select-none absolute -top-14 right-7 h-20 sm:h-22 w-auto drop-shadow-md z-20"
+            />
+
             <div>
-              <span className="text-xs font-extrabold text-[#7c5308] bg-[#fef6dc] border border-[#e2b040]/60 px-3 py-1 rounded-full">
-                단 1회 작성 · 성전 본당 현수막 게시
+              <span className="text-xs font-extrabold text-[#7c5308] bg-[#fef4d1] px-3 py-1 rounded-full">
+                단 1회 작성 · 성전 본당 현수막 수록
               </span>
-              <h2 className="font-jua text-2xl sm:text-3xl text-[#021c47] mt-2">
+              <h2 className="text-2xl sm:text-3xl font-black text-[#0b1933] mt-2.5">
                 거제교회 한 해를 돌아보며 한마디!
               </h2>
-              <p className="text-sm text-slate-600 mt-1">
-                남겨주신 한마디가 밤하늘 등불 카드로 떠올라 본당 현수막으로 제작됩니다.
-              </p>
-            </div>
-            <img
-              src={CHEONGSUNI_SRC}
-              alt="청순이"
-              className="h-20 w-auto shrink-0 drop-shadow-md"
-            />
-          </div>
-
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="one-word-textarea" className="text-sm font-extrabold text-[#021c47]">
-                한마디 내용 입력 (최대 50자)
-              </label>
-              <span
-                className={`text-xs font-extrabold ${
-                  msgText.length >= 45 ? 'text-rose-600' : 'text-[#03317b]'
-                }`}
-              >
-                {msgText.length} / 50자
-              </span>
-            </div>
-            <textarea
-              id="one-word-textarea"
-              name="messageText"
-              rows={3}
-              maxLength={50}
-              required
-              value={msgText}
-              onChange={(e) => {
-                setMsgText(e.target.value);
-                if (msgError) setMsgError(null);
-              }}
-              placeholder="예: 올 한 해 말씀 안에서 거제교회 식구들과 함께여서 정말 행복했습니다!"
-              className="w-full rounded-2xl border-2 border-slate-300 bg-[#f8faff] p-4 text-slate-900 font-medium focus:border-[#03317b] focus:bg-white"
-            />
-          </div>
-
-          {/* Live Starry Lantern Card Preview */}
-          <div className="zion-night-canvas rounded-2xl p-4 sm:p-5 border-2 border-[#e2b040]/65 space-y-3.5">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <span className="text-xs font-extrabold text-[#fbe8a6]">
-                🏮 내 등불 카드 미리보기 ({previewStickerTheme.label} · {previewStickerFont.label})
-              </span>
-              <button
-                type="button"
-                onClick={() => setStyleIdx((prev) => prev + 1)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 border border-[#fbe8a6]/50 hover:bg-white/25 text-xs font-extrabold text-[#fbe8a6] cursor-pointer transition"
-              >
-                <Dice5 className="w-4 h-4" />
-                문체 · 등불 빛깔 바꾸기
-              </button>
             </div>
 
-            <div className="flex justify-center py-2">
-              <div
-                className={`relative w-[256px] min-h-[152px] rounded-xl p-3.5 border-2 shadow-[0_8px_28px_rgba(0,0,0,0.45),0_0_20px_rgba(251,232,166,0.25)] ${previewStickerTheme.cardBg} ${previewStickerTheme.cardBorder}`}
-              >
-                <div
-                  className={`w-full h-full min-h-[124px] rounded-lg border ${previewStickerTheme.innerBorder} px-3.5 py-2.5 flex flex-col justify-between relative`}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label htmlFor="one-word-textarea" className="text-xs font-extrabold text-slate-500">
+                  메시지 작성 (최대 50자)
+                </label>
+                <span
+                  className={`text-xs font-extrabold ${
+                    msgText.length >= 45 ? 'text-rose-600' : 'text-[#03317b]'
+                  }`}
                 >
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 left-2 text-[10px] text-amber-700/45"
-                  >
-                    {previewStickerTheme.ornament}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 right-2 text-[10px] text-amber-700/45"
-                  >
-                    {previewStickerTheme.ornament}
-                  </span>
+                  {msgText.length} / 50자
+                </span>
+              </div>
+              <textarea
+                id="one-word-textarea"
+                name="messageText"
+                rows={3}
+                maxLength={50}
+                required
+                value={msgText}
+                onChange={(e) => {
+                  setMsgText(e.target.value);
+                  if (msgError) setMsgError(null);
+                }}
+                placeholder="올 한 해 말씀 안에서 식구들과 함께여서 정말 행복했습니다!"
+                className="soft-input w-full p-4 text-[#0b1933] font-semibold"
+              />
+            </div>
 
-                  <p
-                    className={`${previewStickerFont.className} ${previewStickerFont.fontSizeClass} ${previewStickerTheme.textColor} text-center my-auto break-words pt-2`}
-                  >
-                    {msgText.trim() || '여기에 입력하신 따뜻한 한마디가 등불 카드에 담깁니다!'}
-                  </p>
+            {/* Live Starry Lantern Card Preview */}
+            <div className="zion-night-canvas rounded-3xl p-5 border border-[#e5b446]/50 space-y-3.5">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <span className="text-xs font-extrabold text-[#fde9a7]">
+                  🏮 실시간 등불 카드 미리보기 ({previewStickerFont.label})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setStyleIdx((prev) => prev + 1)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/15 border border-[#fde9a7]/45 hover:bg-white/25 text-xs font-extrabold text-[#fde9a7] cursor-pointer transition"
+                >
+                  <Dice5 className="w-3.5 h-3.5" />
+                  문체·빛깔 변경
+                </button>
+              </div>
+
+              <div className="flex justify-center py-2">
+                <div
+                  className={`relative w-[260px] min-h-[152px] rounded-xl p-3.5 border-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] ${previewStickerTheme.cardBg} ${previewStickerTheme.cardBorder}`}
+                >
                   <div
-                    className={`text-right mt-2 ${previewStickerFont.className} ${previewStickerFont.authorSizeClass} ${previewStickerTheme.subTextColor}`}
+                    className={`w-full h-full min-h-[124px] rounded-lg border ${previewStickerTheme.innerBorder} px-3.5 py-2.5 flex flex-col justify-between relative`}
                   >
-                    - {liveRecord.department} {liveRecord.name}
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 left-2 text-[10px] text-amber-700/45"
+                    >
+                      {previewStickerTheme.ornament}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className="absolute top-1.5 right-2 text-[10px] text-amber-700/45"
+                    >
+                      {previewStickerTheme.ornament}
+                    </span>
+
+                    <p
+                      className={`${previewStickerFont.className} ${previewStickerFont.fontSizeClass} ${previewStickerTheme.textColor} text-center my-auto break-words pt-2`}
+                    >
+                      {msgText.trim() || '여기에 입력하신 따뜻한 한마디가 등불 카드에 담깁니다!'}
+                    </p>
+                    <div
+                      className={`text-right mt-2 ${previewStickerFont.className} ${previewStickerFont.authorSizeClass} ${previewStickerTheme.subTextColor}`}
+                    >
+                      - {liveRecord.department} {liveRecord.name}
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <p className="text-xs text-center text-[#fbe8a6]/90 font-medium">
-              ※ 카드 우측 하단에 본문과 동일한 문체로 <strong>- {liveRecord.department} {liveRecord.name}</strong> 서명이 함께 새겨집니다.
-            </p>
-          </div>
+            {msgError && (
+              <p role="alert" className="text-xs sm:text-sm font-bold text-rose-700 bg-rose-50 p-3.5 rounded-2xl">
+                {msgError}
+              </p>
+            )}
 
-          {msgError && (
-            <p role="alert" className="text-sm font-bold text-rose-700 bg-rose-50 p-3 rounded-xl">
-              {msgError}
-            </p>
-          )}
-
-          <div className="flex gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => setOpenView('HUB')}
-              className="px-5 py-3.5 rounded-2xl border-2 border-slate-300 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-            >
-              취소
-            </button>
-            <button
-              type="submit"
-              className="flex-1 py-3.5 px-5 rounded-2xl brand-royal-btn font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Send className="w-4 h-4 text-[#fbe8a6]" />
-              한마디 저장하기
-            </button>
-          </div>
-        </form>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setOpenView('HUB')}
+                className="px-5 py-4 rounded-2xl bg-[#f2f5fb] font-extrabold text-slate-600 hover:bg-[#e5ecf8] cursor-pointer"
+              >
+                뒤로
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Send className="w-4 h-4 text-[#fde9a7]" />
+                등불 카드 저장하기
+              </button>
+            </div>
+          </form>
+        </div>
       )}
 
-      {/* SUBVIEW 3: WRITE MOTTO */}
+      {/* SUBVIEW 3: WRITE MOTTO with Trophy Cheongrangi Banner */}
       {openView === 'WRITE_MOTTO' && !hasMotto && (
         <form
           onSubmit={handleTrySubmitMotto}
-          className="max-w-2xl mx-auto bg-white rounded-3xl p-6 sm:p-7 border-2 border-[#03317b]/30 shadow-lg space-y-5"
+          className="max-w-2xl mx-auto bento-card overflow-hidden space-y-0"
         >
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <span className="text-xs font-extrabold text-[#03317b] bg-[#eef3fb] border border-[#03317b]/20 px-3 py-1 rounded-full">
-                단 1회 도전 · 송구영신예배 직후 현장 시상
+          {/* Top Royal Header with Cropped 2D Trophy Cheongrangi */}
+          <div className="brand-royal-hero p-6 sm:p-7 relative overflow-hidden text-white border-0">
+            <div className="relative z-20 pr-24 sm:pr-32 space-y-1.5">
+              <span className="inline-block px-3 py-0.5 rounded-full brand-gold-badge text-[11px] font-extrabold">
+                단 1회 도전 · 송구영신예배 현장 시상
               </span>
-              <h2 className="font-jua text-2xl sm:text-3xl text-[#021c47] mt-2">
-                {yearLabel} 표어를 맞춰라!
+              <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
+                <span className="text-gold-gradient">{yearLabel} 표어</span>를 맞춰라!
               </h2>
+              <p className="text-xs sm:text-sm text-blue-100/85">
+                이색적이고 재치 넘치는 표어를 적어주신 분께도 특별상이 수여됩니다!
+              </p>
             </div>
             <img
-              src={CHEONGRANGI_SRC}
+              src={CHEONGRANGI_AWARD_SRC}
               alt="청랑이"
-              className="h-20 w-auto shrink-0 drop-shadow-md"
+              draggable={false}
+              className="pointer-events-none select-none absolute -bottom-3 right-2 h-28 sm:h-34 w-auto drop-shadow-xl z-10"
             />
           </div>
 
-          {/* Scoring Criteria Guide Card */}
-          <div className="bg-[#f4f7fc] border border-[#03317b]/20 rounded-2xl p-4 space-y-2.5">
-            <h3 className="text-sm font-extrabold text-[#021c47] flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-[#b88418]" />
-              100점 만점 평가 기준 안내
-            </h3>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
-              <div className="bg-white rounded-xl p-2.5 border border-[#03317b]/15">
-                <span className="text-[11px] font-bold text-slate-500 block">핵심 단어</span>
-                <strong className="text-base font-extrabold text-[#03317b]">45%</strong>
+          <div className="p-6 sm:p-7 space-y-5">
+            {/* Clean Bento 4-Metric Scoring Breakdown */}
+            <div className="bg-[#f4f7fc] rounded-2xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-extrabold text-[#03317b] flex items-center gap-1">
+                  <Sparkles className="w-3.5 h-3.5 text-[#d89f26]" />
+                  100점 만점 채점 비중 안내
+                </span>
+                <span className="text-[11px] font-bold text-rose-600">무작위 단어 나열 시 감점</span>
               </div>
-              <div className="bg-white rounded-xl p-2.5 border border-[#03317b]/15">
-                <span className="text-[11px] font-bold text-slate-500 block">단어 배열 순서</span>
-                <strong className="text-base font-extrabold text-[#03317b]">25%</strong>
-              </div>
-              <div className="bg-white rounded-xl p-2.5 border border-[#03317b]/15">
-                <span className="text-[11px] font-bold text-slate-500 block">조사·음절</span>
-                <strong className="text-base font-extrabold text-[#03317b]">15%</strong>
-              </div>
-              <div className="bg-white rounded-xl p-2.5 border border-[#03317b]/15">
-                <span className="text-[11px] font-bold text-slate-500 block">띄어쓰기</span>
-                <strong className="text-base font-extrabold text-[#03317b]">15%</strong>
+              <div className="grid grid-cols-4 gap-2 text-center">
+                {[
+                  { label: '핵심 단어', pct: '45%' },
+                  { label: '배열 순서', pct: '25%' },
+                  { label: '조사·음절', pct: '15%' },
+                  { label: '띄어쓰기', pct: '15%' },
+                ].map((m) => (
+                  <div key={m.label} className="bg-white rounded-xl py-2.5 px-1 shadow-2xs">
+                    <span className="text-[11px] font-semibold text-slate-400 block">{m.label}</span>
+                    <strong className="text-sm sm:text-base font-black text-[#03317b]">{m.pct}</strong>
+                  </div>
+                ))}
               </div>
             </div>
-            <ul className="text-xs text-slate-700 space-y-1 pt-1 list-disc pl-4 font-medium">
-              <li>아무 단어나 길게 나열하면 불필요한 어휘 비율만큼 감점됩니다.</li>
-              <li>
-                앞에 <strong>&lsquo;{yearLabel}&rsquo;은 적지 마시고</strong> 표어 본문만 입력해 주세요! (예:{' '}
-                <code>사명완수의 해</code>)
-              </li>
-              <li className="text-rose-700 font-bold">
-                시상식 때 예배 현장에 계신 본인만 수상하실 수 있습니다. (기발하고 재밌는 이색 표어 특별상도 있어요!)
-              </li>
-            </ul>
-          </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label htmlFor="motto-input" className="text-sm font-extrabold text-[#021c47]">
-                예상 표어 본문 (최대 35자)
-              </label>
-              <span
-                className={`text-xs font-extrabold ${
-                  stripYearPrefix(mottoText).length >= 32 ? 'text-rose-600' : 'text-[#03317b]'
-                }`}
-              >
-                {stripYearPrefix(mottoText).length} / 35자
-              </span>
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label htmlFor="motto-input" className="text-xs font-extrabold text-slate-500">
+                  표어 본문만 입력 (&lsquo;{yearLabel}&rsquo; 생략 · 최대 35자)
+                </label>
+                <span
+                  className={`text-xs font-extrabold ${
+                    stripYearPrefix(mottoText).length >= 32 ? 'text-rose-600' : 'text-[#03317b]'
+                  }`}
+                >
+                  {stripYearPrefix(mottoText).length} / 35자
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <span className="px-4 py-3.5 rounded-2xl bg-[#03317b] text-[#fde9a7] font-extrabold text-sm sm:text-base shrink-0 text-center">
+                  {yearLabel} 표어는?
+                </span>
+                <input
+                  id="motto-input"
+                  name="motto"
+                  type="text"
+                  required
+                  maxLength={42}
+                  value={mottoText}
+                  onChange={(e) => {
+                    setMottoText(e.target.value);
+                    if (mottoError) setMottoError(null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                    }
+                  }}
+                  placeholder="예: 사명완수의 해"
+                  className="soft-input flex-1 px-4 py-3.5 font-jua text-xl text-[#0b1933]"
+                />
+              </div>
+
+              {hasYearPrefix(mottoText) && (
+                <p className="text-xs font-bold text-[#03317b] bg-[#eef3fb] rounded-xl px-3.5 py-2.5 mt-2">
+                  💡 앞의 연도 표기는 자동 제외되어 <strong>“{stripYearPrefix(mottoText)}”</strong> 본문만 공정하게 채점됩니다.
+                </p>
+              )}
             </div>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <span className="px-4 py-3 rounded-xl brand-royal-hero text-[#fbe8a6] font-jua text-lg shrink-0 text-center">
-                {yearLabel} 표어는?
-              </span>
-              <input
-                id="motto-input"
-                name="motto"
-                type="text"
-                required
-                maxLength={42}
-                value={mottoText}
-                onChange={(e) => {
-                  setMottoText(e.target.value);
-                  if (mottoError) setMottoError(null);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                  }
-                }}
-                placeholder="표어 내용만 입력해 주세요 (최대 35자)"
-                className="flex-1 rounded-xl border-2 border-slate-300 bg-[#f8faff] px-4 py-3 font-jua text-xl text-[#021c47] focus:border-[#03317b] focus:bg-white"
-              />
-            </div>
-
-            {hasYearPrefix(mottoText) && (
-              <p className="text-xs font-bold text-[#03317b] bg-[#eef3fb] border border-[#03317b]/25 rounded-xl px-3 py-2 mt-2">
-                💡 앞에 입력하신 연도 표기는 자동 제외되어 <strong>“{stripYearPrefix(mottoText)}”</strong> 본문으로 공정하게 채점됩니다!
+            {mottoError && (
+              <p role="alert" className="text-xs sm:text-sm font-bold text-rose-700 bg-rose-50 p-3.5 rounded-2xl">
+                {mottoError}
               </p>
             )}
-          </div>
 
-          {mottoError && (
-            <p role="alert" className="text-sm font-bold text-rose-700 bg-rose-50 p-3 rounded-xl">
-              {mottoError}
-            </p>
-          )}
-
-          <div className="flex gap-2.5 pt-1">
-            <button
-              type="button"
-              onClick={() => setOpenView('HUB')}
-              className="px-5 py-3.5 rounded-2xl border-2 border-slate-300 font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
-            >
-              취소
-            </button>
-            <button
-              type="submit"
-              className="flex-1 py-3.5 px-5 rounded-2xl brand-royal-btn font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <Send className="w-4 h-4 text-[#fbe8a6]" />
-              예상 표어 저장하기
-            </button>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setOpenView('HUB')}
+                className="px-5 py-4 rounded-2xl bg-[#f2f5fb] font-extrabold text-slate-600 hover:bg-[#e5ecf8] cursor-pointer"
+              >
+                뒤로
+              </button>
+              <button
+                type="submit"
+                className="flex-1 py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Send className="w-4 h-4 text-[#fde9a7]" />
+                예상 표어 제출하기
+              </button>
+            </div>
           </div>
         </form>
       )}
@@ -1242,9 +1226,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       {/* 2nd Irreversible Confirmation Dialog for Message */}
       <ConfirmDialog
         open={confirmMsgOpen}
-        title="잠깐! 이제 수정이 안 됩니다. 진짜 확정하시겠습니까?"
-        warningText="한 번 확정을 누르시면 작성하신 한마디를 다시는 고치거나 지울 수 없습니다."
-        previewLabel="최종 제출될 나의 등불 카드 확인"
+        title="이제 수정이 안 됩니다. 진짜 확정하시겠습니까?"
+        warningText="확정 후에는 작성하신 한마디를 다시 고치거나 삭제할 수 없습니다."
+        previewLabel="최종 제출될 나의 등불 카드"
         previewContent={
           <div className="space-y-2">
             <p className={`${previewStickerFont.className} text-2xl text-slate-900 text-center`}>
@@ -1255,9 +1239,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </p>
           </div>
         }
-        subNotice="수정이 필요하시면 '다시 수정하기'를 눌러 고치신 후 저장해 주세요."
+        subNotice="수정이 필요하시면 '다시 수정하기'를 눌러 내용을 고친 뒤 저장해 주세요."
         cancelLabel="다시 수정하기"
-        confirmLabel="네, 최종 확정합니다"
+        confirmLabel="최종 확정하기"
         onCancel={() => setConfirmMsgOpen(false)}
         onConfirm={() => {
           setConfirmMsgOpen(false);
@@ -1278,22 +1262,22 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       {/* 2nd Irreversible Confirmation Dialog for Motto */}
       <ConfirmDialog
         open={confirmMottoOpen}
-        title="잠깐! 제출 후 절대 수정할 수 없습니다. 확정하시겠습니까?"
-        warningText="확정 버튼을 누르시는 순간 예상 표어가 최종 제출되며 어떠한 경우에도 수정할 수 없습니다. 띄어쓰기와 오타를 마지막으로 꼭 확인해 주세요!"
+        title="제출 후 수정할 수 없습니다. 확정하시겠습니까?"
+        warningText="확정 버튼을 누르는 즉시 예상 표어가 등록되며 수정이 불가합니다. 띄어쓰기와 철자를 마지막으로 확인해 주세요!"
         previewLabel={`최종 제출될 ${yearLabel} 예상 표어`}
         previewContent={
-          <div className="space-y-1.5">
-            <p className="font-jua text-2xl text-[#03317b]">
+          <div className="space-y-1">
+            <p className="font-jua text-2xl text-[#03317b] text-center">
               “{stripYearPrefix(mottoText)}”
             </p>
-            <p className="text-xs font-bold text-slate-600">
-              제출자: {liveRecord.department} {liveRecord.name}
+            <p className="text-xs font-bold text-slate-500 text-center">
+              {liveRecord.department} · {liveRecord.name}
             </p>
           </div>
         }
-        subNotice="송구영신예배 시상 시 현장에 계신 본인만 수상 가능합니다."
+        subNotice="송구영신예배 시상식 현장에 계신 본인만 수상하실 수 있습니다."
         cancelLabel="다시 수정하기"
-        confirmLabel="네, 최종 확정합니다"
+        confirmLabel="최종 확정하기"
         onCancel={() => setConfirmMottoOpen(false)}
         onConfirm={() => {
           setConfirmMottoOpen(false);

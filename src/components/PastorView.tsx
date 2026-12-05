@@ -10,7 +10,7 @@ import {
   Trophy,
   Type,
 } from 'lucide-react';
-import { CHEONGRANGI_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
+import { CHEONGRANGI_AWARD_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
 import { DEPARTMENT_BADGE_STYLES } from '../lib/styles';
 import type { RankedMottoEntry } from '../lib/types';
 
@@ -89,16 +89,14 @@ export const PastorView: React.FC<PastorViewProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto py-4 px-4 space-y-5 pb-16">
-      {/* Stage Podium Header */}
-      <header className="brand-royal-hero text-white rounded-3xl p-5 sm:p-7 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* Stage Podium Header with Large Left/Right 2D Mascot Bleed */}
+      <header className="brand-royal-hero text-white rounded-[2rem] p-5 sm:p-8 relative overflow-hidden space-y-5">
+        <div className="relative z-20 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full brand-gold-badge font-extrabold text-xs sm:text-sm">
-              🎤 담임강사님 단상 시상 전용 화면
+            <span className="px-3 py-1 rounded-full brand-gold-badge font-extrabold text-xs">
+              🎤 담임강사님 단상 시상 뷰
             </span>
-            <span className="text-xs text-[#fbe8a6] font-semibold">
-              현장 참석 본인 확인 후 시상
-            </span>
+            <span className="text-xs text-blue-200 font-semibold">현장 본인 확인 시상</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -106,56 +104,44 @@ export const PastorView: React.FC<PastorViewProps> = ({
               type="button"
               onClick={() => setLargeFont((v) => !v)}
               aria-pressed={largeFont}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold border transition cursor-pointer ${
                 largeFont
                   ? 'brand-gold-badge'
                   : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
               }`}
             >
-              <Type className="w-4 h-4" />
-              {largeFont ? '단상 큰 글씨 ON' : '기본 글씨'}
+              <Type className="w-3.5 h-3.5" />
+              {largeFont ? '큰 글씨 ON' : '기본 글씨'}
             </button>
             <button
               type="button"
               onClick={onExitRole}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/12 hover:bg-white/22 text-xs font-bold text-white cursor-pointer"
             >
-              <LogOut className="w-4 h-4" />
-              성도 화면으로
+              <LogOut className="w-3.5 h-3.5" />
+              나가기
             </button>
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-4 sm:gap-8 py-1 text-center">
-          <img
-            src={CHEONGRANGI_SRC}
-            alt="청랑이"
-            className="hidden sm:block h-20 w-auto drop-shadow-lg"
-          />
-          <div>
-            <span className="text-xs font-bold text-[#fbe8a6] block mb-1">
-              {yearLabel} 공식 표어 기준 채점 완료 ({rankedEntries.length}명)
-            </span>
-            <h1 className="font-jua text-3xl sm:text-5xl text-white tracking-wide">
-              “<span className="text-[#fbe8a6]">{officialAnswer || '공식 표어 발표 전'}</span>”
-            </h1>
-          </div>
-          <img
-            src={CHEONGSUNI_SRC}
-            alt="청순이"
-            className="hidden sm:block h-21 w-auto drop-shadow-lg"
-          />
+        <div className="relative z-20 text-center py-2 max-w-xl mx-auto">
+          <span className="text-xs font-bold text-[#fde9a7] block mb-1">
+            {yearLabel} 공식 표어 기준 ({rankedEntries.length}명)
+          </span>
+          <h1 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide">
+            “{officialAnswer || '공식 표어 발표 전'}”
+          </h1>
         </div>
 
-        {/* Main 2-Mode Switcher for Stage Awarding */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        {/* Main 2-Mode Switcher */}
+        <div className="relative z-20 grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto">
           <button
             type="button"
             onClick={() => setActiveTab('HIGH_SCORE')}
-            className={`py-3.5 px-4 rounded-2xl font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 transition cursor-pointer ${
+            className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
               activeTab === 'HIGH_SCORE'
                 ? 'brand-gold-btn'
-                : 'bg-white/10 text-blue-100 hover:bg-white/20 border border-white/15'
+                : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
             }`}
           >
             <Trophy className="w-5 h-5" />
@@ -164,16 +150,29 @@ export const PastorView: React.FC<PastorViewProps> = ({
           <button
             type="button"
             onClick={() => setActiveTab('SPECIAL_FUNNY')}
-            className={`py-3.5 px-4 rounded-2xl font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 transition cursor-pointer ${
+            className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
               activeTab === 'SPECIAL_FUNNY'
                 ? 'brand-gold-btn'
-                : 'bg-white/10 text-blue-100 hover:bg-white/20 border border-white/15'
+                : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
             }`}
           >
             <Sparkles className="w-5 h-5" />
-            2. 이색·재밌는 표어 특별상 ({awardedCount}명 선정됨)
+            2. 이색·재밌는 표어 특별상 ({awardedCount})
           </button>
         </div>
+
+        <img
+          src={CHEONGRANGI_AWARD_SRC}
+          alt=""
+          aria-hidden="true"
+          className="hidden md:block pointer-events-none select-none absolute -bottom-3 left-3 h-40 w-auto drop-shadow-2xl z-10"
+        />
+        <img
+          src={CHEONGSUNI_SRC}
+          alt=""
+          aria-hidden="true"
+          className="hidden md:block pointer-events-none select-none absolute -bottom-3 right-3 h-40 w-auto drop-shadow-2xl z-10"
+        />
       </header>
 
       {/* Search Filter */}

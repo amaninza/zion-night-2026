@@ -292,30 +292,43 @@ function renderConceptBNightSvg(
   ${renderGlowCards(leftItems, 44, cx - badgeR - 44, 5)}
   ${renderGlowCards(rightItems, cx + badgeR + 44, W - 44, 13)}
 
-  <!-- Center Starry Halo Title with Official Mascots Cheongrangi & Cheongsuni -->
-  <g>
-    <circle cx="${cx}" cy="${cy}" r="${badgeR * 1.04}" fill="#022056" fill-opacity="0.92" stroke="#f5d061" stroke-width="3" stroke-dasharray="5 7" />
-    <circle cx="${cx}" cy="${cy}" r="${badgeR * 0.93}" fill="none" stroke="#fbe8a6" stroke-opacity="0.42" stroke-width="1.5" />
+  <!-- Center Editorial Stadium Stage with Left/Right Cropped 2D Mascots -->
+  <defs>
+    <clipPath id="centerStageClip">
+      <rect x="${(cx - badgeR * 1.22).toFixed(1)}" y="${(cy - badgeR * 0.88).toFixed(
+        1
+      )}" width="${(badgeR * 2.44).toFixed(1)}" height="${(badgeR * 1.76).toFixed(1)}" rx="${(
+        badgeR * 0.65
+      ).toFixed(1)}" />
+    </clipPath>
+  </defs>
 
-    <!-- Official Mascots Cheongrangi (Left) & Cheongsuni (Right) on Top of Emblem -->
-    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 0.44).toFixed(1)}" y="${(
-      cy - badgeR * 0.88
-    ).toFixed(1)}" width="${(badgeR * 0.4).toFixed(1)}" height="${(badgeR * 0.56).toFixed(
+  <g clip-path="url(#centerStageClip)">
+    <rect x="${(cx - badgeR * 1.22).toFixed(1)}" y="${(cy - badgeR * 0.88).toFixed(
       1
-    )}" preserveAspectRatio="xMidYMid meet" />
-    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 0.02).toFixed(1)}" y="${(
-      cy - badgeR * 0.9
-    ).toFixed(1)}" width="${(badgeR * 0.44).toFixed(1)}" height="${(badgeR * 0.58).toFixed(
+    )}" width="${(badgeR * 2.44).toFixed(1)}" height="${(badgeR * 1.76).toFixed(
       1
-    )}" preserveAspectRatio="xMidYMid meet" />
+    )}" rx="${(badgeR * 0.65).toFixed(1)}" fill="#021f54" fill-opacity="0.94" />
+
+    <!-- Left & Right Large Upper-Body 2D Mascot Bleed -->
+    <image href="${CHEONGRANGI_DATA_URI}" x="${(cx - badgeR * 1.26).toFixed(1)}" y="${(
+      cy - badgeR * 0.05
+    ).toFixed(1)}" width="${(badgeR * 0.88).toFixed(1)}" height="${(badgeR * 0.98).toFixed(
+      1
+    )}" preserveAspectRatio="xMidYMax meet" />
+    <image href="${CHEONGSUNI_DATA_URI}" x="${(cx + badgeR * 0.38).toFixed(1)}" y="${(
+      cy - badgeR * 0.05
+    ).toFixed(1)}" width="${(badgeR * 0.88).toFixed(1)}" height="${(badgeR * 0.98).toFixed(
+      1
+    )}" preserveAspectRatio="xMidYMax meet" />
 
     ${titleParts
       .map((line, idx) => {
         const isFirst = idx === 0 && titleParts.length === 3;
         const isLast = idx === 2 && titleParts.length === 3;
-        const fSize = isFirst ? badgeR * 0.22 : isLast ? badgeR * 0.30 : badgeR * 0.22;
-        const fillCol = isFirst || isLast ? '#fbe8a6' : '#ffffff';
-        const yOffset = cy - badgeR * 0.06 + idx * (badgeR * 0.28);
+        const fSize = isFirst ? badgeR * 0.22 : isLast ? badgeR * 0.32 : badgeR * 0.24;
+        const fillCol = isFirst || isLast ? '#fde9a7' : '#ffffff';
+        const yOffset = cy - badgeR * 0.34 + idx * (badgeR * 0.32);
         return `<text x="${cx}" y="${yOffset.toFixed(
           1
         )}" text-anchor="middle" fill="${fillCol}" font-family="'Jua', 'Noto Sans KR', sans-serif" font-size="${fSize.toFixed(
@@ -324,13 +337,18 @@ function renderConceptBNightSvg(
       })
       .join('\n')}
 
-    <text x="${cx}" y="${(cy + badgeR * 0.78).toFixed(
+    <text x="${cx}" y="${(cy + badgeR * 0.62).toFixed(
       1
-    )}" text-anchor="middle" fill="#fbe8a6" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
-      12,
-      badgeR * 0.105
+    )}" text-anchor="middle" fill="#fde9a7" opacity="0.88" font-family="'Noto Sans KR', sans-serif" font-size="${Math.max(
+      11,
+      badgeR * 0.095
     ).toFixed(1)}" font-weight="600">${escapeXml(subTitle)}</text>
   </g>
+  <rect x="${(cx - badgeR * 1.22).toFixed(1)}" y="${(cy - badgeR * 0.88).toFixed(
+    1
+  )}" width="${(badgeR * 2.44).toFixed(1)}" height="${(badgeR * 1.76).toFixed(
+    1
+  )}" rx="${(badgeR * 0.65).toFixed(1)}" fill="none" stroke="#f5d061" stroke-width="2.6" />
 </svg>`;
 }
 

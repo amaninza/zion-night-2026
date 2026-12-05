@@ -55,16 +55,16 @@ const SkyLanternDecoration: React.FC<{
 );
 
 const AMBIENT_LANTERNS = [
-  { x: -235, y: -200, scale: 0.95, rotate: -8, delaySec: 0 },
-  { x: 245, y: -195, scale: 1.05, rotate: 7, delaySec: 1.4 },
-  { x: -255, y: 195, scale: 0.85, rotate: 6, delaySec: 2.2 },
-  { x: 255, y: 200, scale: 0.9, rotate: -6, delaySec: 0.8 },
-  { x: 0, y: -535, scale: 1.1, rotate: -4, delaySec: 1.8 },
-  { x: -595, y: -340, scale: 0.95, rotate: 9, delaySec: 0.5 },
+  { x: -250, y: -205, scale: 0.95, rotate: -8, delaySec: 0 },
+  { x: 255, y: -195, scale: 1.05, rotate: 7, delaySec: 1.4 },
+  { x: -260, y: 195, scale: 0.85, rotate: 6, delaySec: 2.2 },
+  { x: 260, y: 200, scale: 0.9, rotate: -6, delaySec: 0.8 },
+  { x: 0, y: -545, scale: 1.1, rotate: -4, delaySec: 1.8 },
+  { x: -600, y: -340, scale: 0.95, rotate: 9, delaySec: 0.5 },
   { x: 615, y: -320, scale: 1.0, rotate: -7, delaySec: 2.7 },
   { x: -625, y: 330, scale: 0.9, rotate: -5, delaySec: 1.1 },
   { x: 605, y: 350, scale: 1.0, rotate: 8, delaySec: 3.0 },
-  { x: 0, y: 550, scale: 0.88, rotate: 5, delaySec: 2.0 },
+  { x: 0, y: 555, scale: 0.88, rotate: 5, delaySec: 2.0 },
 ];
 
 export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
@@ -109,8 +109,8 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
         ringCapacity = Math.floor(8 + ringIndex * 6.5);
       }
 
-      const radiusX = 365 + ringIndex * 252;
-      const radiusY = 290 + ringIndex * 222;
+      const radiusX = 390 + ringIndex * 255;
+      const radiusY = 295 + ringIndex * 222;
       const angleOffset = (ringIndex % 2) * (Math.PI / ringCapacity);
       const angle = (slotInRing / ringCapacity) * Math.PI * 2 + angleOffset - Math.PI / 2;
 
@@ -189,38 +189,36 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
 
   return (
     <div className="space-y-4">
-      {/* Top Toolbar in Brand Royal Cobalt + Gold */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 brand-royal-hero text-white rounded-2xl p-3.5">
+      {/* Sleek Glass Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 brand-royal-hero text-white rounded-2xl px-4 py-3">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/12 border border-[#fbe8a6]/40 text-[#fbe8a6] font-extrabold text-sm">
-            <Sparkles className="w-4 h-4 text-[#fbe8a6]" aria-hidden="true" />
-            시온의 밤 등불 카드 총 {visibleItems.length}개
+          <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/12 text-[#fde9a7] font-extrabold text-xs sm:text-sm">
+            <Sparkles className="w-4 h-4" aria-hidden="true" />
+            등불 카드 {visibleItems.length}개
           </span>
           {mySticker && (
             <button
               type="button"
               onClick={handleLocateMine}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl brand-gold-btn font-extrabold text-sm transition cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl brand-gold-btn font-extrabold text-xs sm:text-sm cursor-pointer"
             >
-              <LocateFixed className="w-4 h-4" aria-hidden="true" />내 등불 카드 찾기
+              <LocateFixed className="w-4 h-4" aria-hidden="true" />내 등불로 이동
             </button>
           )}
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setViewMode(viewMode === 'CANVAS' ? 'GRID' : 'CANVAS')}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#fbe8a6]/50 bg-white/12 hover:bg-white/22 text-white font-bold text-sm transition cursor-pointer"
-          >
-            <LayoutGrid className="w-4 h-4 text-[#fbe8a6]" aria-hidden="true" />
-            {viewMode === 'CANVAS' ? '글씨 크게 카드로 보기' : '밤하늘 풍등 캔버스로 보기'}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => setViewMode(viewMode === 'CANVAS' ? 'GRID' : 'CANVAS')}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-white font-bold text-xs sm:text-sm transition cursor-pointer"
+        >
+          <LayoutGrid className="w-4 h-4 text-[#fde9a7]" aria-hidden="true" />
+          {viewMode === 'CANVAS' ? '카드로 크게 보기' : '별빛 캔버스로 보기'}
+        </button>
       </div>
 
       {viewMode === 'CANVAS' ? (
-        <div className="relative rounded-3xl border-2 border-[#e2b040]/75 shadow-2xl overflow-hidden zion-night-canvas h-[66dvh] min-h-[450px] max-h-[780px] select-none">
+        <div className="relative rounded-[2rem] border border-[#e5b446]/60 shadow-2xl overflow-hidden zion-night-canvas h-[66dvh] min-h-[460px] max-h-[780px] select-none">
           <div
             ref={viewportRef}
             onPointerDown={onPointerDown}
@@ -251,40 +249,36 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                 />
               ))}
 
-              {/* Center Starry Halo Emblem with Official Mascots Cheongrangi & Cheongsuni */}
+              {/* Center Editorial Stadium Emblem with Cropped Left/Right 2D Busts! */}
               <div
-                className="absolute -translate-x-1/2 -translate-y-1/2 w-[360px] h-[360px] rounded-full bg-[#022056]/92 border-2 border-dashed border-[#f5d061]/80 shadow-[0_0_70px_rgba(245,208,97,0.32)] flex flex-col items-center justify-center text-center p-6 z-10"
+                className="absolute -translate-x-1/2 -translate-y-1/2 w-[440px] h-[270px] rounded-[3.5rem] brand-royal-hero overflow-hidden shadow-[0_0_80px_rgba(245,204,102,0.30)] flex flex-col items-center justify-center text-center px-16 pb-6 z-10"
                 style={{ left: 0, top: 0 }}
               >
-                <div className="w-[326px] h-[326px] rounded-full border border-[#fbe8a6]/40 flex flex-col items-center justify-center px-4 relative">
-                  {/* Cheongrangi & Cheongsuni welcoming at the top of the emblem */}
-                  <div className="flex items-end justify-center gap-2 -mt-3 mb-1">
-                    <img
-                      src={CHEONGRANGI_SRC}
-                      alt="청랑이"
-                      draggable={false}
-                      className="h-20 w-auto drop-shadow-[0_6px_12px_rgba(0,0,0,0.5)]"
-                    />
-                    <img
-                      src={CHEONGSUNI_SRC}
-                      alt="청순이"
-                      draggable={false}
-                      className="h-21 w-auto drop-shadow-[0_6px_12px_rgba(0,0,0,0.5)]"
-                    />
-                  </div>
+                <span className="inline-block text-[11px] font-extrabold brand-gold-badge px-3 py-0.5 rounded-full mb-2 relative z-20">
+                  2026 ZION NIGHT
+                </span>
+                <span className="text-sm font-bold text-blue-200 tracking-widest relative z-20">
+                  거제교회
+                </span>
+                <h2 className="font-jua text-[2.05rem] leading-tight text-white mt-0.5 drop-shadow relative z-20">
+                  한 해를 돌아보며
+                  <br />
+                  <span className="text-gold-gradient text-[2.4rem]">한마디!</span>
+                </h2>
 
-                  <span className="font-jua text-xl text-[#fbe8a6] tracking-wide drop-shadow">
-                    거제교회
-                  </span>
-                  <h2 className="font-jua text-[1.9rem] leading-tight text-white mt-0.5 drop-shadow">
-                    한 해를 돌아보며
-                    <br />
-                    <span className="text-[#fbe8a6] text-[2.2rem]">한마디!</span>
-                  </h2>
-                  <span className="mt-2 text-[11px] font-extrabold brand-gold-badge px-3 py-0.5 rounded-full">
-                    신 43년 시온의 밤 ✨
-                  </span>
-                </div>
+                {/* Left & Right Cropped 2D Mascots Bleeding cleanly inside Center Stage */}
+                <img
+                  src={CHEONGRANGI_SRC}
+                  alt="청랑이"
+                  draggable={false}
+                  className="pointer-events-none select-none absolute -bottom-2 -left-3 h-36 w-auto drop-shadow-xl z-10"
+                />
+                <img
+                  src={CHEONGSUNI_SRC}
+                  alt="청순이"
+                  draggable={false}
+                  className="pointer-events-none select-none absolute -bottom-2 -right-3 h-36 w-auto drop-shadow-xl z-10"
+                />
               </div>
 
               {/* Surrounding Warm Lantern-Lit Message Cards */}
@@ -299,13 +293,13 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                 return (
                   <article
                     key={participant.id}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-[218px] min-h-[148px] rounded-xl p-3.5 border-2 shadow-[0_8px_28px_rgba(1,18,48,0.52),0_0_18px_rgba(245,208,97,0.18)] transition-shadow ${
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-[218px] min-h-[148px] rounded-xl p-3.5 border-2 shadow-[0_10px_30px_rgba(1,16,44,0.52)] transition-shadow ${
                       theme.cardBg
                     } ${theme.cardBorder} ${
                       isMine
                         ? highlightMine
-                          ? 'ring-4 ring-[#fbe8a6] scale-110 z-30 shadow-[0_0_38px_rgba(251,232,166,0.85)]'
-                          : 'ring-3 ring-[#fbe8a6]/95 z-20'
+                          ? 'ring-4 ring-[#fde9a7] scale-110 z-30 shadow-[0_0_40px_rgba(253,233,167,0.85)]'
+                          : 'ring-3 ring-[#fde9a7]/95 z-20'
                         : 'hover:z-20'
                     }`}
                     style={{
@@ -331,8 +325,8 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                       </span>
 
                       {isMine && (
-                        <span className="inline-block self-center text-[10px] font-extrabold bg-[#03317b] text-[#fbe8a6] px-2.5 py-0.5 rounded-full mb-1 border border-[#e2b040]">
-                          나의 한마디
+                        <span className="inline-block self-center text-[10px] font-extrabold bg-[#03317b] text-[#fde9a7] px-2.5 py-0.5 rounded-full mb-1">
+                          나의 등불
                         </span>
                       )}
 
@@ -354,13 +348,13 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
             </div>
           </div>
 
-          {/* Floating Zoom Controls */}
-          <div className="absolute bottom-3.5 right-3.5 flex items-center gap-1.5 bg-[#011c4a]/95 text-white backdrop-blur px-2.5 py-1.5 rounded-2xl shadow-xl border border-[#e2b040]/55 z-30">
+          {/* Floating Glass Zoom Pill */}
+          <div className="absolute bottom-3.5 right-3.5 flex items-center gap-1 bg-[#011638]/90 text-white backdrop-blur-md px-2.5 py-1.5 rounded-full shadow-xl border border-white/15 z-30">
             <button
               type="button"
               onClick={() => setScale((s) => Math.max(0.3, Number((s - 0.14).toFixed(2))))}
               aria-label="캔버스 축소"
-              className="p-2 rounded-xl hover:bg-white/15 text-[#fbe8a6] cursor-pointer"
+              className="p-2 rounded-full hover:bg-white/15 text-[#fde9a7] cursor-pointer"
             >
               <ZoomOut className="w-4 h-4" />
             </button>
@@ -371,37 +365,36 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
               type="button"
               onClick={() => setScale((s) => Math.min(1.6, Number((s + 0.14).toFixed(2))))}
               aria-label="캔버스 확대"
-              className="p-2 rounded-xl hover:bg-white/15 text-[#fbe8a6] cursor-pointer"
+              className="p-2 rounded-full hover:bg-white/15 text-[#fde9a7] cursor-pointer"
             >
               <ZoomIn className="w-4 h-4" />
             </button>
-            <div className="w-px h-5 bg-white/20 mx-0.5" />
+            <div className="w-px h-4 bg-white/20 mx-0.5" />
             <button
               type="button"
               onClick={handleResetView}
               aria-label="전체 한눈에 보기"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl hover:bg-white/15 text-[#fbe8a6] font-bold text-xs cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full hover:bg-white/15 text-[#fde9a7] font-bold text-xs cursor-pointer"
             >
               <Maximize2 className="w-3.5 h-3.5" />
-              한눈에
+              전체
             </button>
           </div>
 
-          <div className="absolute top-3 left-3 bg-[#011c4a]/88 backdrop-blur px-3.5 py-1.5 rounded-full text-xs font-semibold text-[#fbe8a6] border border-[#e2b040]/45 pointer-events-none">
-            🏮 밤하늘을 움직여 청랑이·청순이 주변의 등불 카드를 구경해 보세요!
+          <div className="absolute top-3.5 left-3.5 bg-[#011638]/80 backdrop-blur-md px-3.5 py-1.5 rounded-full text-xs font-semibold text-blue-100 border border-white/15 pointer-events-none">
+            👆 드래그하여 밤하늘 등불을 둘러보세요
           </div>
         </div>
       ) : (
-        /* Accessible Large-Print Card Grid Mode */
         <div className="space-y-4">
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
             <button
               type="button"
               onClick={() => setDeptFilter('ALL')}
-              className={`px-3.5 py-2 rounded-xl text-sm font-bold shrink-0 cursor-pointer transition ${
+              className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold shrink-0 cursor-pointer transition ${
                 deptFilter === 'ALL'
-                  ? 'brand-royal-btn text-[#fbe8a6]'
-                  : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                  ? 'brand-royal-btn text-white'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
               }`}
             >
               전체 ({visibleItems.length})
@@ -413,10 +406,10 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                   key={dept}
                   type="button"
                   onClick={() => setDeptFilter(dept)}
-                  className={`px-3.5 py-2 rounded-xl text-sm font-bold shrink-0 cursor-pointer transition ${
+                  className={`px-3.5 py-2 rounded-full text-xs sm:text-sm font-extrabold shrink-0 cursor-pointer transition ${
                     deptFilter === dept
-                      ? 'brand-royal-btn text-[#fbe8a6]'
-                      : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-50'
+                      ? 'brand-royal-btn text-white'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   {dept} ({cnt})
@@ -425,7 +418,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
             })}
           </div>
 
-          <div className="zion-night-canvas rounded-3xl p-4 sm:p-6 border-2 border-[#e2b040]/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="zion-night-canvas rounded-[2rem] p-4 sm:p-6 border border-[#e5b446]/50 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredGridItems.map((p) => {
               const msg = p.message!;
               const text = msg.editedText ?? msg.text;
@@ -438,7 +431,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                   key={p.id}
                   className={`relative p-4 rounded-2xl border-2 shadow-lg flex flex-col justify-between min-h-[152px] ${
                     theme.cardBg
-                  } ${theme.cardBorder} ${isMine ? 'ring-3 ring-[#fbe8a6]' : ''}`}
+                  } ${theme.cardBorder} ${isMine ? 'ring-3 ring-[#fde9a7]' : ''}`}
                 >
                   <div
                     className={`h-full rounded-xl border ${theme.innerBorder} p-3.5 flex flex-col justify-between`}
