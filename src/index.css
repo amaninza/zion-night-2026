@@ -86,6 +86,31 @@ textarea {
   outline-offset: 2px;
 }
 
+/* Accessible Single-Row Horizontal Tablist (modern-web-guidance: tabs) */
+.mwg-tablist {
+  display: flex;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  gap: 0.375rem;
+}
+.mwg-tablist::-webkit-scrollbar {
+  display: none;
+}
+.mwg-tab {
+  position: relative;
+  flex: none;
+  white-space: nowrap;
+}
+.mwg-tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.65rem;
+  bottom: 0.2rem;
+  border-bottom: 3px solid #f5cc66;
+  border-radius: 999px;
+}
+
 /* Trendy Editorial Hero & Bento Surfaces */
 .brand-royal-hero {
   background:

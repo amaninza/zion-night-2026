@@ -1,0 +1,1134 @@
+import React, { useMemo, useRef, useState } from 'react';
+import {
+  Award,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  GraduationCap,
+  Heart,
+  Lock,
+  LogOut,
+  Monitor,
+  Music,
+  Pause,
+  Play,
+  Plus,
+  Radio,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Trophy,
+  Unlock,
+  UserX,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import {
+  buildBroadcastCueDeck,
+  computeLiveMottoPools,
+  DEFAULT_LANTERN_WALL_CUE_INDEX,
+} from '../lib/broadcastCues';
+import {
+  computeTalentAwards,
+  GRAND_AWARD_TITLE,
+  isJudgeSheetComplete,
+  MOTTO_EMPATHY_TITLE,
+  MOTTO_PROPHET_TITLE,
+  TALENT_CATEGORY_AWARDS,
+} from '../lib/talentScoring';
+import {
+  DEPARTMENTS,
+  type AppConfig,
+  type BroadcastRemoteState,
+  type Department,
+  type DisputeRequest,
+  type EventPhase,
+  type ParticipantRecord,
+  type RankedMottoEntry,
+  type TalentCategoryId,
+  type TalentState,
+} from '../lib/types';
+import { AdminPanel } from './AdminPanel';
+
+interface BroadcastControlDeskProps {
+  config: AppConfig;
+  effectivePhase: EventPhase;
+  participants: ParticipantRecord[];
+  rankedEntries: RankedMottoEntry[];
+  disputes: DisputeRequest[];
+  talentState: TalentState;
+  remoteState: BroadcastRemoteState;
+  onUpdateConfig: (patch: Partial<AppConfig>) => void;
+  onUpdateTalentState: (updater: (prev: TalentState) => TalentState) => void;
+  onUpdateRemoteState: (patch: Partial<BroadcastRemoteState>) => void;
+  onTriggerRemoteAction: (action: 'RESCUE_ABSENT' | 'RESET_ABSENT' | 'SIMULATE_LANTERN') => void;
+  onTogglePastorField: (
+    participantId: string,
+    field: 'pastorStarred' | 'specialAwarded' | 'calledOnStage' | 'absentOnStage'
+  ) => void;
+  onUpdateMessageAdmin: (
+    participantId: string,
+    patch: { editedText?: string; hidden?: boolean; featured?: boolean }
+  ) => void;
+  onResetParticipantRecord: (participantId: string) => void;
+  onResolveDispute: (disputeId: string, alsoReset: boolean) => void;
+  onOpenRehearsal?: () => void;
+  onOpenProjectorInline?: () => void;
+  onExit?: () => void;
+}
+
+type DeskTab = 'TALENT_JUDGE' | 'MOTTO_AWARD' | 'BANNER_ADMIN';
+
+export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
+  config,
+  effectivePhase,
+  participants,
+  rankedEntries,
+  disputes,
+  talentState,
+  remoteState,
+  onUpdateConfig,
+  onUpdateTalentState,
+  onUpdateRemoteState,
+  onTriggerRemoteAction,
+  onTogglePastorField,
+  onUpdateMessageAdmin,
+  onResetParticipantRecord,
+  onResolveDispute,
+  onOpenRehearsal,
+  onOpenProjectorInline,
+  onExit,
+}) => {
+  const [activeTab, setActiveTab] = useState<DeskTab>('TALENT_JUDGE');
+  const [mottoDraft, setMottoDraft] = useState(config.officialMottoAnswer);
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+
+  const awardCutoffCount = remoteState.awardCutoffCount || 3;
+  const empathyCutoffCount = remoteState.empathyCutoffCount || 3;
+
+  const talentAwards = useMemo(() => computeTalentAwards(talentState), [talentState]);
+  const activeTeams = useMemo(
+    () => [...talentState.teams].filter((t) => t.active).sort((a, b) => a.order - b.order),
+    [talentState.teams]
+  );
+  const activeCategories = useMemo(() => {
+    const k = Math.max(1, Math.min(TALENT_CATEGORY_AWARDS.length, Math.max(1, activeTeams.length - 1)));
+    return TALENT_CATEGORY_AWARDS.slice(0, k);
+  }, [activeTeams.length]);
+
+  const { eligibleMain, eligibleEmpathy } = useMemo(
+    () => computeLiveMottoPools(rankedEntries, new Set(), awardCutoffCount),
+    [rankedEntries, awardCutoffCount]
+  );
+
+  const cueDeck = useMemo(
+    () =>
+      buildBroadcastCueDeck({
+        yearLabel: config.officialMottoYearLabel,
+        officialAnswer: config.officialMottoAnswer,
+        talentAwards,
+        eligibleMain,
+        eligibleEmpathy,
+        awardCutoffCount,
+        empathyCutoffCount,
+      }),
+    [
+      config.officialMottoYearLabel,
+      config.officialMottoAnswer,
+      talentAwards,
+      eligibleMain,
+      eligibleEmpathy,
+      awardCutoffCount,
+      empathyCutoffCount,
+    ]
+  );
+
+  const safeCueIdx = Math.min(Math.max(0, remoteState.cueIndex), cueDeck.length - 1);
+  const currentCue = cueDeck[safeCueIdx];
+  const nextCue = safeCueIdx + 1 < cueDeck.length ? cueDeck[safeCueIdx + 1] : null;
+
+  const openProjectorPopupWindow = () => {
+    const u = new URL(window.location.href);
+    u.search = '?window=projector';
+    window.open(
+      u.toString(),
+      'zion_projector_window',
+      'popup=yes,width=1366,height=768,menubar=no,toolbar=no,location=no,status=no'
+    );
+  };
+
+  const jumpToCueType = (type: string) => {
+    const idx = cueDeck.findIndex((c) => c.type === type);
+    if (idx !== -1) {
+      onUpdateRemoteState({ cueIndex: idx });
+    }
+  };
+
+  const deskTabs: { id: DeskTab; label: string }[] = [
+    { id: 'TALENT_JUDGE', label: '🎭 1. 장기자랑 심사 관제 & 마감' },
+    { id: 'MOTTO_AWARD', label: '🔮 2. 공식 표어 입력 & 수상·불참 제어' },
+    { id: 'BANNER_ADMIN', label: '🎨 3. 현수막 출력 & 성도 데이터 관리' },
+  ];
+
+  return (
+    <div className="min-h-[100dvh] bg-[#0b1326] text-slate-100 pb-16">
+      {/* Top Studio Masthead */}
+      <header className="bg-[#050b18] border-b border-[#e5b446]/35 px-4 sm:px-6 py-3.5 sticky top-0 z-40 shadow-xl">
+        <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black tracking-wider">
+              <Radio className="w-3.5 h-3.5 animate-pulse" />
+              BROADCAST MASTER DESK
+            </span>
+            <h1 className="text-base sm:text-lg font-black text-[#fde9a7]">
+              방송실 듀얼모니터 통합 송출 조작창
+            </h1>
+            <span className="text-xs text-slate-400 font-semibold hidden lg:inline">
+              모니터 1(조작) ↔ 모니터 2(F11 프로젝터 송출) 실시간 동기화 중
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={openProjectorPopupWindow}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl brand-gold-btn text-xs sm:text-sm font-black cursor-pointer shadow-lg"
+            >
+              <Monitor className="w-4 h-4" />
+              송출 전용 새 창 열기 (듀얼모니터 프로젝터용)
+              <ExternalLink className="w-3.5 h-3.5" />
+            </button>
+
+            {onOpenProjectorInline && (
+              <button
+                type="button"
+                onClick={onOpenProjectorInline}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-blue-100 border border-white/15 cursor-pointer"
+              >
+                현재 창에서 송출화면 보기
+              </button>
+            )}
+
+            {onOpenRehearsal && (
+              <button
+                type="button"
+                onClick={onOpenRehearsal}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-700/80 hover:bg-emerald-600 text-xs font-extrabold text-white cursor-pointer"
+              >
+                <GraduationCap className="w-4 h-4" />
+                리허설 서브앱
+              </button>
+            )}
+
+            {onExit && (
+              <button
+                type="button"
+                onClick={onExit}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/8 hover:bg-rose-600/60 text-xs font-bold text-slate-200 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                나가기
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
+        {/* ===================================================================
+            LIVE ON-AIR MONITOR + NEXT SLIDE PREVIEW + BGM DISSOLVE MIXER
+           =================================================================== */}
+        <section
+          aria-label="송출 큐 및 음향 컨트롤"
+          className="bg-[#111e3b] border border-[#e5b446]/35 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Monitor 1: LIVE ON SCREEN */}
+            <div className="bg-[#071126] border-2 border-rose-500/80 rounded-2xl p-4 sm:p-5 space-y-2 relative overflow-hidden">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">
+                  🔴 현재 본당 송출 화면 (CUE {safeCueIdx + 1} / {cueDeck.length})
+                </span>
+                <span className="text-xs font-bold text-rose-300">ON AIR</span>
+              </div>
+              <h2 className="text-lg sm:text-2xl font-black text-white pt-1">
+                {currentCue.label}
+              </h2>
+              <p className="text-xs sm:text-sm text-blue-200/90 font-semibold">
+                {currentCue.previewSummary}
+              </p>
+            </div>
+
+            {/* Monitor 2: NEXT SLIDE PREVIEW */}
+            <div className="bg-[#091733] border-2 border-[#fde9a7]/45 rounded-2xl p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#fde9a7] text-[#021a44] text-xs font-black">
+                  ⏭️ 다음 슬라이드 미리보기 {nextCue ? `(CUE ${safeCueIdx + 2})` : '(마지막)'}
+                </span>
+                <span className="text-xs font-bold text-[#fde9a7]">STANDBY</span>
+              </div>
+              {nextCue ? (
+                <>
+                  <h2 className="text-lg sm:text-2xl font-black text-[#fde9a7] pt-1">
+                    {nextCue.label}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-300 font-semibold">
+                    {nextCue.previewSummary}
+                  </p>
+                </>
+              ) : (
+                <p className="text-base font-extrabold text-slate-400 py-3">
+                  현재 마지막 그랜드 엔딩 슬라이드입니다.
+                </p>
+              )}
+            </div>
+          </div>
+
+          {/* Big Cue Transport + Audio Dissolve Controls */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-center">
+            <div className="xl:col-span-5 flex items-center gap-2.5">
+              <button
+                type="button"
+                disabled={safeCueIdx === 0}
+                onClick={() => onUpdateRemoteState({ cueIndex: Math.max(0, safeCueIdx - 1) })}
+                className="px-4 py-3.5 rounded-2xl bg-white/10 hover:bg-white/20 disabled:opacity-35 font-extrabold text-sm inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+                이전 장면
+              </button>
+
+              <button
+                type="button"
+                disabled={safeCueIdx >= cueDeck.length - 1}
+                onClick={() =>
+                  onUpdateRemoteState({
+                    cueIndex: Math.min(cueDeck.length - 1, safeCueIdx + 1),
+                  })
+                }
+                className="flex-1 py-3.5 px-5 rounded-2xl brand-gold-btn disabled:opacity-40 font-black text-base sm:text-lg inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+              >
+                <span>다음 장면 송출</span>
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="xl:col-span-3">
+              <select
+                aria-label="전체 큐 장면 선택 이동"
+                value={safeCueIdx}
+                onChange={(e) => onUpdateRemoteState({ cueIndex: Number(e.target.value) })}
+                className="w-full rounded-2xl bg-[#071126] border border-white/20 px-3.5 py-3.5 text-xs sm:text-sm font-extrabold text-[#fde9a7]"
+              >
+                {cueDeck.map((c, idx) => (
+                  <option key={idx} value={idx} className="text-slate-900 bg-white">
+                    {idx + 1}. {c.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Smooth 1.8s Audio Dissolve Mute Box */}
+            <div className="xl:col-span-4 bg-[#071126] border border-white/15 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateRemoteState({ bgmDissolveMuted: !remoteState.bgmDissolveMuted })
+                }
+                aria-pressed={remoteState.bgmDissolveMuted}
+                className={`px-3.5 py-2 rounded-xl font-black text-xs sm:text-sm inline-flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
+                  remoteState.bgmDissolveMuted
+                    ? 'bg-rose-600 text-white shadow-md'
+                    : 'bg-emerald-500 text-slate-950 shadow-md'
+                }`}
+              >
+                {remoteState.bgmDissolveMuted ? (
+                  <>
+                    <VolumeX className="w-4 h-4" />
+                    외부음악용 디졸브 음소거중 (켜기)
+                  </>
+                ) : (
+                  <>
+                    <Volume2 className="w-4 h-4" />
+                    웹앱 BGM 스르륵 음소거 (1.8초)
+                  </>
+                )}
+              </button>
+
+              <div className="flex items-center gap-2 flex-1 min-w-[90px]">
+                <Music className="w-4 h-4 text-[#fde9a7] shrink-0" />
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  aria-label="송출 배경음악 볼륨"
+                  value={Math.round((remoteState.bgmVolume ?? 0.75) * 100)}
+                  onChange={(e) =>
+                    onUpdateRemoteState({ bgmVolume: Number(e.target.value) / 100 })
+                  }
+                  className="w-full accent-[#f2c75c] cursor-pointer"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Section Jump Pills + Live Remote Stage Triggers */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-xs font-bold text-slate-400 mr-1">빠른 구간 점프:</span>
+              <button
+                type="button"
+                onClick={() => onUpdateRemoteState({ cueIndex: 0 })}
+                className="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-bold text-blue-200 cursor-pointer"
+              >
+                06시 대기화면
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateRemoteState({ cueIndex: DEFAULT_LANTERN_WALL_CUE_INDEX })
+                }
+                className="px-3 py-1.5 rounded-xl bg-blue-600/40 hover:bg-blue-600/65 border border-blue-300/30 text-xs font-extrabold text-white cursor-pointer"
+              >
+                🏮 한마디 등불월 (기본화면)
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToCueType('TALENT_INTRO_VIDEO')}
+                className="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/35 text-xs font-extrabold text-[#fde9a7] cursor-pointer"
+              >
+                🎬 장기자랑 시상 시작
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToCueType('AWARD_INTRO_VIDEO')}
+                className="px-3 py-1.5 rounded-xl bg-purple-500/25 hover:bg-purple-500/40 border border-purple-300/35 text-xs font-extrabold text-purple-100 cursor-pointer"
+              >
+                🔮 신천지 표어 시상 시작
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToCueType('RACE_STANDBY')}
+                className="px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-300/35 text-xs font-extrabold text-rose-100 cursor-pointer"
+              >
+                💓 성도 공감 원픽상
+              </button>
+              <button
+                type="button"
+                onClick={() => jumpToCueType('GRAND_ENDING')}
+                className="px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-bold text-[#fde9a7] cursor-pointer"
+              >
+                ✨ 공식 표어 엔딩
+              </button>
+            </div>
+
+            {/* Context-Aware Remote Trigger Buttons */}
+            <div className="flex items-center gap-2 flex-wrap">
+              {currentCue.type === 'LANTERN_WALL' && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateRemoteState({ streamPaused: !remoteState.streamPaused })
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-extrabold text-[#fde9a7] cursor-pointer"
+                  >
+                    {remoteState.streamPaused ? (
+                      <>
+                        <Play className="w-3.5 h-3.5" /> 등불 흐름 재생
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="w-3.5 h-3.5" /> 등불 흐름 일시정지
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onTriggerRemoteAction('SIMULATE_LANTERN')}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600/80 hover:bg-emerald-500 text-xs font-extrabold text-white cursor-pointer"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" /> 등불 도착 시연 송출
+                  </button>
+                </>
+              )}
+
+              {(currentCue.type === 'AWARD_WINNER' || currentCue.type === 'RACE_SPOTLIGHT') && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => onTriggerRemoteAction('RESCUE_ABSENT')}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs sm:text-sm font-black text-white shadow-lg cursor-pointer"
+                  >
+                    <UserX className="w-4 h-4" />
+                    현재 수상자 불참 → 청랑·청순 차순위 당김 송출!
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onTriggerRemoteAction('RESET_ABSENT')}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200 cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    불참 초기화
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* ===================================================================
+            3-TAB STUDIO MANAGEMENT SWITCHER (modern-web-guidance: tabs)
+           =================================================================== */}
+        <div className="bg-[#111e3b] rounded-2xl p-2 border border-white/12">
+          <div
+            role="tablist"
+            aria-label="방송실 운영 탭"
+            className="mwg-tablist"
+          >
+            {deskTabs.map((t, idx) => {
+              const selected = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  ref={(el) => {
+                    tabRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => setActiveTab(t.id)}
+                  className={`mwg-tab px-4 py-3 pb-3.5 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${
+                    selected
+                      ? 'bg-[#03317b] text-[#fde9a7]'
+                      : 'text-slate-300 hover:bg-white/8'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ===================================================================
+            TAB 1: ZION NIGHT TALENT SHOW JUDGE CONTROL & VOTING LOCK
+           =================================================================== */}
+        {activeTab === 'TALENT_JUDGE' && (
+          <div className="space-y-6">
+            {/* Lock / Unlock Banner for Pastor Letter Timing! */}
+            <div className="bg-[#132347] border-2 border-[#f2c75c]/55 rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`px-3 py-0.5 rounded-full text-xs font-black ${
+                      talentState.votingLocked
+                        ? 'bg-rose-600 text-white'
+                        : 'bg-emerald-400 text-slate-950'
+                    }`}
+                  >
+                    {talentState.votingLocked ? '🔒 심사 최종 마감됨' : '🟢 심사 실시간 접수 중'}
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold text-[#fde9a7]">
+                    완료 심사위원: {talentAwards.completedJudgeCount} / {talentAwards.totalJudgeCount}명
+                  </span>
+                </div>
+                <h2 className="text-lg sm:text-xl font-black text-white">
+                  강사님 편지 낭독 시간에 [심사 마감]을 누르면 전 부서 수상 배정이 즉시 확정됩니다!
+                </h2>
+                <p className="text-xs sm:text-sm text-blue-200/85">
+                  종합 1위는 <strong>🏆 {GRAND_AWARD_TITLE}</strong>으로 확정 후 제외되며, 나머지 팀들은 각 항목 적합도 최고점 상으로 겹침 없이 1팀 1상 자동 배정됩니다.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateTalentState((prev) => ({
+                    ...prev,
+                    votingLocked: !prev.votingLocked,
+                  }))
+                }
+                className={`px-6 py-4 rounded-2xl font-black text-sm sm:text-base inline-flex items-center gap-2 cursor-pointer shadow-xl transition ${
+                  talentState.votingLocked
+                    ? 'bg-slate-700 hover:bg-slate-600 text-white border border-white/20'
+                    : 'bg-rose-600 hover:bg-rose-500 text-white ring-4 ring-rose-400/30'
+                }`}
+              >
+                {talentState.votingLocked ? (
+                  <>
+                    <Unlock className="w-5 h-5" />
+                    심사 마감 해제 (추가 수정 허용)
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-5 h-5" />
+                    심사 마감 및 수상 배정 확정하기!
+                  </>
+                )}
+              </button>
+            </div>
+
+            {/* Live Computed Award Result Preview (Grand Prize + 6 Category Awards) */}
+            <section className="bg-white text-slate-900 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-lg sm:text-xl font-black text-[#0b1933] flex items-center gap-2">
+                    <Trophy className="w-5 h-5 text-amber-600" />
+                    실시간 자동 집계된 전 부서 수상 배정표 (성도 비공개)
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 font-semibold">
+                    송출 순서: <strong>부문상 1~{talentAwards.categoryAssignments.length}번 먼저 발표</strong> → 마지막 하이라이트로 <strong>🏆 {GRAND_AWARD_TITLE}</strong> 발표!
+                  </p>
+                </div>
+                {Object.keys(talentState.manualCategoryOverrides ?? {}).length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateTalentState((prev) => ({ ...prev, manualCategoryOverrides: {} }))
+                    }
+                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-extrabold text-slate-700 cursor-pointer"
+                  >
+                    수동 배정 초기화 (자동 최적 매칭)
+                  </button>
+                )}
+              </div>
+
+              {talentAwards.grandWinner && (
+                <div className="brand-royal-hero rounded-2xl p-4 sm:p-5 text-white flex flex-wrap items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <span className="inline-block px-3 py-0.5 rounded-full brand-gold-badge text-xs font-black">
+                      마지막 피날레 발표 · 종합 1위 대상 (3D 트로피)
+                    </span>
+                    <div className="text-xl sm:text-2xl font-black pt-1">
+                      🏆 {GRAND_AWARD_TITLE} —{' '}
+                      <span className="text-[#fde9a7]">
+                        {talentAwards.grandWinner.team.department} ({talentAwards.grandWinner.team.teamName})
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <strong className="text-xl sm:text-2xl font-black text-[#fde9a7]">
+                      종합 {talentAwards.grandWinner.totalAvg.toFixed(1)} / {talentAwards.grandWinner.maxPossible}점
+                    </strong>
+                    <span className="block text-xs text-blue-200 font-bold">
+                      백분율 {talentAwards.grandWinner.score100}점 (부문상 후보에서 자동 제외됨)
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {talentAwards.categoryAssignments.map((assign, idx) => {
+                  const remainingTeams = talentAwards.allTeamRankings
+                    .slice(1)
+                    .map((r) => r.team);
+                  return (
+                    <div
+                      key={assign.award.id}
+                      className="rounded-2xl border border-slate-200 bg-[#f8faff] p-4 flex flex-col justify-between gap-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-[#03317b] bg-[#e6eefc] px-2.5 py-0.5 rounded-lg">
+                          송출 {idx + 1}순서 · {assign.award.criterionLabel}
+                        </span>
+                        <span className="text-xs font-extrabold text-amber-800 bg-amber-100 px-2.5 py-0.5 rounded-lg">
+                          평점 {assign.categoryAvg20.toFixed(1)}/20점 (적합도 {assign.fitScore100}%)
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <strong className="text-base sm:text-lg font-black text-[#0b1933]">
+                          {assign.award.emoji} {assign.award.title}
+                        </strong>
+                        <span className="text-sm sm:text-base font-black text-[#03317b]">
+                          → {assign.team.department} ({assign.team.teamName})
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200/70 text-xs">
+                        <span className="text-slate-500 truncate">{assign.team.performanceTitle}</span>
+                        <select
+                          aria-label={`${assign.award.title} 수동 팀 변경`}
+                          value={talentState.manualCategoryOverrides?.[assign.award.id] ?? ''}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            onUpdateTalentState((prev) => {
+                              const nextOverrides = { ...(prev.manualCategoryOverrides ?? {}) };
+                              if (!val) delete nextOverrides[assign.award.id as TalentCategoryId];
+                              else nextOverrides[assign.award.id as TalentCategoryId] = val;
+                              return { ...prev, manualCategoryOverrides: nextOverrides };
+                            });
+                          }}
+                          className="rounded-lg border border-slate-300 bg-white px-2 py-1 font-bold text-slate-700 shrink-0"
+                        >
+                          <option value="">자동 최적 배정</option>
+                          {remainingTeams.map((rt) => (
+                            <option key={rt.id} value={rt.id}>
+                              수동지정: {rt.department}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Judge Accounts & Completion Status + Performance Teams Editor */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              {/* Judge Accounts (Login via MemberPortal using Name + 4 digits!) */}
+              <section className="lg:col-span-5 bg-white text-slate-900 rounded-3xl p-5 space-y-3.5 shadow-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-black text-base sm:text-lg text-[#0b1933]">
+                      ⚖️ 심사위원 계정 관리
+                    </h3>
+                    <p className="text-xs text-slate-500 font-semibold">
+                      첫 화면에서 아래 <strong>성함 + 뒷자리 4자리</strong> 입력 시 전용 심사 화면으로 입장합니다!
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onUpdateTalentState((prev) => ({
+                        ...prev,
+                        judges: [
+                          ...prev.judges,
+                          {
+                            id: `judge-${Date.now()}`,
+                            name: `심사위원${prev.judges.length + 1}`,
+                            phoneLast4: String(1001 + prev.judges.length).slice(-4),
+                            roleLabel: '심사위원',
+                          },
+                        ],
+                      }))
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl brand-royal-btn text-xs font-extrabold cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> 추가
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {talentState.judges.map((j) => {
+                    const done = isJudgeSheetComplete(
+                      talentState.scores[j.id],
+                      activeTeams,
+                      activeCategories
+                    );
+                    return (
+                      <div
+                        key={j.id}
+                        className="p-3 rounded-2xl bg-[#f4f7fc] border border-slate-200 flex items-center justify-between gap-2"
+                      >
+                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                          <input
+                            type="text"
+                            aria-label="심사위원 성함"
+                            value={j.name}
+                            onChange={(e) =>
+                              onUpdateTalentState((prev) => ({
+                                ...prev,
+                                judges: prev.judges.map((x) =>
+                                  x.id === j.id ? { ...x, name: e.target.value } : x
+                                ),
+                              }))
+                            }
+                            className="w-28 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black text-[#0b1933]"
+                          />
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            maxLength={4}
+                            aria-label="심사위원 번호 뒷자리 4자리"
+                            value={j.phoneLast4}
+                            onChange={(e) =>
+                              onUpdateTalentState((prev) => ({
+                                ...prev,
+                                judges: prev.judges.map((x) =>
+                                  x.id === j.id
+                                    ? {
+                                        ...x,
+                                        phoneLast4: e.target.value.replace(/\D/g, '').slice(0, 4),
+                                      }
+                                    : x
+                                ),
+                              }))
+                            }
+                            className="w-20 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black tracking-widest text-[#03317b]"
+                          />
+                        </div>
+
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
+                              done
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-900'
+                            }`}
+                          >
+                            {done && <CheckCircle2 className="w-3 h-3" />}
+                            {done ? '채점완료' : '작성대기'}
+                          </span>
+                          {talentState.judges.length > 1 && (
+                            <button
+                              type="button"
+                              aria-label={`${j.name} 계정 삭제`}
+                              onClick={() =>
+                                onUpdateTalentState((prev) => ({
+                                  ...prev,
+                                  judges: prev.judges.filter((x) => x.id !== j.id),
+                                }))
+                              }
+                              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 cursor-pointer"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Performance Teams (6~7 Teams Configurable!) */}
+              <section className="lg:col-span-7 bg-white text-slate-900 rounded-3xl p-5 space-y-3.5 shadow-lg">
+                <div>
+                  <h3 className="font-black text-base sm:text-lg text-[#0b1933]">
+                    🎵 공연 참가 부서 및 순서 설정 (체크된 팀 수에 맞춰 부문상 자동 조정)
+                  </h3>
+                  <p className="text-xs text-slate-500 font-semibold">
+                    예: 7팀 참가 시(대상 1 + 부문상 6), 6팀 참가 시(대상 1 + 부문상 5)으로 자동 배정됩니다!
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  {talentState.teams.map((team) => (
+                    <div
+                      key={team.id}
+                      className={`p-3 rounded-2xl border flex flex-wrap sm:flex-nowrap items-center gap-2 ${
+                        team.active
+                          ? 'bg-[#f8faff] border-slate-200'
+                          : 'bg-slate-100 border-slate-200 opacity-55'
+                      }`}
+                    >
+                      <label className="inline-flex items-center gap-1.5 text-xs font-black text-[#03317b] shrink-0 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={team.active}
+                          onChange={(e) =>
+                            onUpdateTalentState((prev) => ({
+                              ...prev,
+                              teams: prev.teams.map((t) =>
+                                t.id === team.id ? { ...t, active: e.target.checked } : t
+                              ),
+                            }))
+                          }
+                          className="w-4 h-4 accent-[#03317b]"
+                        />
+                        {team.order}순서
+                      </label>
+
+                      <select
+                        aria-label={`${team.order}순서 부서`}
+                        value={team.department}
+                        onChange={(e) =>
+                          onUpdateTalentState((prev) => ({
+                            ...prev,
+                            teams: prev.teams.map((t) =>
+                              t.id === team.id
+                                ? { ...t, department: e.target.value as Department }
+                                : t
+                            ),
+                          }))
+                        }
+                        className="rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-xs font-extrabold text-[#0b1933]"
+                      >
+                        {DEPARTMENTS.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="text"
+                        aria-label={`${team.order}순서 팀명`}
+                        value={team.teamName}
+                        onChange={(e) =>
+                          onUpdateTalentState((prev) => ({
+                            ...prev,
+                            teams: prev.teams.map((t) =>
+                              t.id === team.id ? { ...t, teamName: e.target.value } : t
+                            ),
+                          }))
+                        }
+                        className="w-36 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-[#0b1933]"
+                      />
+
+                      <input
+                        type="text"
+                        aria-label={`${team.order}순서 공연 내용`}
+                        value={team.performanceTitle}
+                        onChange={(e) =>
+                          onUpdateTalentState((prev) => ({
+                            ...prev,
+                            teams: prev.teams.map((t) =>
+                              t.id === team.id
+                                ? { ...t, performanceTitle: e.target.value }
+                                : t
+                            ),
+                          }))
+                        }
+                        className="flex-1 min-w-[160px] px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-semibold text-slate-700"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* ===================================================================
+            TAB 2: OFFICIAL MOTTO INPUT & PROPHET / EMPATHY WINNERS CONTROL
+           =================================================================== */}
+        {activeTab === 'MOTTO_AWARD' && (
+          <div className="space-y-6">
+            {/* Official Motto Input & Event Phase Switcher */}
+            <section className="bg-white text-slate-900 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-lg sm:text-xl font-black text-[#0b1933]">
+                    🔮 {config.officialMottoYearLabel} 신천지 공식 표어 입력 및 진행 단계 제어
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 font-semibold">
+                    공식 표어를 입력해도 <strong>일반 성도 휴대폰에서는 채점 순위가 절대 보이지 않으며</strong>, 강사님 단상 뷰와 본당 송출 화면에만 반영됩니다!
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="text-xs font-extrabold text-slate-500">현재 단계:</span>
+                  {(
+                    [
+                      { id: 'AUTO', label: '자동시간(06~23시)' },
+                      { id: 'BEFORE_OPEN', label: '오픈전 대기' },
+                      { id: 'OPEN', label: '참여 오픈중' },
+                      { id: 'CLOSED_WAITING', label: '23:00 마감됨' },
+                      { id: 'ANNOUNCED', label: '공식표어 채점완료' },
+                    ] as const
+                  ).map((ph) => (
+                    <button
+                      key={ph.id}
+                      type="button"
+                      onClick={() => onUpdateConfig({ phaseMode: ph.id })}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                        config.phaseMode === ph.id
+                          ? 'brand-royal-btn text-white'
+                          : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                      }`}
+                    >
+                      {ph.label}
+                    </button>
+                  ))}
+                  <span className="text-xs font-bold text-[#03317b] bg-[#eef3fb] px-2.5 py-1 rounded-lg">
+                    실제 적용: {effectivePhase}
+                  </span>
+                </div>
+              </div>
+
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  onUpdateConfig({
+                    officialMottoAnswer: mottoDraft.trim(),
+                    phaseMode: 'ANNOUNCED',
+                  });
+                }}
+                className="flex flex-col sm:flex-row gap-2.5"
+              >
+                <input
+                  type="text"
+                  value={mottoDraft}
+                  onChange={(e) => setMottoDraft(e.target.value)}
+                  placeholder="송구영신예배 공식 표어 본문 입력 (예: 사명완수의 해)"
+                  className="soft-input flex-1 px-4 py-3.5 text-lg font-black text-[#0b1933]"
+                />
+                <button
+                  type="submit"
+                  className="px-6 py-3.5 rounded-2xl brand-royal-btn font-black text-sm sm:text-base cursor-pointer shrink-0"
+                >
+                  공식 표어 확정 & 즉시 채점 반영
+                </button>
+              </form>
+
+              <div className="flex flex-wrap items-center gap-4 pt-2 border-t border-slate-100 text-xs sm:text-sm font-bold text-slate-700">
+                <label className="inline-flex items-center gap-2">
+                  <span>🔮 본상 시상 인원:</span>
+                  <select
+                    value={awardCutoffCount}
+                    onChange={(e) =>
+                      onUpdateRemoteState({ awardCutoffCount: Number(e.target.value) })
+                    }
+                    className="rounded-xl border border-slate-300 px-2.5 py-1.5 font-extrabold text-[#03317b]"
+                  >
+                    <option value={1}>1위 예언자상 단독 (1명)</option>
+                    <option value={3}>1위 예언자상 ~ 3위 (3명)</option>
+                    <option value={5}>1위 예언자상 ~ 5위 (5명)</option>
+                  </select>
+                </label>
+
+                <label className="inline-flex items-center gap-2">
+                  <span>💓 {MOTTO_EMPATHY_TITLE} 인원:</span>
+                  <select
+                    value={empathyCutoffCount}
+                    onChange={(e) =>
+                      onUpdateRemoteState({ empathyCutoffCount: Number(e.target.value) })
+                    }
+                    className="rounded-xl border border-slate-300 px-2.5 py-1.5 font-extrabold text-rose-700"
+                  >
+                    <option value={1}>TOP 1 (1명)</option>
+                    <option value={3}>TOP 3 (3명)</option>
+                    <option value={5}>TOP 5 (5명)</option>
+                  </select>
+                </label>
+              </div>
+            </section>
+
+            {/* Side-by-Side Winner Lists: Prophet Award (1->2->3) & Empathy Award */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              {/* Left: Prophet Award Ranking */}
+              <section className="bg-white text-slate-900 rounded-3xl p-5 space-y-3 shadow-lg">
+                <h3 className="font-black text-base sm:text-lg text-[#0b1933] flex items-center gap-1.5">
+                  <Trophy className="w-5 h-5 text-amber-600" />
+                  🔮 본상 정방향 순위 (1위 {MOTTO_PROPHET_TITLE} → {awardCutoffCount}위)
+                </h3>
+                <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                  {rankedEntries.slice(0, 10).map((entry) => {
+                    const activeIdx = eligibleMain.findIndex(
+                      (x) => x.participantId === entry.participantId
+                    );
+                    const inCutoff = activeIdx !== -1 && activeIdx < awardCutoffCount;
+                    return (
+                      <div
+                        key={entry.participantId}
+                        className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                          entry.absentOnStage
+                            ? 'bg-rose-50 border-rose-200 opacity-60'
+                            : inCutoff
+                            ? 'bg-amber-50/70 border-amber-300'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded-lg bg-[#03317b] text-[#fde9a7] text-xs font-black">
+                              {entry.absentOnStage
+                                ? '불참제외'
+                                : activeIdx === 0
+                                ? `🔮 1위 ${MOTTO_PROPHET_TITLE}`
+                                : `${activeIdx + 1}위`}
+                            </span>
+                            <strong className="text-sm font-black text-[#0b1933]">
+                              {entry.department} · {entry.name} ({entry.score.total}점)
+                            </strong>
+                          </div>
+                          <p className="text-xs sm:text-sm font-bold text-slate-700 truncate mt-1">
+                            “{entry.mottoText}”
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onTogglePastorField(entry.participantId, 'absentOnStage')}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0 cursor-pointer ${
+                            entry.absentOnStage
+                              ? 'bg-rose-600 text-white'
+                              : 'bg-white border border-rose-200 text-rose-700 hover:bg-rose-50'
+                          }`}
+                        >
+                          {entry.absentOnStage ? '불참취소' : '불참체크'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              {/* Right: 100% Congregation Empathy Award */}
+              <section className="bg-white text-slate-900 rounded-3xl p-5 space-y-3 shadow-lg">
+                <h3 className="font-black text-base sm:text-lg text-[#0b1933] flex items-center gap-1.5">
+                  <Heart className="w-5 h-5 text-rose-600 fill-current" />
+                  💓 {MOTTO_EMPATHY_TITLE} 순위 (성도 공감순 · 본상 중복 제외)
+                </h3>
+                <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
+                  {eligibleEmpathy.slice(0, 10).map((entry, idx) => {
+                    const inCutoff = idx < empathyCutoffCount;
+                    return (
+                      <div
+                        key={entry.participantId}
+                        className={`p-3.5 rounded-2xl border flex items-center justify-between gap-2 ${
+                          inCutoff
+                            ? 'bg-rose-50/70 border-rose-300'
+                            : 'bg-slate-50 border-slate-200'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-xs font-black">
+                              공감 {idx + 1}위
+                            </span>
+                            <strong className="text-sm font-black text-[#0b1933]">
+                              {entry.department} · {entry.name} (❤️ {entry.likes}표)
+                            </strong>
+                          </div>
+                          <p className="text-xs sm:text-sm font-bold text-slate-700 truncate mt-1">
+                            “{entry.mottoText}”
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => onTogglePastorField(entry.participantId, 'absentOnStage')}
+                          className="px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-extrabold shrink-0 cursor-pointer"
+                        >
+                          <Award className="w-3 h-3 inline mr-0.5" />
+                          불참제외
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            </div>
+          </div>
+        )}
+
+        {/* ===================================================================
+            TAB 3: SANCTUARY BANNER GENERATOR & PARTICIPANT DATA ADMIN
+           =================================================================== */}
+        {activeTab === 'BANNER_ADMIN' && (
+          <div className="bg-[#f4f7fc] text-slate-900 rounded-3xl p-2 sm:p-4">
+            <AdminPanel
+              config={config}
+              effectivePhase={effectivePhase}
+              participants={participants}
+              rankedEntries={rankedEntries}
+              disputes={disputes}
+              onUpdateConfig={onUpdateConfig}
+              onUpdateMessageAdmin={onUpdateMessageAdmin}
+              onToggleStarredMotto={(id) => onTogglePastorField(id, 'pastorStarred')}
+              onResetParticipantRecord={onResetParticipantRecord}
+              onResolveDispute={onResolveDispute}
+              onExitRole={() => setActiveTab('TALENT_JUDGE')}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

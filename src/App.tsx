@@ -1,46 +1,62 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronUp,
+  GraduationCap,
   Home,
   Lock,
   Mic,
+  Monitor,
   QrCode,
   RotateCcw,
   Sparkles,
   Tv,
 } from 'lucide-react';
 import { AdminPanel } from './components/AdminPanel';
+import { BroadcastControlDesk } from './components/BroadcastControlDesk';
 import { BroadcastProjectorView } from './components/BroadcastProjectorView';
 import { DemoScenarioLauncher } from './components/DemoScenarioLauncher';
+import { JudgePortal } from './components/JudgePortal';
 import { MemberPortal } from './components/MemberPortal';
 import { PasscodeModal } from './components/PasscodeModal';
 import { PastorView } from './components/PastorView';
 import { QrModal } from './components/QrModal';
+import { RehearsalSubApp } from './components/RehearsalSubApp';
+import { DEFAULT_LANTERN_WALL_CUE_INDEX } from './lib/broadcastCues';
 import { createInitialSampleParticipants } from './lib/sampleData';
 import { computeRankedMottos, makeParticipantId, stripYearPrefix } from './lib/scoring';
+import { createInitialTalentState } from './lib/talentScoring';
 import type {
   ActiveRoleView,
   AppConfig,
+  BroadcastRemoteState,
   Department,
   DisputeRequest,
   EventPhase,
+  JudgeAccount,
   ParticipantRecord,
   SampleScenarioId,
   StickerFontId,
   StickerThemeId,
+  TalentCategoryId,
+  TalentState,
 } from './lib/types';
+import { EVENT_CLOSE_ISO, EVENT_OPEN_ISO } from './lib/useCountdown';
 
 const STORAGE_KEYS = {
   PARTICIPANTS: 'zion_night_2026_participants_v4',
   CONFIG: 'zion_night_2026_config_v4',
   DEVICE_LOCK: 'zion_night_2026_device_lock_v4',
   DISPUTES: 'zion_night_2026_disputes_v4',
+  TALENT: 'zion_night_2026_talent_v2',
+  REMOTE: 'zion_night_2026_remote_v2',
 };
+
+const SYNC_CHANNEL_NAME = 'zion_night_2026_v2_bus';
 
 const DEFAULT_CONFIG: AppConfig = {
   mode: 'SAMPLE',
   phaseMode: 'OPEN',
-  officialMottoYearLabel: '신 44년', // 다가올 새해 표어 맞추기 표기 기본값: '신 44년' (샘플 정답 데이터만 '사명완수의 해' 예시 활용)
+  officialMottoYearLabel: '신 44년',
   officialMottoAnswer: '사명완수의 해',
   adminName: '관리자',
   adminPasscode: '4344',
@@ -48,17 +64,44 @@ const DEFAULT_CONFIG: AppConfig = {
   pastorPasscode: '1231',
 };
 
+const DEFAULT_REMOTE_STATE: BroadcastRemoteState = {
+  cueIndex: DEFAULT_LANTERN_WALL_CUE_INDEX, // 기본 시작 화면: 실시간 한마디 등불월!
+  bgmVolume: 0.75,
+  bgmDissolveMuted: false,
+  awardCutoffCount: 3,
+  empathyCutoffCount: 3,
+  streamPaused: false,
+  actionSeq: 0,
+  updatedAt: 0,
+};
+
 function computeRealTimePhase(): EventPhase {
   const now = new Date();
-  const openTime = new Date('2026-12-31T18:00:00+09:00');
-  const closeTime = new Date('2026-12-31T23:55:00+09:00');
+  const openTime = new Date(EVENT_OPEN_ISO);
+  const closeTime = new Date(EVENT_CLOSE_ISO);
 
   if (now < openTime) return 'BEFORE_OPEN';
   if (now <= closeTime) return 'OPEN';
   return 'CLOSED_WAITING';
 }
 
+function getInitialUrlFlags(): {
+  isRehearsalUrl: boolean;
+  windowMode: 'projector' | 'control' | null;
+} {
+  if (typeof window === 'undefined') {
+    return { isRehearsalUrl: false, windowMode: null };
+  }
+  const params = new URLSearchParams(window.location.search);
+  const isRehearsalUrl = params.get('rehearsal') === '1';
+  const w = params.get('window');
+  const windowMode = w === 'projector' || w === 'control' ? w : null;
+  return { isRehearsalUrl, windowMode };
+}
+
 export function App() {
+  const urlFlags = useMemo(() => getInitialUrlFlags(), []);
+
   const [config, setConfig] = useState<AppConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.CONFIG);
@@ -90,6 +133,36 @@ export function App() {
     }
   });
 
+  const [talentState, setTalentState] = useState<TalentState>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.TALENT);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && Array.isArray(parsed.teams) && Array.isArray(parsed.judges)) {
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return createInitialTalentState();
+  });
+
+  const [remoteState, setRemoteState] = useState<BroadcastRemoteState>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.REMOTE);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed.cueIndex === 'number') {
+          return { ...DEFAULT_REMOTE_STATE, ...parsed };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return DEFAULT_REMOTE_STATE;
+  });
+
   const [deviceLockedUserId, setDeviceLockedUserId] = useState<string | null>(() => {
     try {
       return localStorage.getItem(STORAGE_KEYS.DEVICE_LOCK);
@@ -98,10 +171,49 @@ export function App() {
     }
   });
 
-  // Persist changes locally
+  // BroadcastChannel for instantaneous (<5ms) Dual-Monitor Window Sync!
+  const bcRef = useRef<BroadcastChannel | null>(null);
+  const suppressBroadcastRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return;
+    const bc = new BroadcastChannel(SYNC_CHANNEL_NAME);
+    bcRef.current = bc;
+
+    bc.onmessage = (ev) => {
+      const msg = ev.data;
+      if (!msg || typeof msg !== 'object') return;
+      suppressBroadcastRef.current = true;
+      try {
+        if (msg.type === 'SYNC_REMOTE' && msg.payload) {
+          setRemoteState((prev) => ({ ...prev, ...msg.payload }));
+        } else if (msg.type === 'SYNC_TALENT' && msg.payload) {
+          setTalentState(msg.payload);
+        } else if (msg.type === 'SYNC_PARTICIPANTS' && Array.isArray(msg.payload)) {
+          setParticipants(msg.payload);
+        } else if (msg.type === 'SYNC_CONFIG' && msg.payload) {
+          setConfig((prev) => ({ ...prev, ...msg.payload }));
+        }
+      } finally {
+        window.setTimeout(() => {
+          suppressBroadcastRef.current = false;
+        }, 0);
+      }
+    };
+
+    return () => {
+      bc.close();
+      bcRef.current = null;
+    };
+  }, []);
+
+  // Persist changes locally + broadcast to paired dual-monitor windows
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.PARTICIPANTS, JSON.stringify(participants));
+      if (!suppressBroadcastRef.current) {
+        bcRef.current?.postMessage({ type: 'SYNC_PARTICIPANTS', payload: participants });
+      }
     } catch {
       // ignore
     }
@@ -110,6 +222,9 @@ export function App() {
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.CONFIG, JSON.stringify(config));
+      if (!suppressBroadcastRef.current) {
+        bcRef.current?.postMessage({ type: 'SYNC_CONFIG', payload: config });
+      }
     } catch {
       // ignore
     }
@@ -125,6 +240,28 @@ export function App() {
 
   useEffect(() => {
     try {
+      localStorage.setItem(STORAGE_KEYS.TALENT, JSON.stringify(talentState));
+      if (!suppressBroadcastRef.current) {
+        bcRef.current?.postMessage({ type: 'SYNC_TALENT', payload: talentState });
+      }
+    } catch {
+      // ignore
+    }
+  }, [talentState]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEYS.REMOTE, JSON.stringify(remoteState));
+      if (!suppressBroadcastRef.current) {
+        bcRef.current?.postMessage({ type: 'SYNC_REMOTE', payload: remoteState });
+      }
+    } catch {
+      // ignore
+    }
+  }, [remoteState]);
+
+  useEffect(() => {
+    try {
       if (deviceLockedUserId) {
         localStorage.setItem(STORAGE_KEYS.DEVICE_LOCK, deviceLockedUserId);
       } else {
@@ -135,10 +272,11 @@ export function App() {
     }
   }, [deviceLockedUserId]);
 
-  // Cross-Tab / Dual-Monitor Real-Time Sync (PastorView window <-> Fullscreen Projector window!)
+  // Fallback storage event listener across tabs/windows
   useEffect(() => {
     const onStorageSync = (e: StorageEvent) => {
       if (!e.newValue) return;
+      suppressBroadcastRef.current = true;
       try {
         if (e.key === STORAGE_KEYS.PARTICIPANTS) {
           const parsed = JSON.parse(e.newValue);
@@ -148,9 +286,21 @@ export function App() {
           if (parsed && typeof parsed === 'object') {
             setConfig((prev) => ({ ...prev, ...parsed }));
           }
+        } else if (e.key === STORAGE_KEYS.TALENT) {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && Array.isArray(parsed.teams)) setTalentState(parsed);
+        } else if (e.key === STORAGE_KEYS.REMOTE) {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && typeof parsed.cueIndex === 'number') {
+            setRemoteState((prev) => ({ ...prev, ...parsed }));
+          }
         }
       } catch {
         // ignore
+      } finally {
+        window.setTimeout(() => {
+          suppressBroadcastRef.current = false;
+        }, 0);
       }
     };
     window.addEventListener('storage', onStorageSync);
@@ -158,8 +308,19 @@ export function App() {
   }, []);
 
   // Navigation & Scenario States
-  const [scenarioScreen, setScenarioScreen] = useState<'LAUNCHER' | 'APP'>('LAUNCHER');
-  const [roleView, setRoleView] = useState<ActiveRoleView>('MEMBER');
+  const [scenarioScreen, setScenarioScreen] = useState<'LAUNCHER' | 'REHEARSAL' | 'APP'>(() => {
+    if (urlFlags.isRehearsalUrl) return 'REHEARSAL';
+    if (urlFlags.windowMode) return 'APP';
+    return 'LAUNCHER';
+  });
+
+  const [roleView, setRoleView] = useState<ActiveRoleView>(() => {
+    if (urlFlags.windowMode === 'projector') return 'BROADCAST';
+    if (urlFlags.windowMode === 'control') return 'CONTROL';
+    return 'MEMBER';
+  });
+
+  const [activeJudge, setActiveJudge] = useState<JudgeAccount | null>(() => null);
   const [footerGuardArmed, setFooterGuardArmed] = useState<'PASTOR' | 'ADMIN' | null>(null);
   const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
   const [loginPrefill, setLoginPrefill] = useState<{
@@ -178,7 +339,7 @@ export function App() {
     window.setTimeout(() => setToastMsg(null), 2800);
   };
 
-  // Real-time 1-second phase watcher so 18:00:00 OPEN and 23:55:00 CLOSE trigger automatically!
+  // Real-time 1-second phase watcher (06:00 OPEN ~ 23:00 CLOSE)
   const [autoPhase, setAutoPhase] = useState<EventPhase>(() => computeRealTimePhase());
 
   useEffect(() => {
@@ -197,10 +358,68 @@ export function App() {
     [participants, config.officialMottoAnswer]
   );
 
-  // Scenario Switching Handler for Pastor Report Demo
+  const handleUpdateRemoteState = useCallback((patch: Partial<BroadcastRemoteState>) => {
+    setRemoteState((prev) => ({
+      ...prev,
+      ...patch,
+      updatedAt: Date.now(),
+    }));
+  }, []);
+
+  const handleTriggerRemoteAction = useCallback(
+    (actionType: 'RESCUE_ABSENT' | 'RESET_ABSENT' | 'SIMULATE_LANTERN') => {
+      setRemoteState((prev) => ({
+        ...prev,
+        actionType,
+        actionSeq: (prev.actionSeq || 0) + 1,
+        updatedAt: Date.now(),
+      }));
+    },
+    []
+  );
+
+  const handleSetJudgeScore = useCallback(
+    (judgeId: string, teamId: string, categoryId: TalentCategoryId, score: number) => {
+      setTalentState((prev) => {
+        if (prev.votingLocked) return prev;
+        const clamped = Math.max(15, Math.min(20, Math.round(score)));
+        const existingSheet = prev.scores[judgeId] ?? {
+          judgeId,
+          teamScores: {},
+          updatedAt: new Date().toISOString(),
+        };
+        const existingTeam = existingSheet.teamScores[teamId] ?? {};
+        return {
+          ...prev,
+          scores: {
+            ...prev.scores,
+            [judgeId]: {
+              ...existingSheet,
+              updatedAt: new Date().toISOString(),
+              teamScores: {
+                ...existingSheet.teamScores,
+                [teamId]: {
+                  ...existingTeam,
+                  [categoryId]: clamped,
+                },
+              },
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  // Scenario Switching Handler
   const handleSelectScenario = (scenario: SampleScenarioId) => {
     if (scenario === 'HOME_LAUNCHER') {
       setScenarioScreen('LAUNCHER');
+      return;
+    }
+
+    if (scenario === 'SCENARIO_REHEARSAL_SUBAPP') {
+      setScenarioScreen('REHEARSAL');
       return;
     }
 
@@ -216,7 +435,7 @@ export function App() {
       case 'SCENARIO_2_NEW_USER': {
         setRoleView('MEMBER');
         setCurrentUser(null);
-        setDeviceLockedUserId(null); // Clear lock so presenter can freely submit!
+        setDeviceLockedUserId(null);
         setLoginPrefill({ department: '청년회', name: '김신규', phoneLast4: '5555' });
         setConfig((c) => ({
           ...c,
@@ -239,29 +458,28 @@ export function App() {
         }));
         break;
       }
-      case 'SCENARIO_4_UNREGISTERED_BLOCKED': {
-        setRoleView('MEMBER');
-        setCurrentUser(null);
-        setLoginPrefill({ department: '장년회', name: '박미참', phoneLast4: '9999' });
-        setConfig((c) => ({
-          ...c,
-          phaseMode: 'ANNOUNCED',
-          officialMottoYearLabel: '신 44년',
-          officialMottoAnswer: '사명완수의 해',
-        }));
-        break;
-      }
-      case 'SCENARIO_5_RANKING_RESULT': {
+      case 'SCENARIO_4_CLOSED_2300': {
         setRoleView('MEMBER');
         const yohanId = makeParticipantId('이요한', '0124');
         const yohan = participants.find((p) => p.id === yohanId) ?? null;
         setCurrentUser(yohan);
         setConfig((c) => ({
           ...c,
-          phaseMode: 'ANNOUNCED',
+          phaseMode: 'ANNOUNCED', // Even after official motto is announced, member sees NO ranking!
           officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
+        break;
+      }
+      case 'SCENARIO_5_JUDGE_MOBILE': {
+        const firstJudge = talentState.judges[0] ?? {
+          id: 'judge-1',
+          name: '심사위원1',
+          phoneLast4: '1001',
+          roleLabel: '심사위원장',
+        };
+        setActiveJudge(firstJudge);
+        setRoleView('JUDGE');
         break;
       }
       case 'SCENARIO_6_PASTOR_AWARD': {
@@ -274,8 +492,8 @@ export function App() {
         }));
         break;
       }
-      case 'SCENARIO_7_ADMIN_BANNER': {
-        setRoleView('ADMIN');
+      case 'SCENARIO_7_CONTROL_DESK': {
+        setRoleView('CONTROL');
         setConfig((c) => ({
           ...c,
           officialMottoYearLabel: '신 44년',
@@ -285,6 +503,7 @@ export function App() {
       }
       case 'SCENARIO_8_BROADCAST_PROJECTOR': {
         setRoleView('BROADCAST');
+        handleUpdateRemoteState({ cueIndex: DEFAULT_LANTERN_WALL_CUE_INDEX });
         setConfig((c) => ({
           ...c,
           phaseMode: 'ANNOUNCED',
@@ -300,10 +519,12 @@ export function App() {
     const fresh = createInitialSampleParticipants();
     setParticipants(fresh);
     setDisputes([]);
+    setTalentState(createInitialTalentState());
+    setRemoteState(DEFAULT_REMOTE_STATE);
     setDeviceLockedUserId(null);
     setCurrentUser(null);
     setConfig(DEFAULT_CONFIG);
-    showToast('샘플 입력 내역과 기기 잠금이 초기 상태로 깔끔하게 리셋되었습니다!');
+    showToast('모든 샘플 데이터·심사 점수·기기 잠금이 초기 상태로 리셋되었습니다!');
   };
 
   // Member Mutations
@@ -323,7 +544,7 @@ export function App() {
     setParticipants((prev) => {
       const idx = prev.findIndex((p) => p.id === pid);
       if (idx !== -1) {
-        if (prev[idx].message) return prev; // Irreversible 1-time guard!
+        if (prev[idx].message) return prev;
         const updated: ParticipantRecord = {
           ...prev[idx],
           message: {
@@ -362,7 +583,7 @@ export function App() {
     });
 
     setDeviceLockedUserId(pid);
-    showToast('올해의 한마디가 최종 확정되어 스티커 캔버스에 등록되었습니다!');
+    showToast('올해의 한마디 등불이 최종 확정되어 등록되었습니다!');
   };
 
   const handleSaveMotto = (payload: {
@@ -378,7 +599,7 @@ export function App() {
     setParticipants((prev) => {
       const idx = prev.findIndex((p) => p.id === pid);
       if (idx !== -1) {
-        if (prev[idx].motto) return prev; // Irreversible 1-time guard!
+        if (prev[idx].motto) return prev;
         const updated: ParticipantRecord = {
           ...prev[idx],
           motto: {
@@ -413,7 +634,7 @@ export function App() {
     });
 
     setDeviceLockedUserId(pid);
-    showToast('예상 표어가 최종 확정되었습니다! 성도님들의 예상 표어를 구경해 보세요.');
+    showToast('예상 표어가 최종 확정되었습니다! 다른 성도님들의 표어에 공감을 눌러보세요.');
   };
 
   const handleToggleLikeMotto = (targetId: string) => {
@@ -510,11 +731,51 @@ export function App() {
 
   const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
 
+  // Clean standalone Projector Window (?window=projector): ZERO demo bars or footers!
+  if (urlFlags.windowMode === 'projector') {
+    return (
+      <BroadcastProjectorView
+        yearLabel={config.officialMottoYearLabel}
+        officialAnswer={config.officialMottoAnswer}
+        participants={participants}
+        rankedEntries={rankedEntries}
+        talentState={talentState}
+        remoteState={remoteState}
+        onUpdateRemoteState={handleUpdateRemoteState}
+        joinUrl={currentUrl}
+        cleanWindowMode
+        isSampleMode={config.mode === 'SAMPLE'}
+        isLiveAutoSchedule={config.phaseMode === 'AUTO'}
+        effectivePhase={effectivePhase}
+        onMarkAbsent={(id) => handleMarkAbsentOnStage(id, true)}
+        onClearAllAbsent={handleClearAllAbsentOnStage}
+        onExit={() => window.close()}
+      />
+    );
+  }
+
+  // Standalone Rehearsal Sub-App (?rehearsal=1)
+  if (scenarioScreen === 'REHEARSAL') {
+    return (
+      <RehearsalSubApp
+        yearLabel={config.officialMottoYearLabel}
+        onExitToMain={
+          urlFlags.isRehearsalUrl ? undefined : () => setScenarioScreen('LAUNCHER')
+        }
+      />
+    );
+  }
+
+  const hideDemoBar =
+    config.mode !== 'SAMPLE' ||
+    urlFlags.windowMode === 'control' ||
+    (scenarioScreen === 'APP' && roleView === 'BROADCAST');
+
   return (
     <div className="min-h-[100dvh] flex flex-col justify-between">
       <div>
-        {/* Floating Demo Scenario Control Bar (Auto-hidden in Broadcast Projector stage!) */}
-        {config.mode === 'SAMPLE' && !(scenarioScreen === 'APP' && roleView === 'BROADCAST') && (
+        {/* Floating Demo Scenario Control Bar */}
+        {!hideDemoBar && (
           <div className="sticky top-0 z-50">
             {demoBarCollapsed ? (
               <div className="flex justify-end p-2 pointer-events-none">
@@ -541,7 +802,16 @@ export function App() {
                       }`}
                     >
                       <Home className="w-3.5 h-3.5" />
-                      첫 샘플 홈 (시나리오 선택)
+                      시나리오 홈
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setScenarioScreen('REHEARSAL')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-xs font-extrabold text-white cursor-pointer"
+                    >
+                      <GraduationCap className="w-3.5 h-3.5" />
+                      리허설 서브앱
                     </button>
 
                     <button
@@ -550,25 +820,22 @@ export function App() {
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-[#fbe8a6] border border-[#fbe8a6]/30 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      샘플 입력 리셋
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setConfig((c) => ({
-                          ...c,
-                          officialMottoYearLabel:
-                            c.officialMottoYearLabel === '신 43년' ? '신 44년' : '신 43년',
-                        }))
-                      }
-                      className="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-blue-100 border border-white/15 cursor-pointer"
-                    >
-                      표기 전환: 현재 [{config.officialMottoYearLabel}]
+                      샘플 리셋
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setScenarioScreen('APP');
+                        setRoleView('CONTROL');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-amber-500 text-slate-950 hover:bg-amber-400 text-xs font-black cursor-pointer"
+                    >
+                      <Monitor className="w-3.5 h-3.5" />
+                      방송실 조작창
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -578,7 +845,7 @@ export function App() {
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-xs font-extrabold text-white cursor-pointer"
                     >
                       <Tv className="w-3.5 h-3.5" />
-                      프로젝터 방송화면 (← → 키보드)
+                      프로젝터 송출화면
                     </button>
                     <button
                       type="button"
@@ -586,7 +853,7 @@ export function App() {
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white border border-[#fbe8a6]/30 cursor-pointer"
                     >
                       <QrCode className="w-3.5 h-3.5 text-[#fbe8a6]" />
-                      QR코드
+                      QR
                     </button>
                     <button
                       type="button"
@@ -595,7 +862,7 @@ export function App() {
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-blue-200 cursor-pointer whitespace-nowrap"
                     >
                       <ChevronUp className="w-3.5 h-3.5 shrink-0" />
-                      바 숨기기
+                      바 숨김
                     </button>
                   </div>
                 </div>
@@ -631,6 +898,9 @@ export function App() {
               officialAnswer={config.officialMottoAnswer}
               participants={participants}
               rankedEntries={rankedEntries}
+              talentState={talentState}
+              remoteState={remoteState}
+              onUpdateRemoteState={handleUpdateRemoteState}
               joinUrl={currentUrl}
               isSampleMode={config.mode === 'SAMPLE'}
               isLiveAutoSchedule={config.phaseMode === 'AUTO'}
@@ -638,6 +908,48 @@ export function App() {
               onMarkAbsent={(id) => handleMarkAbsentOnStage(id, true)}
               onClearAllAbsent={handleClearAllAbsentOnStage}
               onExit={() => setScenarioScreen('LAUNCHER')}
+            />
+          ) : roleView === 'CONTROL' ? (
+            <BroadcastControlDesk
+              config={config}
+              effectivePhase={effectivePhase}
+              participants={participants}
+              rankedEntries={rankedEntries}
+              disputes={disputes}
+              talentState={talentState}
+              remoteState={remoteState}
+              onUpdateConfig={(patch) => setConfig((prev) => ({ ...prev, ...patch }))}
+              onUpdateTalentState={setTalentState}
+              onUpdateRemoteState={handleUpdateRemoteState}
+              onTriggerRemoteAction={handleTriggerRemoteAction}
+              onTogglePastorField={handleTogglePastorField}
+              onUpdateMessageAdmin={handleUpdateMessageAdmin}
+              onResetParticipantRecord={handleResetParticipantRecord}
+              onResolveDispute={(disputeId, alsoReset) => {
+                const target = disputes.find((d) => d.id === disputeId);
+                setDisputes((prev) =>
+                  prev.map((d) => (d.id === disputeId ? { ...d, resolved: true } : d))
+                );
+                if (alsoReset && target) {
+                  handleResetParticipantRecord(target.targetParticipantId);
+                }
+              }}
+              onOpenRehearsal={() => setScenarioScreen('REHEARSAL')}
+              onOpenProjectorInline={() => setRoleView('BROADCAST')}
+              onExit={
+                urlFlags.windowMode === 'control'
+                  ? undefined
+                  : () => setRoleView('MEMBER')
+              }
+            />
+          ) : roleView === 'JUDGE' && (activeJudge ?? talentState.judges[0]) ? (
+            <JudgePortal
+              judge={activeJudge ?? talentState.judges[0]}
+              talentState={talentState}
+              isSampleMode={config.mode === 'SAMPLE'}
+              onSelectJudgeInSample={(j) => setActiveJudge(j)}
+              onSetScore={handleSetJudgeScore}
+              onExit={() => setRoleView('MEMBER')}
             />
           ) : roleView === 'PASTOR' ? (
             <PastorView
@@ -676,9 +988,8 @@ export function App() {
             <MemberPortal
               phase={effectivePhase}
               yearLabel={config.officialMottoYearLabel}
-              officialAnswer={config.officialMottoAnswer}
               participants={participants}
-              rankedEntries={rankedEntries}
+              judges={talentState.judges}
               currentUser={currentUser}
               deviceLockedUserId={deviceLockedUserId}
               isSampleMode={config.mode === 'SAMPLE'}
@@ -703,6 +1014,10 @@ export function App() {
                 ]);
               }}
               onEnterRoleByShortcut={(role) => setRoleView(role)}
+              onEnterJudge={(judge) => {
+                setActiveJudge(judge);
+                setRoleView('JUDGE');
+              }}
               adminName={config.adminName || '관리자'}
               adminPasscode={config.adminPasscode}
               pastorName={config.pastorName || '강사님'}
@@ -712,14 +1027,10 @@ export function App() {
         </main>
       </div>
 
-      {/* Subtle Bottom Footer with Accidental-Touch Guard (스침 오터치 방지 2단계 진입) */}
+      {/* Subtle Bottom Footer with Accidental-Touch Guard */}
       {scenarioScreen === 'APP' && roleView === 'MEMBER' && (
-        <footer
-          className={`pt-6 px-4 text-center text-xs text-stone-400 space-y-2 mt-8 ${
-            effectivePhase === 'ANNOUNCED' && currentUser ? 'pb-28' : 'pb-6'
-          }`}
-        >
-          <p>신 43년 거제교회 시온의 밤 · 성도 소통 공간</p>
+        <footer className="pt-6 pb-8 px-4 text-center text-xs text-stone-400 space-y-2 mt-8">
+          <p>신 43년 거제교회 시온의 밤 · 『하나 된 마음, 함께 날다』</p>
           <div className="flex items-center justify-center gap-3">
             <button
               type="button"
@@ -764,7 +1075,7 @@ export function App() {
               }`}
             >
               <Lock className="w-3 h-3" />
-              {footerGuardArmed === 'ADMIN' ? '한 번 더 눌러 관리자 열기' : '관리자'}
+              {footerGuardArmed === 'ADMIN' ? '한 번 더 눌러 방송실 조작창 열기' : '방송실·관리자'}
             </button>
           </div>
         </footer>
@@ -783,8 +1094,11 @@ export function App() {
         isSampleMode={config.mode === 'SAMPLE'}
         onClose={() => setPasscodeTarget(null)}
         onSuccess={() => {
-          if (passcodeTarget) {
-            setRoleView(passcodeTarget);
+          if (passcodeTarget === 'ADMIN') {
+            setRoleView('CONTROL');
+            setScenarioScreen('APP');
+          } else if (passcodeTarget === 'PASTOR') {
+            setRoleView('PASTOR');
             setScenarioScreen('APP');
           }
           setPasscodeTarget(null);

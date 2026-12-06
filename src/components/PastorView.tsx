@@ -2,11 +2,11 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Award,
   Check,
-  Laugh,
+  Heart,
+  Lock,
   LogOut,
   Search,
   ShieldCheck,
-  Sparkles,
   Star,
   Trophy,
   Type,
@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { CHEONGRANGI_AWARD_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
 import { DEPARTMENT_BADGE_STYLES, formatKoreanText } from '../lib/styles';
+import { MOTTO_EMPATHY_TITLE, MOTTO_PROPHET_TITLE } from '../lib/talentScoring';
 import type { RankedMottoEntry } from '../lib/types';
 
 interface PastorViewProps {
@@ -37,10 +38,8 @@ export const PastorView: React.FC<PastorViewProps> = ({
   onToggleStarred,
   onExitRole,
 }) => {
-  const [activeTab, setActiveTab] = useState<'HIGH_SCORE' | 'SPECIAL_FUNNY'>('HIGH_SCORE');
-  const [funnyFilter, setFunnyFilter] = useState<'CURATED' | 'POPULAR' | 'AWARDED' | 'ALL_UNIQUE'>(
-    'CURATED'
-  );
+  const [activeTab, setActiveTab] = useState<'HIGH_SCORE' | 'EMPATHY_RANK'>('HIGH_SCORE');
+  const [empathyFilter, setEmpathyFilter] = useState<'PURE_LIKES' | 'CURATED_FUNNY'>('PURE_LIKES');
   const [largeFont, setLargeFont] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -92,26 +91,41 @@ export const PastorView: React.FC<PastorViewProps> = ({
     [touchGuardOn, armedActionKey, clearArmedAction]
   );
 
-  // Special / Wacky / Creative Motto Candidates
-  const specialCandidates = useMemo(() => {
+  // Compute effective shifted ranks excluding absentees (1위 예언자상 -> 2위 -> 3위 정방향 차순위 당김 반영!)
+  const effectiveMainOrderMap = useMemo(() => {
+    const map = new Map<string, number>();
+    let order = 1;
+    for (const e of rankedEntries) {
+      if (!e.absentOnStage) {
+        map.set(e.participantId, order++);
+      }
+    }
+    return map;
+  }, [rankedEntries]);
+
+  const mainTop3Ids = useMemo(() => {
+    const ids = new Set<string>();
+    for (const [pid, ord] of effectiveMainOrderMap.entries()) {
+      if (ord <= 3) ids.add(pid);
+    }
+    return ids;
+  }, [effectiveMainOrderMap]);
+
+  // Tab 2: 100% Congregation Empathy Ranking ('성도 공감 원픽상')
+  const empathyCandidates = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let base = [...rankedEntries];
 
-    if (funnyFilter === 'CURATED') {
-      // Starred by admin OR witty lower-score unique entries with good length
-      base = base.filter(
-        (e) => e.pastorStarred || e.specialAwarded || (e.score.total <= 45 && e.mottoText.length >= 10)
+    if (empathyFilter === 'PURE_LIKES') {
+      // Strictly ranked by congregation likes DESC (excluding Main Top 3 winners from duplicate prize)
+      base = base.filter((e) => !mainTop3Ids.has(e.participantId));
+      base.sort(
+        (a, b) =>
+          b.likes - a.likes ||
+          b.score.total - a.score.total ||
+          new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime()
       );
-      base.sort((a, b) => {
-        if (a.pastorStarred !== b.pastorStarred) return a.pastorStarred ? -1 : 1;
-        return b.likes - a.likes;
-      });
-    } else if (funnyFilter === 'POPULAR') {
-      base.sort((a, b) => b.likes - a.likes);
-    } else if (funnyFilter === 'AWARDED') {
-      base = base.filter((e) => e.specialAwarded);
     } else {
-      // ALL_UNIQUE: sort ascending by score so the wackiest/most unexpected ones appear first!
       base.sort((a, b) => a.score.total - b.score.total || b.likes - a.likes);
     }
 
@@ -124,7 +138,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
       );
     }
     return base;
-  }, [rankedEntries, funnyFilter, searchQuery]);
+  }, [rankedEntries, empathyFilter, searchQuery, mainTop3Ids]);
 
   const highScorers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -137,18 +151,18 @@ export const PastorView: React.FC<PastorViewProps> = ({
     );
   }, [rankedEntries, searchQuery]);
 
-  const awardedCount = rankedEntries.filter((e) => e.specialAwarded).length;
-
   return (
     <div className="max-w-5xl mx-auto py-4 px-4 space-y-5 pb-16">
       {/* Stage Podium Header with Large Left/Right 2D Mascot Bleed */}
       <header className="brand-royal-hero text-white rounded-[2rem] p-5 sm:p-8 relative overflow-hidden space-y-5">
         <div className="relative z-20 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <span className="px-3 py-1 rounded-full brand-gold-badge font-extrabold text-xs">
-              🎤 담임강사님 단상 시상 뷰
+              🎤 담임강사님 전용 순위 열람 · 단상 시상 뷰
             </span>
-            <span className="text-xs text-blue-200 font-semibold">현장 본인 확인 시상</span>
+            <span className="inline-flex items-center gap-1 text-xs text-emerald-200 font-bold bg-white/10 px-2.5 py-1 rounded-full">
+              <Lock className="w-3 h-3" /> 일반 성도 휴대폰에는 채점 순위 비공개
+            </span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -198,15 +212,15 @@ export const PastorView: React.FC<PastorViewProps> = ({
 
         <div className="relative z-20 text-center py-2 max-w-xl mx-auto lg:px-10">
           <span className="text-xs font-bold text-[#fde9a7] block mb-1">
-            {yearLabel} 신천지 공식 표어 기준 ({rankedEntries.length}명)
+            {yearLabel} 신천지 공식 표어 기준 ({rankedEntries.length}명 참여)
           </span>
           <h1 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide">
             “{officialAnswer || '신천지 공식 표어 발표 전'}”
           </h1>
         </div>
 
-        {/* Main 2-Mode Switcher — padded on lg so flanking mascots never cover buttons */}
-        <div className="relative z-20 lg:px-40">
+        {/* Main 2-Mode Switcher */}
+        <div className="relative z-20 lg:px-36">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto">
             <button
               type="button"
@@ -218,19 +232,19 @@ export const PastorView: React.FC<PastorViewProps> = ({
               }`}
             >
               <Trophy className="w-5 h-5" />
-              1. 고득점 순위 시상 (1위~)
+              1. 🔮 {MOTTO_PROPHET_TITLE} · 채점 순위 (1위→)
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('SPECIAL_FUNNY')}
+              onClick={() => setActiveTab('EMPATHY_RANK')}
               className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
-                activeTab === 'SPECIAL_FUNNY'
+                activeTab === 'EMPATHY_RANK'
                   ? 'brand-gold-btn'
                   : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
               }`}
             >
-              <Sparkles className="w-5 h-5" />
-              2. 이색·재밌는 표어 특별상 ({awardedCount})
+              <Heart className="w-5 h-5" />
+              2. 💓 {MOTTO_EMPATHY_TITLE} (실시간 공감순)
             </button>
           </div>
         </div>
@@ -265,11 +279,16 @@ export const PastorView: React.FC<PastorViewProps> = ({
         />
       </search>
 
-      {/* TAB 1: HIGH SCORE PODIUM LIST */}
+      {/* TAB 1: HIGH SCORE PODIUM LIST (1위 예언자상 -> 2위 -> 3위 정방향 차순위 당김 즉시 반영!) */}
       {activeTab === 'HIGH_SCORE' && (
         <div className="space-y-3.5">
+          <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold text-amber-950">
+            📌 <strong>정방향 시상(1위 🔮 {MOTTO_PROPHET_TITLE} → 2위 → 3위)</strong> 기준으로 표시됩니다. 현장 불참 체크 시 본당 프로젝터에서도 청랑이·청순이가 다음 순위 성도님을 즉시 앞순위로 당겨옵니다!
+          </div>
+
           {highScorers.map((entry) => {
             const deptBadge = DEPARTMENT_BADGE_STYLES[entry.department];
+            const effectiveOrder = effectiveMainOrderMap.get(entry.participantId);
             const timeStr = new Date(entry.submittedAt).toLocaleTimeString('ko-KR', {
               hour: '2-digit',
               minute: '2-digit',
@@ -283,8 +302,8 @@ export const PastorView: React.FC<PastorViewProps> = ({
                   entry.absentOnStage
                     ? 'bg-rose-50/70 border-rose-300 opacity-65'
                     : entry.calledOnStage
-                    ? 'bg-stone-100/90 border-stone-300 opacity-70'
-                    : entry.rank <= 3
+                    ? 'bg-stone-100/90 border-stone-300 opacity-75'
+                    : effectiveOrder && effectiveOrder <= 3
                     ? 'bg-white border-amber-400 shadow-md'
                     : 'bg-white border-stone-200'
                 }`}
@@ -297,19 +316,21 @@ export const PastorView: React.FC<PastorViewProps> = ({
                       } ${
                         entry.absentOnStage
                           ? 'bg-rose-200 text-rose-900 line-through'
-                          : entry.rank === 1
+                          : effectiveOrder === 1
                           ? 'bg-amber-400 text-amber-950'
-                          : entry.rank === 2
+                          : effectiveOrder === 2
                           ? 'bg-slate-200 text-slate-900'
-                          : entry.rank === 3
+                          : effectiveOrder === 3
                           ? 'bg-orange-200 text-orange-950'
                           : 'bg-stone-100 text-stone-800'
                       }`}
                     >
-                      {!entry.absentOnStage && entry.rank === 1 && '🥇 '}
-                      {!entry.absentOnStage && entry.rank === 2 && '🥈 '}
-                      {!entry.absentOnStage && entry.rank === 3 && '🥉 '}
-                      {entry.isTied ? `공동 ${entry.rank}위` : `${entry.rank}위`}
+                      {!entry.absentOnStage && effectiveOrder === 1 && `🔮 1위 · ${MOTTO_PROPHET_TITLE}`}
+                      {!entry.absentOnStage && effectiveOrder === 2 && '🥈 2위'}
+                      {!entry.absentOnStage && effectiveOrder === 3 && '🥉 3위'}
+                      {!entry.absentOnStage && (!effectiveOrder || effectiveOrder > 3) &&
+                        `${effectiveOrder ?? entry.rank}순위`}
+                      {entry.absentOnStage && `원 ${entry.rank}위 (불참)`}
                     </span>
 
                     <span
@@ -330,7 +351,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
 
                     {entry.absentOnStage && (
                       <span className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-extrabold">
-                        🏃 현장 불참 · 차순위 승계
+                        🏃 현장 불참 · 후순위 자동 당김 완료
                       </span>
                     )}
                   </div>
@@ -403,7 +424,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
                 <div className="mt-3 pt-2.5 border-t border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-stone-500">
                   <span>
                     세부 채점: 핵심어 {entry.score.keywordScore}/45 · 어순 {entry.score.orderScore}/25 · 조사{' '}
-                    {entry.score.particleScore}/15 · 띄어쓰기 {entry.score.spacingScore}/15
+                    {entry.score.particleScore}/15 · 띄어쓰기 {entry.score.spacingScore}/15 · 공감 ❤️ {entry.likes}
                   </span>
                   <span>제출 시각: {timeStr}</span>
                 </div>
@@ -413,142 +434,154 @@ export const PastorView: React.FC<PastorViewProps> = ({
         </div>
       )}
 
-      {/* TAB 2: SPECIAL / WACKY / FUNNY MOTTOS FOR PASTOR SELECTION */}
-      {activeTab === 'SPECIAL_FUNNY' && (
+      {/* TAB 2: 100% CONGREGATION EMPATHY AWARD ('성도 공감 원픽상') */}
+      {activeTab === 'EMPATHY_RANK' && (
         <div className="space-y-4">
-          <div className="bg-purple-50 border-2 border-purple-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-rose-50 border-2 border-rose-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-extrabold text-purple-950 text-base sm:text-lg">
-                ✨ 기발하고 엉뚱한 이색 표어 특별상 후보
+              <h2 className="font-extrabold text-rose-950 text-base sm:text-lg">
+                💓 {MOTTO_EMPATHY_TITLE} 실시간 순위 (성도 공감 100% 기준)
               </h2>
-              <p className="text-xs sm:text-sm text-purple-900/80">
-                채점 점수와 무관하게 유쾌하고 재치 넘치는 표어들입니다. 강사님께서 마음에 드는 표어를 직접 보시고 호명·선정하실 수 있습니다!
+              <p className="text-xs sm:text-sm text-rose-900/80">
+                본상(1~3위) 수상자를 제외하고 성도님들이 직접 누른 공감(❤️) 득표수 순위로 자동 집계됩니다!
               </p>
             </div>
 
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
-                onClick={() => setFunnyFilter('CURATED')}
+                onClick={() => setEmpathyFilter('PURE_LIKES')}
                 className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-                  funnyFilter === 'CURATED'
-                    ? 'bg-purple-700 text-white shadow-sm'
-                    : 'bg-white text-purple-900 border border-purple-200'
+                  empathyFilter === 'PURE_LIKES'
+                    ? 'bg-rose-700 text-white shadow-sm'
+                    : 'bg-white text-rose-900 border border-rose-200'
                 }`}
               >
-                ⭐ 추천 이색·엉뚱 표어
+                ❤️ 성도 공감 득표순 (공식)
               </button>
               <button
                 type="button"
-                onClick={() => setFunnyFilter('POPULAR')}
+                onClick={() => setEmpathyFilter('CURATED_FUNNY')}
                 className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-                  funnyFilter === 'POPULAR'
-                    ? 'bg-purple-700 text-white shadow-sm'
-                    : 'bg-white text-purple-900 border border-purple-200'
+                  empathyFilter === 'CURATED_FUNNY'
+                    ? 'bg-rose-700 text-white shadow-sm'
+                    : 'bg-white text-rose-900 border border-rose-200'
                 }`}
               >
-                🤣 성도 공감순
-              </button>
-              <button
-                type="button"
-                onClick={() => setFunnyFilter('AWARDED')}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-                  funnyFilter === 'AWARDED'
-                    ? 'bg-purple-700 text-white shadow-sm'
-                    : 'bg-white text-purple-900 border border-purple-200'
-                }`}
-              >
-                🏅 선정 완료 ({awardedCount})
-              </button>
-              <button
-                type="button"
-                onClick={() => setFunnyFilter('ALL_UNIQUE')}
-                className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer transition ${
-                  funnyFilter === 'ALL_UNIQUE'
-                    ? 'bg-purple-700 text-white shadow-sm'
-                    : 'bg-white text-purple-900 border border-purple-200'
-                }`}
-              >
-                전체 엉뚱순 탐색
+                🤣 이색·재치 표어 둘러보기
               </button>
             </div>
           </div>
 
-          {specialCandidates.length === 0 ? (
-            <div className="bg-white rounded-3xl p-10 text-center text-stone-500 font-bold border border-stone-200">
-              해당 조건의 표어가 없습니다. 다른 필터 탭을 눌러보세요!
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {specialCandidates.map((entry) => {
-                const deptBadge = DEPARTMENT_BADGE_STYLES[entry.department];
-                return (
-                  <article
-                    key={entry.participantId}
-                    className={`rounded-3xl border-2 p-6 flex flex-col justify-between gap-4 transition shadow-sm ${
-                      entry.specialAwarded
-                        ? 'bg-purple-50/90 border-purple-500 ring-2 ring-purple-300 shadow-md'
-                        : 'bg-white border-stone-200 hover:border-purple-300'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <div className="flex items-center gap-2">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {empathyCandidates.map((entry, idx) => {
+              const deptBadge = DEPARTMENT_BADGE_STYLES[entry.department];
+              return (
+                <article
+                  key={entry.participantId}
+                  className={`rounded-3xl border-2 p-6 flex flex-col justify-between gap-4 transition shadow-sm ${
+                    entry.absentOnStage
+                      ? 'bg-rose-50/50 border-rose-300 opacity-60'
+                      : idx < 3 && empathyFilter === 'PURE_LIKES'
+                      ? 'bg-white border-rose-400 ring-2 ring-rose-200 shadow-md'
+                      : 'bg-white border-stone-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {empathyFilter === 'PURE_LIKES' && !entry.absentOnStage && (
                         <span
-                          className={`px-3 py-1 rounded-full font-extrabold border text-sm ${deptBadge.bg} ${deptBadge.text} ${deptBadge.border}`}
-                        >
-                          {entry.department}
-                        </span>
-                        <strong
-                          className={`font-extrabold text-stone-950 ${
-                            largeFont ? 'text-2xl' : 'text-lg'
+                          className={`px-3 py-1 rounded-full text-xs font-black ${
+                            idx === 0
+                              ? 'bg-rose-600 text-white'
+                              : idx < 3
+                              ? 'bg-rose-100 text-rose-900'
+                              : 'bg-stone-100 text-stone-700'
                           }`}
                         >
-                          {entry.name}
-                        </strong>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-xs font-extrabold">
-                          <Laugh className="w-3.5 h-3.5" />
-                          공감 {entry.likes}
+                          공감 {idx + 1}위
                         </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            runGuardedAction(`star:${entry.participantId}`, () =>
-                              onToggleStarred(entry.participantId)
-                            )
-                          }
-                          aria-label="추천 후보 별표 토글"
-                          className={`px-2.5 py-2 rounded-xl border cursor-pointer text-xs font-extrabold transition ${
-                            armedActionKey === `star:${entry.participantId}`
-                              ? 'bg-amber-400 border-amber-600 text-slate-950'
-                              : entry.pastorStarred
-                              ? 'bg-amber-100 border-amber-300 text-amber-600'
-                              : 'bg-stone-50 border-stone-200 text-stone-400'
-                          }`}
-                        >
-                          {armedActionKey === `star:${entry.participantId}` ? (
-                            '한번더!'
-                          ) : (
-                            <Star className="w-4 h-4 fill-current" />
-                          )}
-                        </button>
-                      </div>
+                      )}
+                      <span
+                        className={`px-3 py-1 rounded-full font-extrabold border text-sm ${deptBadge.bg} ${deptBadge.text} ${deptBadge.border}`}
+                      >
+                        {entry.department}
+                      </span>
+                      <strong
+                        className={`font-extrabold text-stone-950 ${
+                          largeFont ? 'text-2xl' : 'text-lg'
+                        } ${entry.absentOnStage ? 'line-through text-rose-800' : ''}`}
+                      >
+                        {entry.name}
+                      </strong>
                     </div>
 
-                    <p
-                      className={`font-jua text-stone-900 quote-balanced py-2 ${
-                        largeFont ? 'text-2xl sm:text-3xl leading-snug' : 'text-xl sm:text-2xl leading-snug'
-                      }`}
-                    >
-                      “{formatKoreanText(entry.mottoText)}”
-                    </p>
-
-                    <div className="flex items-center justify-between pt-3 border-t border-stone-100 gap-2 flex-wrap">
-                      <span className="text-xs font-semibold text-stone-400">
-                        정답 유사도 점수: {entry.score.total}점
+                    <div className="flex items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 text-sm font-black">
+                        <Heart className="w-4 h-4 fill-current text-rose-600" />
+                        공감 {entry.likes}표
                       </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runGuardedAction(`star:${entry.participantId}`, () =>
+                            onToggleStarred(entry.participantId)
+                          )
+                        }
+                        aria-label="별표 메모 토글"
+                        className={`px-2.5 py-2 rounded-xl border cursor-pointer text-xs font-extrabold transition ${
+                          armedActionKey === `star:${entry.participantId}`
+                            ? 'bg-amber-400 border-amber-600 text-slate-950'
+                            : entry.pastorStarred
+                            ? 'bg-amber-100 border-amber-300 text-amber-600'
+                            : 'bg-stone-50 border-stone-200 text-stone-400'
+                        }`}
+                      >
+                        {armedActionKey === `star:${entry.participantId}` ? (
+                          '한번더!'
+                        ) : (
+                          <Star className="w-4 h-4 fill-current" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <p
+                    className={`font-jua text-stone-900 quote-balanced py-2 ${
+                      largeFont ? 'text-2xl sm:text-3xl leading-snug' : 'text-xl sm:text-2xl leading-snug'
+                    }`}
+                  >
+                    “{formatKoreanText(entry.mottoText)}”
+                  </p>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-stone-100 gap-2 flex-wrap">
+                    <span className="text-xs font-semibold text-stone-400">
+                      채점 점수: {entry.score.total}점
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          runGuardedAction(`emp-absent:${entry.participantId}`, () =>
+                            onToggleAbsentOnStage(entry.participantId)
+                          )
+                        }
+                        aria-pressed={entry.absentOnStage}
+                        className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl font-extrabold text-xs transition cursor-pointer ${
+                          armedActionKey === `emp-absent:${entry.participantId}`
+                            ? 'bg-amber-400 text-slate-950'
+                            : entry.absentOnStage
+                            ? 'bg-rose-600 text-white'
+                            : 'bg-rose-50 text-rose-700 border border-rose-200'
+                        }`}
+                      >
+                        <UserX className="w-3.5 h-3.5" />
+                        {armedActionKey === `emp-absent:${entry.participantId}`
+                          ? '한 번 더!'
+                          : entry.absentOnStage
+                          ? '불참 취소'
+                          : '현장 불참'}
+                      </button>
                       <button
                         type="button"
                         onClick={() =>
@@ -557,27 +590,27 @@ export const PastorView: React.FC<PastorViewProps> = ({
                           )
                         }
                         aria-pressed={entry.specialAwarded}
-                        className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl font-extrabold text-sm transition cursor-pointer ${
+                        className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-xl font-extrabold text-xs transition cursor-pointer ${
                           armedActionKey === `special:${entry.participantId}`
-                            ? 'bg-amber-400 text-slate-950 ring-2 ring-purple-700 shadow-md'
+                            ? 'bg-amber-400 text-slate-950'
                             : entry.specialAwarded
-                            ? 'bg-purple-700 text-white shadow-md'
-                            : 'bg-purple-100 hover:bg-purple-200 text-purple-900'
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-stone-100 text-stone-700'
                         }`}
                       >
-                        <Award className="w-4 h-4" />
+                        <Award className="w-3.5 h-3.5" />
                         {armedActionKey === `special:${entry.participantId}`
-                          ? '👆 한 번 더 눌러 확정'
+                          ? '한 번 더!'
                           : entry.specialAwarded
-                          ? '🏅 특별상 수상 선정됨!'
-                          : '특별상으로 선정하기'}
+                          ? '시상 완료'
+                          : '시상 체크'}
                       </button>
                     </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

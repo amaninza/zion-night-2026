@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowRight, Heart, MessageSquareHeart, Sparkles } from 'lucide-react';
+import { ArrowRight, Dices, Heart, Lock, MessageSquareHeart, Sparkles } from 'lucide-react';
 import { CHEONGRANGI_SRC } from '../lib/mascots';
 import { stripYearPrefix } from '../lib/scoring';
 import {
@@ -7,30 +7,52 @@ import {
   formatKoreanText,
   getAdaptiveMottoSizeClass,
 } from '../lib/styles';
-import type { ParticipantRecord } from '../lib/types';
+import { MOTTO_EMPATHY_TITLE, MOTTO_PROPHET_TITLE } from '../lib/talentScoring';
+import type { EventPhase, ParticipantRecord } from '../lib/types';
 
 interface MottoFeedBoardProps {
   participants: ParticipantRecord[];
   currentUserId?: string;
   yearLabel: string;
+  phase?: EventPhase;
   onToggleLike: (targetId: string) => void;
   showGoToMessageCta?: boolean;
   onGoToWriteMessage?: () => void;
+}
+
+function seededHash(str: string, seed: number): number {
+  let h = 2166136261 ^ seed;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
 export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
   participants,
   currentUserId,
   yearLabel,
+  phase = 'OPEN',
   onToggleLike,
   showGoToMessageCta,
   onGoToWriteMessage,
 }) => {
-  const [sortBy, setSortBy] = useState<'RECENT' | 'POPULAR'>('RECENT');
+  // Default to SHUFFLE so late-evening entries receive equal exposure alongside morning entries!
+  const [sortBy, setSortBy] = useState<'SHUFFLE' | 'RECENT' | 'POPULAR'>('SHUFFLE');
+  const [shuffleSeed, setShuffleSeed] = useState<number>(() => Math.floor(Math.random() * 100000));
+
+  const isClosed = phase === 'CLOSED_WAITING' || phase === 'ANNOUNCED';
 
   const mottoItems = useMemo(() => {
     const filtered = participants.filter((p) => p.motto && p.motto.rawText.trim().length > 0);
     return [...filtered].sort((a, b) => {
+      if (sortBy === 'SHUFFLE') {
+        // Keep current user's own entry easy to spot near top while shuffling others fairly
+        if (a.id === currentUserId) return -1;
+        if (b.id === currentUserId) return 1;
+        return seededHash(a.id, shuffleSeed) - seededHash(b.id, shuffleSeed);
+      }
       if (sortBy === 'POPULAR') {
         const diff = (b.motto?.likes || 0) - (a.motto?.likes || 0);
         if (diff !== 0) return diff;
@@ -39,12 +61,12 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
         new Date(b.motto!.submittedAt).getTime() - new Date(a.motto!.submittedAt).getTime()
       );
     });
-  }, [participants, sortBy]);
+  }, [participants, sortBy, shuffleSeed, currentUserId]);
 
   return (
     <div className="space-y-4">
       {/* Direct Cross-Navigation CTA Banner when user submitted motto but hasn't written a message yet! */}
-      {showGoToMessageCta && onGoToWriteMessage && (
+      {!isClosed && showGoToMessageCta && onGoToWriteMessage && (
         <div className="bento-card-gold p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 ring-2 ring-[#e5b446]/60">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-2xl brand-gold-badge flex items-center justify-center shrink-0">
@@ -70,6 +92,27 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
         </div>
       )}
 
+      {/* Suspense Secrecy Banner: Official score rankings are NEVER shown on congregation phones! */}
+      <div className="bg-[#eef3fb] border border-[#03317b]/18 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-xs sm:text-sm text-[#0b1933] font-bold">
+          <Lock className="w-4 h-4 text-[#03317b] shrink-0" aria-hidden="true" />
+          <span>
+            <strong>🔮 {MOTTO_PROPHET_TITLE}(채점 순위)</strong>은 현장 발표 전까지 비공개이며, 성도님들의 공감으로{' '}
+            <strong className="text-rose-700">💓 {MOTTO_EMPATHY_TITLE}</strong>이 선정됩니다!
+          </span>
+        </div>
+        {sortBy === 'SHUFFLE' && (
+          <button
+            type="button"
+            onClick={() => setShuffleSeed((s) => s + 7919)}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white border border-[#03317b]/20 text-xs font-extrabold text-[#03317b] hover:bg-[#dfe9f9] cursor-pointer"
+          >
+            <Dices className="w-3.5 h-3.5" aria-hidden="true" />
+            다른 표어 섞어보기
+          </button>
+        )}
+      </div>
+
       <div className="brand-royal-hero text-white rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <img
@@ -83,27 +126,48 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
               성도님들이 상상한 {yearLabel} 신천지 예상 표어 ({mottoItems.length}건)
             </h3>
             <p className="text-xs sm:text-sm text-blue-100/90 mt-0.5">
-              발표 전까지는 <strong>소속 회와 예상 표어 문구만</strong> 공개됩니다! 마음에 와닿는 예상 표어에 공감을 눌러보세요.
+              소속 회와 예상 표어 문구만 공개됩니다! 마음에 와닿는 예상 표어에 공감을 눌러 응원해 주세요.
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 bg-[#011840]/80 p-1 rounded-xl border border-[#fde9a7]/35">
+        <div
+          role="group"
+          aria-label="표어 정렬 방식"
+          className="flex items-center gap-1 bg-[#011840]/80 p-1 rounded-xl border border-[#fde9a7]/35"
+        >
           <button
             type="button"
+            aria-pressed={sortBy === 'SHUFFLE'}
+            onClick={() => {
+              setSortBy('SHUFFLE');
+              setShuffleSeed((s) => s + 131);
+            }}
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+              sortBy === 'SHUFFLE'
+                ? 'brand-gold-badge'
+                : 'text-blue-100 hover:bg-white/10'
+            }`}
+          >
+            골고루 🎲
+          </button>
+          <button
+            type="button"
+            aria-pressed={sortBy === 'RECENT'}
             onClick={() => setSortBy('RECENT')}
-            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer ${
               sortBy === 'RECENT'
                 ? 'brand-gold-badge'
                 : 'text-blue-100 hover:bg-white/10'
             }`}
           >
-            최신 등록순
+            최신순
           </button>
           <button
             type="button"
+            aria-pressed={sortBy === 'POPULAR'}
             onClick={() => setSortBy('POPULAR')}
-            className={`px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+            className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold transition cursor-pointer ${
               sortBy === 'POPULAR'
                 ? 'brand-gold-badge'
                 : 'text-blue-100 hover:bg-white/10'
@@ -153,19 +217,25 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
 
               <div className="flex items-center justify-between pt-2 border-t border-slate-100">
                 <span className="text-xs text-slate-400 font-medium">
-                  실명 및 점수는 표어 발표 후 공개
+                  실명·채점 순위는 본당 시상식에서 공개
                 </span>
                 <button
                   type="button"
+                  disabled={isClosed}
                   onClick={() => onToggleLike(p.id)}
                   aria-pressed={Boolean(motto.likedByMe)}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                    motto.likedByMe
-                      ? 'bg-rose-50 border-rose-300 text-rose-700'
-                      : 'bg-[#f4f7fc] border-[#03317b]/15 text-[#03317b] hover:bg-[#e7eef9]'
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold border transition ${
+                    isClosed
+                      ? 'bg-slate-100 border-slate-200 text-slate-500 cursor-default'
+                      : motto.likedByMe
+                      ? 'bg-rose-50 border-rose-300 text-rose-700 cursor-pointer'
+                      : 'bg-[#f4f7fc] border-[#03317b]/15 text-[#03317b] hover:bg-[#e7eef9] cursor-pointer'
                   }`}
                 >
-                  <Heart className={`w-3.5 h-3.5 ${motto.likedByMe ? 'fill-current' : ''}`} aria-hidden="true" />
+                  <Heart
+                    className={`w-3.5 h-3.5 ${motto.likedByMe ? 'fill-current text-rose-600' : ''}`}
+                    aria-hidden="true"
+                  />
                   공감 {motto.likes || 0}
                 </button>
               </div>
