@@ -86,6 +86,13 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [draftAnswer, setDraftAnswer] = useState(config.officialMottoAnswer);
   const [announceSavedMsg, setAnnounceSavedMsg] = useState<string | null>(null);
 
+  // Pastor & Admin Custom Account State (성함 + 번호 뒷자리 4자리)
+  const [draftPastorName, setDraftPastorName] = useState(config.pastorName || '강사님');
+  const [draftPastorCode, setDraftPastorCode] = useState(config.pastorPasscode || '1231');
+  const [draftAdminName, setDraftAdminName] = useState(config.adminName || '관리자');
+  const [draftAdminCode, setDraftAdminCode] = useState(config.adminPasscode || '4344');
+  const [accountSavedMsg, setAccountSavedMsg] = useState<string | null>(null);
+
   React.useEffect(() => {
     setDraftAnswer(config.officialMottoAnswer);
   }, [config.officialMottoAnswer]);
@@ -225,6 +232,101 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               {item.label}
             </button>
           ))}
+        </div>
+      </section>
+
+      {/* Pastor & Admin Custom Account Bar (강사님 성함 + 번호 4자리 설정) */}
+      <section className="bg-white rounded-2xl p-4 border border-[#03317b]/20 shadow-xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-extrabold text-sm text-[#021c47]">
+            🔑 담임강사님 · 관리자 전용 접속 계정 설정 (성도 로그인창에서 성함 + 번호 4자리로 바로 입장)
+          </span>
+          {accountSavedMsg && (
+            <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
+              ✓ {accountSavedMsg}
+            </span>
+          )}
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
+          <div className="md:col-span-5 flex items-center gap-2 bg-[#f4f7fc] p-2 rounded-xl border border-[#03317b]/15">
+            <span className="text-xs font-extrabold text-[#03317b] px-2 shrink-0">🎤 강사님 계정</span>
+            <input
+              type="text"
+              value={draftPastorName}
+              onChange={(e) => {
+                setDraftPastorName(e.target.value);
+                setAccountSavedMsg(null);
+              }}
+              placeholder="강사님 성함 (예: 홍길동)"
+              aria-label="담임강사님 성함 설정"
+              className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-bold text-slate-900"
+            />
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={draftPastorCode}
+              onChange={(e) => {
+                setDraftPastorCode(e.target.value.replace(/\D/g, '').slice(0, 4));
+                setAccountSavedMsg(null);
+              }}
+              placeholder="번호 4자리"
+              aria-label="담임강사님 번호 뒷자리 4자리 설정"
+              className="w-24 shrink-0 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-black text-[#03317b] text-center tracking-widest"
+            />
+          </div>
+
+          <div className="md:col-span-5 flex items-center gap-2 bg-stone-50 p-2 rounded-xl border border-stone-200">
+            <span className="text-xs font-extrabold text-stone-700 px-2 shrink-0">🔒 관리자 계정</span>
+            <input
+              type="text"
+              value={draftAdminName}
+              onChange={(e) => {
+                setDraftAdminName(e.target.value);
+                setAccountSavedMsg(null);
+              }}
+              placeholder="관리자명"
+              aria-label="관리자 성함 설정"
+              className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-bold text-slate-900"
+            />
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={draftAdminCode}
+              onChange={(e) => {
+                setDraftAdminCode(e.target.value.replace(/\D/g, '').slice(0, 4));
+                setAccountSavedMsg(null);
+              }}
+              placeholder="번호 4자리"
+              aria-label="관리자 번호 4자리 설정"
+              className="w-24 shrink-0 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-black text-stone-800 text-center tracking-widest"
+            />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const pName = draftPastorName.trim() || '강사님';
+              const pCode = /^\d{4}$/.test(draftPastorCode) ? draftPastorCode : '1231';
+              const aName = draftAdminName.trim() || '관리자';
+              const aCode = /^\d{4}$/.test(draftAdminCode) ? draftAdminCode : '4344';
+              setDraftPastorName(pName);
+              setDraftPastorCode(pCode);
+              setDraftAdminName(aName);
+              setDraftAdminCode(aCode);
+              onUpdateConfig({
+                pastorName: pName,
+                pastorPasscode: pCode,
+                adminName: aName,
+                adminPasscode: aCode,
+              });
+              setAccountSavedMsg(`강사님 [${pName} / ${pCode}] · 관리자 [${aName} / ${aCode}] 저장됨`);
+            }}
+            className="md:col-span-2 py-2.5 px-3 rounded-xl brand-royal-btn text-xs sm:text-sm font-extrabold text-[#fbe8a6] cursor-pointer"
+          >
+            계정 저장
+          </button>
         </div>
       </section>
 

@@ -240,13 +240,15 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   // ===========================================================================
   // LIVE ABSENTEE RESCUE STATE (본상 1~3위 & 화제·센스 특별상 공통 — 청랑·청순 차순위 구출!)
   // ===========================================================================
-  const initialPreAbsentRef = useRef<Set<string>>(
-    new Set(rankedEntries.filter((e) => e.absentOnStage).map((e) => e.participantId))
+  const [preAbsentSet, setPreAbsentSet] = useState<Set<string>>(
+    () => new Set(rankedEntries.filter((e) => e.absentOnStage).map((e) => e.participantId))
   );
   const [sessionAbsentIds, setSessionAbsentIds] = useState<Set<string>>(() => new Set());
   const [mainSlotOverrides, setMainSlotOverrides] = useState<Record<number, RankedMottoEntry>>({});
   const [spotSlotOverrides, setSpotSlotOverrides] = useState<Record<number, RankedMottoEntry>>({});
   const [rescuedSlotKeys, setRescuedSlotKeys] = useState<Record<string, boolean>>({});
+  const [rescueTouchArmed, setRescueTouchArmed] = useState<'RESCUE' | 'RESET' | null>(null);
+  const rescueArmTimerRef = useRef<number>(0);
   const [rescueAnim, setRescueAnim] = useState<{
     phase: 'IDLE' | 'EXITING' | 'PULLING' | 'POPPED';
     targetKind: 'MAIN' | 'SPOTLIGHT';
@@ -269,11 +271,16 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     rescueTimersRef.current = [];
   }, []);
 
-  useEffect(() => clearRescueTimers, [clearRescueTimers]);
+  useEffect(() => {
+    return () => {
+      clearRescueTimers();
+      if (rescueArmTimerRef.current) window.clearTimeout(rescueArmTimerRef.current);
+    };
+  }, [clearRescueTimers]);
 
   const baseEligibleMainEntries = useMemo(
-    () => rankedEntries.filter((e) => !initialPreAbsentRef.current.has(e.participantId)),
-    [rankedEntries]
+    () => rankedEntries.filter((e) => !preAbsentSet.has(e.participantId)),
+    [rankedEntries, preAbsentSet]
   );
 
   const topWinners = useMemo(
@@ -285,9 +292,9 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     const calcHype = (e: RankedMottoEntry) =>
       (e.specialAwarded ? 48 : 0) + (e.pastorStarred ? 18 : 0) + e.likes * 3;
     return [...rankedEntries]
-      .filter((e) => !initialPreAbsentRef.current.has(e.participantId))
+      .filter((e) => !preAbsentSet.has(e.participantId))
       .sort((a, b) => calcHype(b) - calcHype(a));
-  }, [rankedEntries]);
+  }, [rankedEntries, preAbsentSet]);
 
   const raceCandidates = useMemo(
     () => fullRacePool.slice(0, Math.max(8, raceCutoff + 2)),
@@ -752,15 +759,17 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     });
   }, [raceCandidates]);
 
-  // Clear any mid-flight rescue animation if operator changes cues
+  // Clear any mid-flight rescue animation & touch guard if operator changes cues
   useEffect(() => {
     clearRescueTimers();
+    setRescueTouchArmed(null);
     setRescueAnim((prev) => (prev.phase === 'IDLE' ? prev : { ...prev, phase: 'IDLE' }));
   }, [cueIndex, clearRescueTimers]);
 
   // Trigger Cheongrangi & Cheongsuni Backstage Rescue on either Main Award (1~3위) or Special Spotlight!
   const triggerAbsentRescue = useCallback(() => {
     if (rescueAnim.phase === 'EXITING' || rescueAnim.phase === 'PULLING') return;
+    setRescueTouchArmed(null);
 
     const occupiedMainIds = new Set(
       topWinners.map((w, idx) => (mainSlotOverrides[idx] ?? w).participantId)
@@ -782,7 +791,10 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       nextAbsent.add(currentWinner.participantId);
 
       const nextCandidate = baseEligibleMainEntries.find(
-        (e) => !occupiedMainIds.has(e.participantId) && !nextAbsent.has(e.participantId)
+        (e) =>
+          !occupiedMainIds.has(e.participantId) &&
+          !nextAbsent.has(e.participantId) &&
+          !e.absentOnStage
       );
       if (!nextCandidate) return;
 
@@ -837,10 +849,14 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
           (e) =>
             !occupiedSpotIds.has(e.participantId) &&
             !occupiedMainIds.has(e.participantId) &&
-            !nextAbsent.has(e.participantId)
+            !nextAbsent.has(e.participantId) &&
+            !e.absentOnStage
         ) ??
         fullRacePool.find(
-          (e) => !occupiedSpotIds.has(e.participantId) && !nextAbsent.has(e.participantId)
+          (e) =>
+            !occupiedSpotIds.has(e.participantId) &&
+            !nextAbsent.has(e.participantId) &&
+            !e.absentOnStage
         );
       if (!nextCandidate) return;
 
@@ -894,7 +910,8 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
 
   const handleResetAllAbsent = useCallback(() => {
     clearRescueTimers();
-    initialPreAbsentRef.current = new Set();
+    setRescueTouchArmed(null);
+    setPreAbsentSet(new Set());
     setSessionAbsentIds(new Set());
     setMainSlotOverrides({});
     setSpotSlotOverrides({});
@@ -910,8 +927,97 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     onClearAllAbsent?.();
   }, [clearRescueTimers, onClearAllAbsent]);
 
+  const handleGuardedRescueTap = useCallback(() => {
+    if (rescueTouchArmed === 'RESCUE') {
+      if (rescueArmTimerRef.current) window.clearTimeout(rescueArmTimerRef.current);
+      setRescueTouchArmed(null);
+      triggerAbsentRescue();
+      return;
+    }
+    if (rescueArmTimerRef.current) window.clearTimeout(rescueArmTimerRef.current);
+    setRescueTouchArmed('RESCUE');
+    rescueArmTimerRef.current = window.setTimeout(() => {
+      setRescueTouchArmed((cur) => (cur === 'RESCUE' ? null : cur));
+    }, 2800);
+  }, [rescueTouchArmed, triggerAbsentRescue]);
+
+  const handleGuardedResetTap = useCallback(() => {
+    if (rescueTouchArmed === 'RESET') {
+      if (rescueArmTimerRef.current) window.clearTimeout(rescueArmTimerRef.current);
+      setRescueTouchArmed(null);
+      handleResetAllAbsent();
+      return;
+    }
+    if (rescueArmTimerRef.current) window.clearTimeout(rescueArmTimerRef.current);
+    setRescueTouchArmed('RESET');
+    rescueArmTimerRef.current = window.setTimeout(() => {
+      setRescueTouchArmed((cur) => (cur === 'RESET' ? null : cur));
+    }, 2800);
+  }, [rescueTouchArmed, handleResetAllAbsent]);
+
+  // Real-Time PastorView <-> Fullscreen Projector Sync:
+  // 1) Before reveal cues, sync preAbsentSet directly from PastorView's absentOnStage checks.
+  // 2) While displaying a winner on AWARD_WINNER or RACE_SPOTLIGHT, if Pastor marks them absentOnStage,
+  //    automatically fire the Cheongrangi & Cheongsuni Rescue Animation live on the projector!
+  useEffect(() => {
+    const externalAbsentIds = rankedEntries
+      .filter((e) => e.absentOnStage)
+      .map((e) => e.participantId);
+
+    if (
+      currentCue.type !== 'AWARD_WINNER' &&
+      currentCue.type !== 'RACE_SPOTLIGHT' &&
+      Object.keys(mainSlotOverrides).length === 0 &&
+      Object.keys(spotSlotOverrides).length === 0
+    ) {
+      setPreAbsentSet((prev) => {
+        if (prev.size === externalAbsentIds.length && externalAbsentIds.every((id) => prev.has(id))) {
+          return prev;
+        }
+        return new Set(externalAbsentIds);
+      });
+      return;
+    }
+
+    if (rescueAnim.phase === 'EXITING' || rescueAnim.phase === 'PULLING') return;
+
+    if (currentCue.type === 'AWARD_WINNER' && drawPhase === 'REVEALED') {
+      const cur = mainSlotOverrides[currentCue.winnerIdx] ?? topWinners[currentCue.winnerIdx];
+      if (
+        cur &&
+        !sessionAbsentIds.has(cur.participantId) &&
+        externalAbsentIds.includes(cur.participantId)
+      ) {
+        triggerAbsentRescue();
+      }
+    } else if (currentCue.type === 'RACE_SPOTLIGHT') {
+      const cur =
+        spotSlotOverrides[currentCue.spotIdx] ?? finalRaceStandings[currentCue.spotIdx];
+      if (
+        cur &&
+        !sessionAbsentIds.has(cur.participantId) &&
+        externalAbsentIds.includes(cur.participantId)
+      ) {
+        triggerAbsentRescue();
+      }
+    }
+  }, [
+    rankedEntries,
+    currentCue,
+    drawPhase,
+    mainSlotOverrides,
+    spotSlotOverrides,
+    topWinners,
+    finalRaceStandings,
+    sessionAbsentIds,
+    rescueAnim.phase,
+    triggerAbsentRescue,
+  ]);
+
   const hasAnyAbsentHistory =
-    sessionAbsentIds.size > 0 || initialPreAbsentRef.current.size > 0;
+    sessionAbsentIds.size > 0 ||
+    preAbsentSet.size > 0 ||
+    rankedEntries.some((e) => e.absentOnStage);
 
   // Subtle crisp swoosh when TOP 3 lead positions swap during live race!
   const prevTopRaceRef = useRef<string>('');
@@ -1859,10 +1965,12 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                     );
                   }
 
-                  const w =
+                  const wRaw =
                     isThisSlotAnimating && rescueAnim.phase === 'EXITING' && rescueAnim.outgoing
                       ? rescueAnim.outgoing
                       : activeWinner;
+                  const w =
+                    rankedEntries.find((e) => e.participantId === wRaw.participantId) ?? wRaw;
 
                   return (
                     <div
@@ -1879,6 +1987,11 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                         {isRescuedSlot && !(isThisSlotAnimating && rescueAnim.phase === 'EXITING') && (
                           <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg">
                             🐯🎀 청랑·청순 긴급 구출 성공! · 행운의 차순위 현장 승계 (전체 {w.rank}위)
+                          </span>
+                        )}
+                        {w.calledOnStage && !(isThisSlotAnimating && rescueAnim.phase === 'EXITING') && (
+                          <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-sky-300 text-slate-950 font-black text-xs sm:text-sm shadow-lg">
+                            🎤 단상 현장 참석 · 호명 확인 완료!
                           </span>
                         )}
                         <div
@@ -1930,26 +2043,40 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 })()}
             </div>
 
-            {/* Subtle Live Absentee Rescue Bar for Operator / iPad Touch */}
+            {/* Subtle Live Absentee Rescue Bar with 2-Tap Accidental Touch Guard */}
             {currentCue.type === 'AWARD_WINNER' && drawPhase === 'REVEALED' && (
               <div className="flex items-center justify-center gap-2.5 pt-1 relative z-30">
                 <button
                   type="button"
-                  onClick={triggerAbsentRescue}
+                  onClick={handleGuardedRescueTap}
                   disabled={rescueAnim.phase === 'EXITING' || rescueAnim.phase === 'PULLING'}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#021436]/85 hover:bg-rose-700/90 border border-[#fde9a7]/35 text-xs sm:text-sm font-extrabold text-[#fde9a7] hover:text-white shadow-lg transition cursor-pointer disabled:opacity-45"
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer disabled:opacity-45 ${
+                    rescueTouchArmed === 'RESCUE'
+                      ? 'bg-rose-600 border-white text-white ring-2 ring-amber-300 animate-pulse'
+                      : 'bg-[#021436]/85 hover:bg-rose-700/90 border-[#fde9a7]/35 text-[#fde9a7] hover:text-white'
+                  }`}
                 >
                   <UserX className="w-4 h-4" />
-                  <span>현장 불참 · 청랑·청순 차순위 구출 (R)</span>
+                  <span>
+                    {rescueTouchArmed === 'RESCUE'
+                      ? '👆 실수 방지 : 한 번 더 터치 시 청랑·청순 출동!'
+                      : '현장 불참 · 청랑·청순 차순위 구출 (R)'}
+                  </span>
                 </button>
                 {hasAnyAbsentHistory && (
                   <button
                     type="button"
-                    onClick={handleResetAllAbsent}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-blue-100 transition cursor-pointer"
+                    onClick={handleGuardedResetTap}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-bold transition cursor-pointer ${
+                      rescueTouchArmed === 'RESET'
+                        ? 'bg-amber-400 border-white text-slate-950 font-extrabold'
+                        : 'bg-white/10 hover:bg-white/20 border-white/20 text-blue-100'
+                    }`}
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>불참 초기화</span>
+                    <span>
+                      {rescueTouchArmed === 'RESET' ? '👆 한 번 더 터치해 초기화' : '불참 초기화'}
+                    </span>
                   </button>
                 )}
               </div>
@@ -2264,25 +2391,39 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               )}
             </div>
 
-            {/* Subtle Live Absentee Rescue Bar for Special Spotlight too! */}
+            {/* Subtle Live Absentee Rescue Bar for Special Spotlight with 2-Tap Touch Guard */}
             <div className="flex items-center justify-center gap-2.5 relative z-30">
               <button
                 type="button"
-                onClick={triggerAbsentRescue}
+                onClick={handleGuardedRescueTap}
                 disabled={rescueAnim.phase === 'EXITING' || rescueAnim.phase === 'PULLING'}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#021436]/85 hover:bg-rose-700/90 border border-[#fde9a7]/35 text-xs sm:text-sm font-extrabold text-[#fde9a7] hover:text-white shadow-lg transition cursor-pointer disabled:opacity-45"
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border text-xs sm:text-sm font-extrabold shadow-lg transition cursor-pointer disabled:opacity-45 ${
+                  rescueTouchArmed === 'RESCUE'
+                    ? 'bg-rose-600 border-white text-white ring-2 ring-amber-300 animate-pulse'
+                    : 'bg-[#021436]/85 hover:bg-rose-700/90 border-[#fde9a7]/35 text-[#fde9a7] hover:text-white'
+                }`}
               >
                 <UserX className="w-4 h-4" />
-                <span>현장 불참 · 청랑·청순 차순위 구출 (R)</span>
+                <span>
+                  {rescueTouchArmed === 'RESCUE'
+                    ? '👆 실수 방지 : 한 번 더 터치 시 청랑·청순 출동!'
+                    : '현장 불참 · 청랑·청순 차순위 구출 (R)'}
+                </span>
               </button>
               {hasAnyAbsentHistory && (
                 <button
                   type="button"
-                  onClick={handleResetAllAbsent}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-blue-100 transition cursor-pointer"
+                  onClick={handleGuardedResetTap}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border text-xs font-bold transition cursor-pointer ${
+                    rescueTouchArmed === 'RESET'
+                      ? 'bg-amber-400 border-white text-slate-950 font-extrabold'
+                      : 'bg-white/10 hover:bg-white/20 border-white/20 text-blue-100'
+                  }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>불참 초기화</span>
+                  <span>
+                    {rescueTouchArmed === 'RESET' ? '👆 한 번 더 터치해 초기화' : '불참 초기화'}
+                  </span>
                 </button>
               )}
             </div>

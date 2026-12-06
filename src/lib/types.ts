@@ -120,8 +120,10 @@ export interface AppConfig {
   phaseMode: 'AUTO' | EventPhase;
   officialMottoYearLabel: string; // Sample: '신 43년', Live: '신 44년'
   officialMottoAnswer: string;    // Sample: '사명완수의 해', Live: '' -> 발표 시 입력
+  adminName?: string;             // default '관리자'
   adminPasscode: string;          // default '4344'
-  pastorPasscode: string;         // default '1231'
+  pastorName?: string;            // default '강사님' (강사님 실제 성함으로 변경 가능)
+  pastorPasscode: string;         // default '1231' (강사님 휴대폰 뒷자리 4자리 등 설정 가능)
 }
 
 export type ActiveRoleView = 'MEMBER' | 'PASTOR' | 'ADMIN' | 'BROADCAST';

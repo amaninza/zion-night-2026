@@ -88,7 +88,9 @@ interface MemberPortalProps {
     reason: string;
   }) => void;
   onEnterRoleByShortcut: (role: 'ADMIN' | 'PASTOR') => void;
+  adminName?: string;
   adminPasscode: string;
+  pastorName?: string;
   pastorPasscode: string;
 }
 
@@ -112,7 +114,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   onToggleLikeMotto,
   onSubmitDispute,
   onEnterRoleByShortcut,
+  adminName = '관리자',
   adminPasscode,
+  pastorName = '강사님',
   pastorPasscode,
 }) => {
   const [dept, setDept] = useState<Department>(loginPrefill?.department ?? '장년회');
@@ -288,12 +292,20 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
       const cleanName = normalizeName(nameInput);
       const cleanLast4 = last4Input.trim();
+      const targetAdminName = normalizeName(adminName || '관리자');
+      const targetPastorName = normalizeName(pastorName || '강사님');
 
-      if (cleanName === '관리자' && (cleanLast4 === adminPasscode || cleanLast4 === '0000')) {
+      if (
+        (cleanName === '관리자' || (targetAdminName.length >= 2 && cleanName === targetAdminName)) &&
+        (cleanLast4 === adminPasscode || cleanLast4 === '0000')
+      ) {
         onEnterRoleByShortcut('ADMIN');
         return;
       }
-      if (cleanName === '강사님' && cleanLast4 === pastorPasscode) {
+      if (
+        (cleanName === '강사님' || (targetPastorName.length >= 2 && cleanName === targetPastorName)) &&
+        cleanLast4 === pastorPasscode
+      ) {
         onEnterRoleByShortcut('PASTOR');
         return;
       }

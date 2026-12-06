@@ -42,7 +42,9 @@ const DEFAULT_CONFIG: AppConfig = {
   phaseMode: 'OPEN',
   officialMottoYearLabel: '신 44년', // 다가올 새해 표어 맞추기 표기 기본값: '신 44년' (샘플 정답 데이터만 '사명완수의 해' 예시 활용)
   officialMottoAnswer: '사명완수의 해',
+  adminName: '관리자',
   adminPasscode: '4344',
+  pastorName: '강사님',
   pastorPasscode: '1231',
 };
 
@@ -133,9 +135,32 @@ export function App() {
     }
   }, [deviceLockedUserId]);
 
+  // Cross-Tab / Dual-Monitor Real-Time Sync (PastorView window <-> Fullscreen Projector window!)
+  useEffect(() => {
+    const onStorageSync = (e: StorageEvent) => {
+      if (!e.newValue) return;
+      try {
+        if (e.key === STORAGE_KEYS.PARTICIPANTS) {
+          const parsed = JSON.parse(e.newValue);
+          if (Array.isArray(parsed)) setParticipants(parsed);
+        } else if (e.key === STORAGE_KEYS.CONFIG) {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && typeof parsed === 'object') {
+            setConfig((prev) => ({ ...prev, ...parsed }));
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+    window.addEventListener('storage', onStorageSync);
+    return () => window.removeEventListener('storage', onStorageSync);
+  }, []);
+
   // Navigation & Scenario States
   const [scenarioScreen, setScenarioScreen] = useState<'LAUNCHER' | 'APP'>('LAUNCHER');
   const [roleView, setRoleView] = useState<ActiveRoleView>('MEMBER');
+  const [footerGuardArmed, setFooterGuardArmed] = useState<'PASTOR' | 'ADMIN' | null>(null);
   const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
   const [loginPrefill, setLoginPrefill] = useState<{
     department: Department;
@@ -678,14 +703,16 @@ export function App() {
                 ]);
               }}
               onEnterRoleByShortcut={(role) => setRoleView(role)}
+              adminName={config.adminName || '관리자'}
               adminPasscode={config.adminPasscode}
+              pastorName={config.pastorName || '강사님'}
               pastorPasscode={config.pastorPasscode}
             />
           )}
         </main>
       </div>
 
-      {/* Subtle Bottom Footer with Hidden Role Entry (A5 확정 사항 반영) */}
+      {/* Subtle Bottom Footer with Accidental-Touch Guard (스침 오터치 방지 2단계 진입) */}
       {scenarioScreen === 'APP' && roleView === 'MEMBER' && (
         <footer
           className={`pt-6 px-4 text-center text-xs text-stone-400 space-y-2 mt-8 ${
@@ -696,20 +723,48 @@ export function App() {
           <div className="flex items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => setPasscodeTarget('PASTOR')}
-              className="inline-flex items-center gap-1 hover:text-stone-600 cursor-pointer"
+              onClick={() => {
+                if (footerGuardArmed === 'PASTOR') {
+                  setFooterGuardArmed(null);
+                  setPasscodeTarget('PASTOR');
+                } else {
+                  setFooterGuardArmed('PASTOR');
+                  window.setTimeout(() => {
+                    setFooterGuardArmed((cur) => (cur === 'PASTOR' ? null : cur));
+                  }, 2500);
+                }
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition cursor-pointer ${
+                footerGuardArmed === 'PASTOR'
+                  ? 'bg-amber-100 text-amber-900 font-extrabold ring-1 ring-amber-400'
+                  : 'text-stone-400/80 hover:text-stone-600'
+              }`}
             >
               <Mic className="w-3 h-3" />
-              강사님 단상 뷰
+              {footerGuardArmed === 'PASTOR' ? '한 번 더 눌러 단상 뷰 열기' : '단상 뷰'}
             </button>
             <span>·</span>
             <button
               type="button"
-              onClick={() => setPasscodeTarget('ADMIN')}
-              className="inline-flex items-center gap-1 hover:text-stone-600 cursor-pointer"
+              onClick={() => {
+                if (footerGuardArmed === 'ADMIN') {
+                  setFooterGuardArmed(null);
+                  setPasscodeTarget('ADMIN');
+                } else {
+                  setFooterGuardArmed('ADMIN');
+                  window.setTimeout(() => {
+                    setFooterGuardArmed((cur) => (cur === 'ADMIN' ? null : cur));
+                  }, 2500);
+                }
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition cursor-pointer ${
+                footerGuardArmed === 'ADMIN'
+                  ? 'bg-amber-100 text-amber-900 font-extrabold ring-1 ring-amber-400'
+                  : 'text-stone-400/80 hover:text-stone-600'
+              }`}
             >
               <Lock className="w-3 h-3" />
-              관리자
+              {footerGuardArmed === 'ADMIN' ? '한 번 더 눌러 관리자 열기' : '관리자'}
             </button>
           </div>
         </footer>

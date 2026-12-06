@@ -1,10 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Check,
   Laugh,
   LogOut,
   Search,
+  ShieldCheck,
   Sparkles,
   Star,
   Trophy,
@@ -42,6 +43,54 @@ export const PastorView: React.FC<PastorViewProps> = ({
   );
   const [largeFont, setLargeFont] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // Accidental Brush / Swipe Touch Guard (Default ON so scrolling on iPad/phone never triggers accidental clicks!)
+  const [touchGuardOn, setTouchGuardOn] = useState(true);
+  const [armedActionKey, setArmedActionKey] = useState<string | null>(null);
+  const armScrollYRef = useRef<number>(0);
+  const armTimerRef = useRef<number>(0);
+
+  const clearArmedAction = useCallback(() => {
+    if (armTimerRef.current) {
+      window.clearTimeout(armTimerRef.current);
+      armTimerRef.current = 0;
+    }
+    setArmedActionKey(null);
+  }, []);
+
+  useEffect(() => {
+    if (!armedActionKey) return;
+    const onScroll = () => {
+      if (Math.abs(window.scrollY - armScrollYRef.current) > 16) {
+        clearArmedAction();
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [armedActionKey, clearArmedAction]);
+
+  useEffect(() => () => clearArmedAction(), [clearArmedAction]);
+
+  const runGuardedAction = useCallback(
+    (actionKey: string, callback: () => void) => {
+      if (!touchGuardOn) {
+        callback();
+        return;
+      }
+      if (armedActionKey === actionKey) {
+        clearArmedAction();
+        callback();
+        return;
+      }
+      if (armTimerRef.current) window.clearTimeout(armTimerRef.current);
+      armScrollYRef.current = window.scrollY;
+      setArmedActionKey(actionKey);
+      armTimerRef.current = window.setTimeout(() => {
+        setArmedActionKey((cur) => (cur === actionKey ? null : cur));
+      }, 2600);
+    },
+    [touchGuardOn, armedActionKey, clearArmedAction]
+  );
 
   // Special / Wacky / Creative Motto Candidates
   const specialCandidates = useMemo(() => {
@@ -102,7 +151,23 @@ export const PastorView: React.FC<PastorViewProps> = ({
             <span className="text-xs text-blue-200 font-semibold">현장 본인 확인 시상</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
+            <button
+              type="button"
+              onClick={() => {
+                clearArmedAction();
+                setTouchGuardOn((v) => !v);
+              }}
+              aria-pressed={touchGuardOn}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold border transition cursor-pointer ${
+                touchGuardOn
+                  ? 'bg-emerald-400 text-slate-950 border-emerald-300 shadow-md'
+                  : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              {touchGuardOn ? '스침 오터치 방지 ON (2번 터치)' : '원터치 모드'}
+            </button>
             <button
               type="button"
               onClick={() => setLargeFont((v) => !v)}
@@ -118,11 +183,15 @@ export const PastorView: React.FC<PastorViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={onExitRole}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/12 hover:bg-white/22 text-xs font-bold text-white cursor-pointer"
+              onClick={() => runGuardedAction('exit-pastor', onExitRole)}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold cursor-pointer transition ${
+                armedActionKey === 'exit-pastor'
+                  ? 'bg-amber-400 text-slate-950 font-extrabold ring-2 ring-white'
+                  : 'bg-white/12 hover:bg-white/22 text-white'
+              }`}
             >
               <LogOut className="w-3.5 h-3.5" />
-              나가기
+              {armedActionKey === 'exit-pastor' ? '한 번 더 눌러 나가기' : '나가기'}
             </button>
           </div>
         </div>
@@ -276,29 +345,49 @@ export const PastorView: React.FC<PastorViewProps> = ({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onToggleAbsentOnStage(entry.participantId)}
+                      onClick={() =>
+                        runGuardedAction(`absent:${entry.participantId}`, () =>
+                          onToggleAbsentOnStage(entry.participantId)
+                        )
+                      }
                       aria-pressed={entry.absentOnStage}
                       className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl font-extrabold text-sm transition cursor-pointer ${
-                        entry.absentOnStage
+                        armedActionKey === `absent:${entry.participantId}`
+                          ? 'bg-amber-400 text-slate-950 ring-2 ring-rose-600 shadow-md'
+                          : entry.absentOnStage
                           ? 'bg-rose-600 text-white'
                           : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
                       }`}
                     >
                       <UserX className="w-4 h-4" />
-                      {entry.absentOnStage ? '불참 취소' : '현장 불참'}
+                      {armedActionKey === `absent:${entry.participantId}`
+                        ? '👆 한 번 더 눌러 확정'
+                        : entry.absentOnStage
+                        ? '불참 취소'
+                        : '현장 불참'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => onToggleCalledOnStage(entry.participantId)}
+                      onClick={() =>
+                        runGuardedAction(`called:${entry.participantId}`, () =>
+                          onToggleCalledOnStage(entry.participantId)
+                        )
+                      }
                       aria-pressed={entry.calledOnStage}
                       className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl font-extrabold text-sm transition cursor-pointer ${
-                        entry.calledOnStage
+                        armedActionKey === `called:${entry.participantId}`
+                          ? 'bg-amber-400 text-slate-950 ring-2 ring-emerald-600 shadow-md'
+                          : entry.calledOnStage
                           ? 'bg-emerald-600 text-white'
                           : 'bg-stone-100 hover:bg-emerald-50 text-stone-700 border border-stone-300'
                       }`}
                     >
                       <Check className="w-4 h-4" />
-                      {entry.calledOnStage ? '호명 완료됨' : '호명 체크'}
+                      {armedActionKey === `called:${entry.participantId}`
+                        ? '👆 한 번 더 눌러 확정'
+                        : entry.calledOnStage
+                        ? '호명 완료됨'
+                        : '호명 체크'}
                     </button>
                   </div>
                 </div>
@@ -425,15 +514,25 @@ export const PastorView: React.FC<PastorViewProps> = ({
                         </span>
                         <button
                           type="button"
-                          onClick={() => onToggleStarred(entry.participantId)}
+                          onClick={() =>
+                            runGuardedAction(`star:${entry.participantId}`, () =>
+                              onToggleStarred(entry.participantId)
+                            )
+                          }
                           aria-label="추천 후보 별표 토글"
-                          className={`p-2 rounded-xl border cursor-pointer ${
-                            entry.pastorStarred
+                          className={`px-2.5 py-2 rounded-xl border cursor-pointer text-xs font-extrabold transition ${
+                            armedActionKey === `star:${entry.participantId}`
+                              ? 'bg-amber-400 border-amber-600 text-slate-950'
+                              : entry.pastorStarred
                               ? 'bg-amber-100 border-amber-300 text-amber-600'
                               : 'bg-stone-50 border-stone-200 text-stone-400'
                           }`}
                         >
-                          <Star className="w-4 h-4 fill-current" />
+                          {armedActionKey === `star:${entry.participantId}` ? (
+                            '한번더!'
+                          ) : (
+                            <Star className="w-4 h-4 fill-current" />
+                          )}
                         </button>
                       </div>
                     </div>
@@ -446,22 +545,32 @@ export const PastorView: React.FC<PastorViewProps> = ({
                       “{formatKoreanText(entry.mottoText)}”
                     </p>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-stone-100">
+                    <div className="flex items-center justify-between pt-3 border-t border-stone-100 gap-2 flex-wrap">
                       <span className="text-xs font-semibold text-stone-400">
                         정답 유사도 점수: {entry.score.total}점
                       </span>
                       <button
                         type="button"
-                        onClick={() => onToggleSpecialAward(entry.participantId)}
+                        onClick={() =>
+                          runGuardedAction(`special:${entry.participantId}`, () =>
+                            onToggleSpecialAward(entry.participantId)
+                          )
+                        }
                         aria-pressed={entry.specialAwarded}
                         className={`inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl font-extrabold text-sm transition cursor-pointer ${
-                          entry.specialAwarded
+                          armedActionKey === `special:${entry.participantId}`
+                            ? 'bg-amber-400 text-slate-950 ring-2 ring-purple-700 shadow-md'
+                            : entry.specialAwarded
                             ? 'bg-purple-700 text-white shadow-md'
                             : 'bg-purple-100 hover:bg-purple-200 text-purple-900'
                         }`}
                       >
                         <Award className="w-4 h-4" />
-                        {entry.specialAwarded ? '🏅 특별상 수상 선정됨!' : '특별상으로 선정하기'}
+                        {armedActionKey === `special:${entry.participantId}`
+                          ? '👆 한 번 더 눌러 확정'
+                          : entry.specialAwarded
+                          ? '🏅 특별상 수상 선정됨!'
+                          : '특별상으로 선정하기'}
                       </button>
                     </div>
                   </article>
