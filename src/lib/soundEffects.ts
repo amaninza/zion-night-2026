@@ -8,7 +8,7 @@
  *   - race_running.mp3             : Referee start whistle ('삐리리익!') + fast game-show tally ticks
  *   - race_whoosh.mp3              : Crisp overtake swoosh ('휙!') on ranking lead swap
  *   - race_finish.mp3              : Game-show finish bell ('땡땡땡땡!') + Kids '예~~~!' + applause
- *   - lantern_bell.mp3             : Warm acoustic chime for newly arrived 5-sec lantern card
+ *   - lantern_bell.mp3             : Ultra-light warm bubble pop ('톡~', 0.26s) for newly arrived lantern card
  */
 
 export type SfxKey =
@@ -188,11 +188,11 @@ class RealBroadcastSoundEngine {
     }
   }
 
-  /** New lantern arrival: light, gentle '딸랑~' bell chime */
+  /** New lantern arrival: whisper-light '톡~' bubble pop (zero BGM ducking so consecutive cards never feel intrusive) */
   playLanternArrival(volume = 0.75) {
     if (volume <= 0) return;
-    this.triggerDuck(0.68, 750);
-    this.playBuffer('lantern_bell', volume, 0.85, 1.0);
+    const rate = 0.98 + Math.random() * 0.04;
+    this.playBuffer('lantern_bell', volume, 0.48, rate);
   }
 
   /** Crisp studio snare drumroll crescendo during 2.04s slot draw */

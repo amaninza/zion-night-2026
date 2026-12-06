@@ -126,10 +126,10 @@ export const PastorView: React.FC<PastorViewProps> = ({
 
         <div className="relative z-20 text-center py-2 max-w-xl mx-auto lg:px-10">
           <span className="text-xs font-bold text-[#fde9a7] block mb-1">
-            {yearLabel} 공식 표어 기준 ({rankedEntries.length}명)
+            {yearLabel} 신천지 공식 표어 기준 ({rankedEntries.length}명)
           </span>
           <h1 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide">
-            “{officialAnswer || '공식 표어 발표 전'}”
+            “{officialAnswer || '신천지 공식 표어 발표 전'}”
           </h1>
         </div>
 

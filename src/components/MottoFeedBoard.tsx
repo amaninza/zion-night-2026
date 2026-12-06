@@ -80,7 +80,7 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
           <div>
             <h3 className="font-extrabold text-[#fde9a7] text-base sm:text-lg flex items-center gap-1.5">
               <Sparkles className="w-5 h-5 text-[#fde9a7]" aria-hidden="true" />
-              성도님들이 상상한 {yearLabel} 예상 표어 ({mottoItems.length}건)
+              성도님들이 상상한 {yearLabel} 신천지 예상 표어 ({mottoItems.length}건)
             </h3>
             <p className="text-xs sm:text-sm text-blue-100/90 mt-0.5">
               발표 전까지는 <strong>소속 회와 예상 표어 문구만</strong> 공개됩니다! 마음에 와닿는 예상 표어에 공감을 눌러보세요.

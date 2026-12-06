@@ -1,9 +1,10 @@
 import type { ParticipantRecord, RankedMottoEntry, ScoreBreakdown } from './types';
 
 const EXPLICIT_YEAR_HEAD_REGEX =
-  /^\s*(?:신천지\s*)?(?:신\s*\d{1,3}\s*년도?|20\d{2}\s*년도?)\s*(?:표어(?:는|란)?\s*)?[:\-~]?\s*/i;
+  /^\s*(?:신천지(?:예수교)?\s*)?(?:신\s*\d{1,3}\s*년도?|20\d{2}\s*년도?)\s*(?:신천지(?:예수교)?\s*)?(?:(?:공식|예상|새해)\s*)?(?:표어(?:는|란)?\s*)?[:\-~]?\s*/i;
 
-const EXPLICIT_MOTTO_LABEL_REGEX = /^\s*(?:새해\s*)?표어(?:는|란)?\s*[:\-~]\s*/i;
+const EXPLICIT_MOTTO_LABEL_REGEX =
+  /^\s*(?:(?:새해|신천지(?:예수교)?|공식|예상)\s*)*표어(?:는|란)?\s*[:\-~]\s*/i;
 
 const PARTICLES = [
   '으로부터',

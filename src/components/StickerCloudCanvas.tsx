@@ -294,7 +294,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
                 한마디 등불이 밤하늘에 띄워졌습니다! ✨
               </strong>
               <span className="text-xs sm:text-sm text-slate-600 font-medium">
-                이어서 송구영신예배 현장 시상이 걸린 <strong>{yearLabel} 표어 맞추기</strong>에도 바로 도전해 보세요!
+                이어서 송구영신예배 현장 시상이 걸린 <strong>{yearLabel} 신천지 표어 맞추기</strong>에도 바로 도전해 보세요!
               </span>
             </div>
           </div>
@@ -303,7 +303,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
             onClick={onGoToWriteMotto}
             className="w-full sm:w-auto px-5 py-3 rounded-2xl brand-royal-btn font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
           >
-            <span>{yearLabel} 표어 맞추러 가기</span>
+            <span>{yearLabel} 신천지 표어 맞추러 가기</span>
             <ArrowRight className="w-4 h-4 text-[#fde9a7]" />
           </button>
         </div>

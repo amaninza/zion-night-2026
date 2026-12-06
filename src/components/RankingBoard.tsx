@@ -59,10 +59,10 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
           <div className="relative z-20 max-w-lg mx-auto space-y-2.5">
             <span className="inline-flex items-center gap-1.5 text-xs font-extrabold px-3.5 py-1 rounded-full brand-gold-badge">
               <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-              입력 마감 · 공식 표어 발표 대기 중
+              입력 마감 · 신천지 공식 표어 발표 대기 중
             </span>
             <h2 className="text-2xl sm:text-3xl font-black text-white leading-tight">
-              송구영신예배에서 <span className="text-gold-gradient">{yearLabel} 표어</span>가 발표되면
+              송구영신예배에서 <span className="text-gold-gradient">{yearLabel} 신천지{'\u00A0'}표어</span>가 발표되면
               <br className="hidden sm:inline" /> 즉시 채점 순위가 공개됩니다!
             </h2>
             <p className="text-xs sm:text-sm text-blue-100/85">
@@ -107,13 +107,13 @@ export const RankingBoard: React.FC<RankingBoardProps> = ({
     <div className="space-y-5 pb-28">
       {/* Editorial Gala Official Motto Banner with Large Left/Right 2D Mascot Bleed */}
       <section
-        aria-label={`${yearLabel} 공식 표어 공지`}
+        aria-label={`${yearLabel} 신천지 공식 표어 공지`}
         className="relative overflow-hidden brand-royal-hero text-white rounded-[2rem] pt-7 pb-28 sm:py-10 px-6 sm:px-36 md:px-44 text-center"
       >
         <div className="relative z-20 max-w-xl mx-auto">
           <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge font-extrabold text-xs mb-3">
             <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
-            {yearLabel} 공식 표어 발표
+            {yearLabel} 신천지 공식 표어 발표
           </div>
           <h2 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide drop-shadow my-1 quote-balanced">
             “{formatKoreanText(officialAnswer)}”

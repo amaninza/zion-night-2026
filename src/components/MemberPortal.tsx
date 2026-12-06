@@ -212,7 +212,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <br className="sm:hidden" />
             한 해의 감사를 등불로 띄우고
             <br />
-            <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 표어</strong>를{'\u00A0'}맞춰보세요.
+            <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 신천지{'\u00A0'}표어</strong>를{'\u00A0'}맞춰보세요.
           </p>
 
           {/* Enlarged, bold, easy-to-read center info card */}
@@ -365,7 +365,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           </h1>
           <p className="text-xs sm:text-sm text-blue-100/85 mt-1.5 max-w-md mx-auto leading-relaxed">
             한 해의 은혜를 등불로 남기고
-            <br className="sm:hidden" /> 새해 표어의 주인공에{'\u00A0'}도전하세요
+            <br className="sm:hidden" /> {yearLabel} 신천지 표어의 주인공에{'\u00A0'}도전하세요
           </p>
 
           {/* Compact 3-Pillar Glass Info Strip */}
@@ -613,7 +613,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
     e.preventDefault();
     const stripped = stripYearPrefix(mottoText);
     if (stripped.length < 2) {
-      setMottoError(`${yearLabel} 표어 내용을 2글자 이상 입력해 주세요.`);
+      setMottoError(`${yearLabel} 신천지 표어 내용을 2글자 이상 입력해 주세요.`);
       return;
     }
     if (stripped.length > 35) {
@@ -768,7 +768,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 className="pointer-events-none absolute -bottom-3 -right-2 h-24 w-auto opacity-20"
               />
               <span className="text-xs font-extrabold text-[#03317b] bg-[#eef3fb] px-3 py-1 rounded-full">
-                나의 {yearLabel} 예상 표어
+                나의 {yearLabel} 신천지 예상 표어
               </span>
               {liveRecord.motto ? (
                 <div className="p-5 rounded-2xl bg-[#f3f6fb] space-y-2 relative z-10">
@@ -984,10 +984,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </div>
 
               <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
-                <span className="text-gold-gradient">{yearLabel} 표어</span>를{'\u00A0'}맞춰라!
+                <span className="text-gold-gradient">{yearLabel} 신천지{'\u00A0'}표어</span>를{'\u00A0'}맞춰라!
               </h2>
               <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed">
-                다가오는 새해 표어를 진지하게 상상해 적어보세요! 핵심 단어·배열 순서·조사·띄어쓰기 정밀 채점 고득점자께 송구영신예배 직후 강사님께서 직접{'\u00A0'}시상하십니다.
+                다가오는 {yearLabel} 신천지 표어를 진지하게 상상해 적어보세요! 핵심 단어·배열 순서·조사·띄어쓰기 정밀 채점 고득점자께 송구영신예배 직후 강사님께서 직접{'\u00A0'}시상하십니다.
               </p>
 
               {liveRecord.motto && (
@@ -1172,10 +1172,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 단 1회 도전 · 송구영신예배 현장 시상
               </span>
               <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-                <span className="text-gold-gradient">{yearLabel} 표어</span>를 맞춰라!
+                <span className="text-gold-gradient">{yearLabel} 신천지{'\u00A0'}표어</span>를{'\u00A0'}맞춰라!
               </h2>
               <p className="text-xs sm:text-sm text-blue-100/85">
-                새로운 한 해 우리에게 허락될 약속의 표어를 마음껏 상상해 도전해 보세요!
+                새로운 한 해 우리에게 허락될 신천지 약속의 표어를 마음껏 상상해 도전해 보세요!
               </p>
             </div>
             <img
@@ -1214,7 +1214,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <div>
               <div className="flex items-center justify-between mb-2">
                 <label htmlFor="motto-input" className="text-xs font-extrabold text-slate-500">
-                  표어 본문만 입력 (&lsquo;{yearLabel}&rsquo; 생략 · 최대 35자)
+                  표어 본문만 입력 (&lsquo;{yearLabel} 신천지 표어&rsquo; 생략 · 최대 35자)
                 </label>
                 <span
                   className={`text-xs font-extrabold ${
@@ -1227,7 +1227,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                 <span className="px-4 py-3.5 rounded-2xl bg-[#03317b] text-[#fde9a7] font-extrabold text-sm sm:text-base shrink-0 text-center">
-                  {yearLabel} 표어는?
+                  {yearLabel} 신천지 표어는?
                 </span>
                 <input
                   id="motto-input"
@@ -1252,7 +1252,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
               {hasYearPrefix(mottoText) && (
                 <p className="text-xs font-bold text-[#03317b] bg-[#eef3fb] rounded-xl px-3.5 py-2.5 mt-2">
-                  💡 앞의 연도 표기는 자동 제외되어 <strong>“{stripYearPrefix(mottoText)}”</strong> 본문만 공정하게 채점됩니다.
+                  💡 앞의 연도·표어 표기는 자동 제외되어 <strong>“{stripYearPrefix(mottoText)}”</strong> 본문만 공정하게 채점됩니다.
                 </p>
               )}
             </div>
@@ -1355,7 +1355,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         open={confirmMottoOpen}
         title={'제출 후 수정할 수 없습니다.\n확정하시겠습니까?'}
         warningText="확정 버튼을 누르는 즉시 예상 표어가 등록되며 수정이 불가합니다. 띄어쓰기와 철자를 마지막으로 확인해 주세요!"
-        previewLabel={`최종 제출될 ${yearLabel} 예상 표어`}
+        previewLabel={`최종 제출될 ${yearLabel} 신천지 예상 표어`}
         previewContent={
           <div className="space-y-1">
             <p

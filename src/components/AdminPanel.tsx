@@ -261,7 +261,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               : 'bg-white text-slate-700 border-[#03317b]/15 hover:border-[#03317b]'
           }`}
         >
-          🏆 3. 공식 표어 채점·이색표어 추천
+          🏆 3. 신천지 공식 표어 채점·이색표어 추천
         </button>
         <button
           type="button"
@@ -541,7 +541,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             <div className="flex items-center gap-2">
               <Trophy className="w-5 h-5 text-amber-700" />
               <h2 className="font-extrabold text-lg text-amber-950">
-                {config.officialMottoYearLabel} 공식 발표 표어 입력 및 전체 채점·공개
+                {config.officialMottoYearLabel} 신천지 공식 표어 입력 및 전체 채점·공개
               </h2>
             </div>
 
@@ -553,7 +553,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   setDraftAnswer(e.target.value);
                   setAnnounceSavedMsg(null);
                 }}
-                placeholder="발표된 공식 표어 본문 입력 (예: 사명완수의 해)"
+                placeholder="발표된 신천지 공식 표어 본문 입력 (예: 사명완수의 해)"
                 className="flex-1 rounded-xl border-2 border-amber-400 bg-white px-4 py-3 font-jua text-xl text-stone-900"
               />
               <button

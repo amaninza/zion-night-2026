@@ -174,7 +174,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
 
           <div className="text-center md:text-right space-y-5 flex-1 min-w-0">
             <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-sm sm:text-lg font-black">
-              GRAND AWARD · {yearLabel} 표어를{'\u00A0'}맞춰라!
+              GRAND AWARD · {yearLabel} 신천지 표어를{'\u00A0'}맞춰라!
             </span>
             <h2 className="text-[clamp(1.85rem,1.2rem+2.35vw,3.8rem)] font-black text-white leading-[1.2]">
               <span className="whitespace-nowrap">수백 개의 상상{'\u00A0'}너머,</span>

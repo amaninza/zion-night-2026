@@ -253,7 +253,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       { type: 'OPENING_WALLPAPER', label: '18:00 오픈 배경 · QR' },
       { type: 'LANTERN_WALL', label: '실시간 한마디 등불월' },
       { type: 'AWARD_INTRO_VIDEO', label: '🎬 시상식 10초 오프닝 영상' },
-      { type: 'AWARD_STANDBY', label: '공식 표어 대공개 타이틀' },
+      { type: 'AWARD_STANDBY', label: '신천지 공식 표어 대공개' },
     ];
 
     // Add reverse-order winner draws (e.g., 3위 -> 2위 -> 1위, with explicit tie numbering if tied!)
@@ -289,7 +289,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     }
 
     // Grand Finale: Official Motto Ending Screen
-    cues.push({ type: 'GRAND_ENDING', label: '✨ 공식 표어 그랜드 엔딩' });
+    cues.push({ type: 'GRAND_ENDING', label: '✨ 신천지 공식 표어 엔딩' });
 
     return cues;
   }, [topWinners, raceCutoff, raceCandidates.length]);
@@ -1170,7 +1170,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               <p className="text-base sm:text-xl xl:text-2xl text-blue-100/95 font-medium leading-snug">
                 청랑이·청순이와 함께 한 해의 감사를 등불로{'\u00A0'}띄우고
                 <br />
-                <strong className="text-[#fde9a7] font-extrabold">신 44년 표어</strong>를{'\u00A0'}맞춰보세요.
+                <strong className="text-[#fde9a7] font-extrabold">{yearLabel} 신천지{'\u00A0'}표어</strong>를{'\u00A0'}맞춰보세요.
               </p>
             </div>
 
@@ -1271,11 +1271,11 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 </span>
               </h1>
 
-              <p className="text-lg sm:text-xl xl:text-2xl text-blue-100/90 leading-relaxed font-medium max-w-xl mx-auto lg:mx-0">
+              <p className="text-lg sm:text-xl xl:text-2xl text-blue-100/90 leading-relaxed font-medium max-w-2xl mx-auto lg:mx-0">
                 스마트폰으로 화면의 QR코드를{'\u00A0'}스캔해
                 <br />
                 <strong>올해의 감사 한마디{'\u00A0'}등불</strong>과{' '}
-                <strong className="text-[#fde9a7]">신 44년 예상{'\u00A0'}표어</strong>를{'\u00A0'}남겨주세요!
+                <strong className="text-[#fde9a7]">{yearLabel} 신천지 예상{'\u00A0'}표어</strong>를{'\u00A0'}남겨주세요!
               </p>
 
               <div className="inline-flex items-center gap-6 bg-[#011538]/80 backdrop-blur-md border border-[#fde9a7]/35 rounded-3xl px-7 py-4.5 shadow-xl">
@@ -1519,7 +1519,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             {/* Official Motto Header Banner */}
             <div className="text-center space-y-2">
               <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-sm sm:text-base font-black tracking-wider">
-                {yearLabel} 공식 발표 표어
+                {yearLabel} 신천지 공식 표어
               </span>
               <h1 className="font-jua text-4xl sm:text-6xl xl:text-7xl text-gold-gradient drop-shadow quote-balanced">
                 “{formatKoreanText(officialAnswer)}”
@@ -1877,7 +1877,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             <div className="space-y-2.5">
               <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-sm sm:text-xl font-black tracking-[0.2em] shadow-xl">
                 <Sparkles className="w-5 h-5" />
-                HAPPY NEW YEAR · 거제교회 {yearLabel} 공식 표어
+                HAPPY NEW YEAR · {yearLabel} 신천지 공식 표어
               </span>
               <p className="text-lg sm:text-2xl text-blue-200 font-extrabold tracking-widest">
                 신천지예수교 거제교회 · 송구영신 시온의 밤
@@ -1887,7 +1887,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             {/* Monumental Official Motto Crest */}
             <div className="brand-royal-hero rounded-[3.25rem] px-8 py-10 sm:px-14 sm:py-14 border-2 border-[#f2c75c] shadow-[0_30px_90px_rgba(0,0,0,0.65),0_0_70px_rgba(242,199,92,0.28)] space-y-5 mx-auto">
               <span className="inline-block text-base sm:text-2xl font-black text-[#fde9a7] tracking-[0.18em]">
-                ✦ {yearLabel} 약속의 표어 ✦
+                ✦ {yearLabel} 신천지 약속의 표어 ✦
               </span>
 
               <h1 className="font-jua text-[clamp(2.6rem,1.9rem+3.8vw,6rem)] leading-[1.15] text-gold-gradient drop-shadow-[0_8px_30px_rgba(253,233,167,0.45)] quote-balanced">
@@ -1899,7 +1899,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               <p className="text-lg sm:text-2xl text-blue-100/95 font-semibold leading-relaxed pt-1">
                 올 한 해 함께해주신 모든 거제교회 성도님 감사합니다.
                 <br />
-                새해 표어 아래 하나님의 은혜와 승리가 가득하시길{'\u00A0'}소망합니다! ✨
+                새해 신천지 표어 아래 하나님의 은혜와 승리가 가득하시길{'\u00A0'}소망합니다! ✨
               </p>
             </div>
           </div>
