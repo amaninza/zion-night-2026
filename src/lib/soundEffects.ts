@@ -62,6 +62,25 @@ class RealBroadcastSoundEngine {
     return this.ctx;
   }
 
+  /** Unlock Web Audio context synchronously inside user tap/click/keydown (crucial for iPadOS Safari!) */
+  unlockAudio() {
+    this.ensureCtx();
+  }
+
+  /** Route an HTMLAudioElement through a Web Audio GainNode so volume & BGM ducking work on iPadOS Safari! */
+  attachBgmGain(audioEl: HTMLAudioElement): GainNode | null {
+    const ctx = this.ensureCtx();
+    if (!ctx) return null;
+    try {
+      const source = ctx.createMediaElementSource(audioEl);
+      const gain = ctx.createGain();
+      source.connect(gain).connect(ctx.destination);
+      return gain;
+    } catch {
+      return null;
+    }
+  }
+
   /** Preload & decode all real SFX MP3s when BroadcastProjectorView mounts */
   preloadAll(onDuckFactorChange: (factor: number) => void) {
     this.onDuckChange = onDuckFactorChange;
