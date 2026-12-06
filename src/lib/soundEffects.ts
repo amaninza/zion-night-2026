@@ -169,11 +169,11 @@ class RealBroadcastSoundEngine {
     }
   }
 
-  /** New 5-second lantern arrival: gentle acoustic chiming bells */
+  /** New lantern arrival: light, gentle '딸랑~' bell chime */
   playLanternArrival(volume = 0.75) {
     if (volume <= 0) return;
-    this.triggerDuck(0.38, 1300);
-    this.playBuffer('lantern_bell', volume, 1.25, 1.0);
+    this.triggerDuck(0.68, 750);
+    this.playBuffer('lantern_bell', volume, 0.85, 1.0);
   }
 
   /** Crisp studio snare drumroll crescendo during 2.04s slot draw */
