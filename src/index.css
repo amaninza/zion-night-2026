@@ -304,3 +304,92 @@ dialog::backdrop {
 .lantern-marquee-track[data-paused="true"] {
   animation-play-state: paused;
 }
+
+/* Absentee Winner Exit + Cheongrangi & Cheongsuni Backstage Rescue Animations */
+@keyframes absentCardWhooshOut {
+  0% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  30% {
+    opacity: 1;
+    transform: translate3d(14px, -6px, 0) rotate(2.5deg) scale(0.98);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-120%, -28px, 0) rotate(-9deg) scale(0.82);
+  }
+}
+
+@keyframes mascotTugLeft {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-4deg);
+  }
+  50% {
+    transform: translate3d(-20px, -8px, 0) rotate(-16deg) scale(1.05);
+  }
+}
+
+@keyframes mascotTugRight {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(4deg);
+  }
+  50% {
+    transform: translate3d(20px, -8px, 0) rotate(16deg) scale(1.05);
+  }
+}
+
+@keyframes capsulePeekShake {
+  0% {
+    opacity: 0.4;
+    transform: translate3d(0, 110px, 0) scale(0.82) rotate(-3deg);
+  }
+  35% {
+    opacity: 1;
+    transform: translate3d(-8px, 36px, 0) scale(0.92) rotate(3deg);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(8px, 10px, 0) scale(0.97) rotate(-2.5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, -4px, 0) scale(1.02) rotate(0deg);
+  }
+}
+
+@keyframes rescuedWinnerPop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 48px, 0) scale(0.76);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(0, -8px, 0) scale(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.absent-card-exit {
+  animation: absentCardWhooshOut 0.72s cubic-bezier(0.36, 0, 0.66, -0.56) forwards;
+}
+
+.mascot-tug-left {
+  animation: mascotTugLeft 0.42s ease-in-out infinite;
+}
+
+.mascot-tug-right {
+  animation: mascotTugRight 0.42s ease-in-out infinite;
+  animation-delay: 0.21s;
+}
+
+.capsule-peek-shake {
+  animation: capsulePeekShake 1.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.rescued-winner-pop {
+  animation: rescuedWinnerPop 0.56s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

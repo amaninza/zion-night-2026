@@ -377,6 +377,7 @@ export function computeRankedMottos(
         pastorStarred: Boolean(motto.pastorStarred),
         specialAwarded: Boolean(motto.specialAwarded),
         calledOnStage: Boolean(motto.calledOnStage),
+        absentOnStage: Boolean(motto.absentOnStage),
       };
     });
 

@@ -9,6 +9,7 @@ import {
   Star,
   Trophy,
   Type,
+  UserX,
 } from 'lucide-react';
 import { CHEONGRANGI_AWARD_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
 import { DEPARTMENT_BADGE_STYLES, formatKoreanText } from '../lib/styles';
@@ -19,6 +20,7 @@ interface PastorViewProps {
   officialAnswer: string;
   rankedEntries: RankedMottoEntry[];
   onToggleCalledOnStage: (participantId: string) => void;
+  onToggleAbsentOnStage: (participantId: string) => void;
   onToggleSpecialAward: (participantId: string) => void;
   onToggleStarred: (participantId: string) => void;
   onExitRole: () => void;
@@ -29,6 +31,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
   officialAnswer,
   rankedEntries,
   onToggleCalledOnStage,
+  onToggleAbsentOnStage,
   onToggleSpecialAward,
   onToggleStarred,
   onExitRole,
@@ -208,7 +211,9 @@ export const PastorView: React.FC<PastorViewProps> = ({
               <article
                 key={entry.participantId}
                 className={`rounded-3xl border-2 p-5 sm:p-6 transition shadow-sm ${
-                  entry.calledOnStage
+                  entry.absentOnStage
+                    ? 'bg-rose-50/70 border-rose-300 opacity-65'
+                    : entry.calledOnStage
                     ? 'bg-stone-100/90 border-stone-300 opacity-70'
                     : entry.rank <= 3
                     ? 'bg-white border-amber-400 shadow-md'
@@ -221,7 +226,9 @@ export const PastorView: React.FC<PastorViewProps> = ({
                       className={`px-4 py-1.5 rounded-2xl font-extrabold ${
                         largeFont ? 'text-xl sm:text-2xl' : 'text-base sm:text-lg'
                       } ${
-                        entry.rank === 1
+                        entry.absentOnStage
+                          ? 'bg-rose-200 text-rose-900 line-through'
+                          : entry.rank === 1
                           ? 'bg-amber-400 text-amber-950'
                           : entry.rank === 2
                           ? 'bg-slate-200 text-slate-900'
@@ -230,9 +237,9 @@ export const PastorView: React.FC<PastorViewProps> = ({
                           : 'bg-stone-100 text-stone-800'
                       }`}
                     >
-                      {entry.rank === 1 && '🥇 '}
-                      {entry.rank === 2 && '🥈 '}
-                      {entry.rank === 3 && '🥉 '}
+                      {!entry.absentOnStage && entry.rank === 1 && '🥇 '}
+                      {!entry.absentOnStage && entry.rank === 2 && '🥈 '}
+                      {!entry.absentOnStage && entry.rank === 3 && '🥉 '}
                       {entry.isTied ? `공동 ${entry.rank}위` : `${entry.rank}위`}
                     </span>
 
@@ -247,13 +254,19 @@ export const PastorView: React.FC<PastorViewProps> = ({
                     <strong
                       className={`font-extrabold text-stone-950 ${
                         largeFont ? 'text-2xl sm:text-3xl' : 'text-lg sm:text-xl'
-                      }`}
+                      } ${entry.absentOnStage ? 'line-through text-rose-800' : ''}`}
                     >
                       {entry.name}
                     </strong>
+
+                    {entry.absentOnStage && (
+                      <span className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-extrabold">
+                        🏃 현장 불참 · 차순위 승계
+                      </span>
+                    )}
                   </div>
 
-                  <div className="flex items-center gap-2.5 ml-auto">
+                  <div className="flex items-center gap-2 flex-wrap ml-auto">
                     <span
                       className={`font-extrabold text-amber-700 bg-amber-50 border border-amber-200 px-4 py-1.5 rounded-2xl ${
                         largeFont ? 'text-xl sm:text-2xl' : 'text-base'
@@ -261,6 +274,19 @@ export const PastorView: React.FC<PastorViewProps> = ({
                     >
                       {entry.score.total}점
                     </span>
+                    <button
+                      type="button"
+                      onClick={() => onToggleAbsentOnStage(entry.participantId)}
+                      aria-pressed={entry.absentOnStage}
+                      className={`inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl font-extrabold text-sm transition cursor-pointer ${
+                        entry.absentOnStage
+                          ? 'bg-rose-600 text-white'
+                          : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                      }`}
+                    >
+                      <UserX className="w-4 h-4" />
+                      {entry.absentOnStage ? '불참 취소' : '현장 불참'}
+                    </button>
                     <button
                       type="button"
                       onClick={() => onToggleCalledOnStage(entry.participantId)}

@@ -13,8 +13,10 @@ import {
   Pause,
   Play,
   Radio,
+  RotateCcw,
   Sparkles,
   Tv,
+  UserX,
   Volume2,
   VolumeX,
   X,
@@ -47,6 +49,8 @@ interface BroadcastProjectorViewProps {
   isSampleMode?: boolean;
   isLiveAutoSchedule?: boolean;
   effectivePhase?: EventPhase;
+  onMarkAbsent?: (participantId: string) => void;
+  onClearAllAbsent?: () => void;
   onExit: () => void;
 }
 
@@ -214,6 +218,8 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   isSampleMode = false,
   isLiveAutoSchedule = false,
   effectivePhase = 'ANNOUNCED',
+  onMarkAbsent,
+  onClearAllAbsent,
   onExit,
 }) => {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -231,16 +237,62 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   const [awardCutoffCount, setAwardCutoffCount] = useState<number>(3);
   const [raceCutoff, setRaceCutoff] = useState<number>(5);
 
-  const topWinners = useMemo(
-    () => rankedEntries.slice(0, Math.min(awardCutoffCount, rankedEntries.length)),
-    [rankedEntries, awardCutoffCount]
+  // ===========================================================================
+  // LIVE ABSENTEE RESCUE STATE (본상 1~3위 & 화제·센스 특별상 공통 — 청랑·청순 차순위 구출!)
+  // ===========================================================================
+  const initialPreAbsentRef = useRef<Set<string>>(
+    new Set(rankedEntries.filter((e) => e.absentOnStage).map((e) => e.participantId))
+  );
+  const [sessionAbsentIds, setSessionAbsentIds] = useState<Set<string>>(() => new Set());
+  const [mainSlotOverrides, setMainSlotOverrides] = useState<Record<number, RankedMottoEntry>>({});
+  const [spotSlotOverrides, setSpotSlotOverrides] = useState<Record<number, RankedMottoEntry>>({});
+  const [rescuedSlotKeys, setRescuedSlotKeys] = useState<Record<string, boolean>>({});
+  const [rescueAnim, setRescueAnim] = useState<{
+    phase: 'IDLE' | 'EXITING' | 'PULLING' | 'POPPED';
+    targetKind: 'MAIN' | 'SPOTLIGHT';
+    slotIdx: number;
+    outgoing: RankedMottoEntry | null;
+    incoming: RankedMottoEntry | null;
+    pullRound: number;
+  }>({
+    phase: 'IDLE',
+    targetKind: 'MAIN',
+    slotIdx: 0,
+    outgoing: null,
+    incoming: null,
+    pullRound: 0,
+  });
+  const rescueTimersRef = useRef<number[]>([]);
+
+  const clearRescueTimers = useCallback(() => {
+    rescueTimersRef.current.forEach((id) => window.clearTimeout(id));
+    rescueTimersRef.current = [];
+  }, []);
+
+  useEffect(() => clearRescueTimers, [clearRescueTimers]);
+
+  const baseEligibleMainEntries = useMemo(
+    () => rankedEntries.filter((e) => !initialPreAbsentRef.current.has(e.participantId)),
+    [rankedEntries]
   );
 
-  const raceCandidates = useMemo(() => {
+  const topWinners = useMemo(
+    () => baseEligibleMainEntries.slice(0, Math.min(awardCutoffCount, baseEligibleMainEntries.length)),
+    [baseEligibleMainEntries, awardCutoffCount]
+  );
+
+  const fullRacePool = useMemo(() => {
     const calcHype = (e: RankedMottoEntry) =>
       (e.specialAwarded ? 48 : 0) + (e.pastorStarred ? 18 : 0) + e.likes * 3;
-    return [...rankedEntries].sort((a, b) => calcHype(b) - calcHype(a)).slice(0, 8);
+    return [...rankedEntries]
+      .filter((e) => !initialPreAbsentRef.current.has(e.participantId))
+      .sort((a, b) => calcHype(b) - calcHype(a));
   }, [rankedEntries]);
+
+  const raceCandidates = useMemo(
+    () => fullRacePool.slice(0, Math.max(8, raceCutoff + 2)),
+    [fullRacePool, raceCutoff]
+  );
 
   // ===========================================================================
   // SEQUENTIAL KEYBOARD CUE SHEET (← / → Hands-Free Broadcast Deck!)
@@ -700,6 +752,167 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     });
   }, [raceCandidates]);
 
+  // Clear any mid-flight rescue animation if operator changes cues
+  useEffect(() => {
+    clearRescueTimers();
+    setRescueAnim((prev) => (prev.phase === 'IDLE' ? prev : { ...prev, phase: 'IDLE' }));
+  }, [cueIndex, clearRescueTimers]);
+
+  // Trigger Cheongrangi & Cheongsuni Backstage Rescue on either Main Award (1~3위) or Special Spotlight!
+  const triggerAbsentRescue = useCallback(() => {
+    if (rescueAnim.phase === 'EXITING' || rescueAnim.phase === 'PULLING') return;
+
+    const occupiedMainIds = new Set(
+      topWinners.map((w, idx) => (mainSlotOverrides[idx] ?? w).participantId)
+    );
+    const spotCount = Math.min(raceCutoff, finalRaceStandings.length);
+    const occupiedSpotIds = new Set(
+      Array.from(
+        { length: spotCount },
+        (_, idx) => (spotSlotOverrides[idx] ?? finalRaceStandings[idx])?.participantId
+      ).filter(Boolean) as string[]
+    );
+
+    if (currentCue.type === 'AWARD_WINNER' && drawPhase === 'REVEALED') {
+      const slotIdx = currentCue.winnerIdx;
+      const currentWinner = mainSlotOverrides[slotIdx] ?? topWinners[slotIdx];
+      if (!currentWinner) return;
+
+      const nextAbsent = new Set(sessionAbsentIds);
+      nextAbsent.add(currentWinner.participantId);
+
+      const nextCandidate = baseEligibleMainEntries.find(
+        (e) => !occupiedMainIds.has(e.participantId) && !nextAbsent.has(e.participantId)
+      );
+      if (!nextCandidate) return;
+
+      setSessionAbsentIds(nextAbsent);
+      onMarkAbsent?.(currentWinner.participantId);
+      clearRescueTimers();
+
+      // Beat 1 (0~720ms): Absent card tilts & whooshes off-stage
+      broadcastSfx.playRaceOvertake(sfxVolRef.current);
+      setRescueAnim((prev) => ({
+        phase: 'EXITING',
+        targetKind: 'MAIN',
+        slotIdx,
+        outgoing: currentWinner,
+        incoming: nextCandidate,
+        pullRound: prev.pullRound + 1,
+      }));
+
+      // Beat 2 (720~2220ms): Cheongrangi & Cheongsuni rush in & tug the next winner card out!
+      const t1 = window.setTimeout(() => {
+        broadcastSfx.startSlotDrumroll(sfxVolRef.current);
+        setRescueAnim((prev) => ({ ...prev, phase: 'PULLING' }));
+      }, 720);
+
+      // Beat 3 (2220ms): New winner card pops open with cheers & applause!
+      const t2 = window.setTimeout(() => {
+        setMainSlotOverrides((prev) => ({ ...prev, [slotIdx]: nextCandidate }));
+        setRescuedSlotKeys((prev) => ({ ...prev, [`MAIN:${slotIdx}`]: true }));
+        setRescueAnim((prev) => ({ ...prev, phase: 'POPPED' }));
+        if (slotIdx === 0) {
+          broadcastSfx.playChampionFireworksAndCheer(sfxVolRef.current);
+        } else {
+          broadcastSfx.playWinnerApplause(sfxVolRef.current);
+        }
+      }, 2220);
+
+      rescueTimersRef.current = [t1, t2];
+      return;
+    }
+
+    if (currentCue.type === 'RACE_SPOTLIGHT') {
+      const slotIdx = currentCue.spotIdx;
+      const currentWinner = spotSlotOverrides[slotIdx] ?? finalRaceStandings[slotIdx];
+      if (!currentWinner) return;
+
+      const nextAbsent = new Set(sessionAbsentIds);
+      nextAbsent.add(currentWinner.participantId);
+
+      // Prefer someone who hasn't already taken a Main Award or another Spotlight slot
+      const nextCandidate =
+        fullRacePool.find(
+          (e) =>
+            !occupiedSpotIds.has(e.participantId) &&
+            !occupiedMainIds.has(e.participantId) &&
+            !nextAbsent.has(e.participantId)
+        ) ??
+        fullRacePool.find(
+          (e) => !occupiedSpotIds.has(e.participantId) && !nextAbsent.has(e.participantId)
+        );
+      if (!nextCandidate) return;
+
+      setSessionAbsentIds(nextAbsent);
+      onMarkAbsent?.(currentWinner.participantId);
+      clearRescueTimers();
+
+      broadcastSfx.playRaceOvertake(sfxVolRef.current);
+      setRescueAnim((prev) => ({
+        phase: 'EXITING',
+        targetKind: 'SPOTLIGHT',
+        slotIdx,
+        outgoing: currentWinner,
+        incoming: nextCandidate,
+        pullRound: prev.pullRound + 1,
+      }));
+
+      const t1 = window.setTimeout(() => {
+        broadcastSfx.startSlotDrumroll(sfxVolRef.current);
+        setRescueAnim((prev) => ({ ...prev, phase: 'PULLING' }));
+      }, 720);
+
+      const t2 = window.setTimeout(() => {
+        setSpotSlotOverrides((prev) => ({ ...prev, [slotIdx]: nextCandidate }));
+        setRescuedSlotKeys((prev) => ({ ...prev, [`SPOT:${slotIdx}`]: true }));
+        setRescueAnim((prev) => ({ ...prev, phase: 'POPPED' }));
+        if (slotIdx === 0) {
+          broadcastSfx.playChampionFireworksAndCheer(sfxVolRef.current);
+        } else {
+          broadcastSfx.playWinnerApplause(sfxVolRef.current);
+        }
+      }, 2220);
+
+      rescueTimersRef.current = [t1, t2];
+    }
+  }, [
+    rescueAnim.phase,
+    topWinners,
+    mainSlotOverrides,
+    raceCutoff,
+    finalRaceStandings,
+    spotSlotOverrides,
+    currentCue,
+    drawPhase,
+    sessionAbsentIds,
+    baseEligibleMainEntries,
+    fullRacePool,
+    onMarkAbsent,
+    clearRescueTimers,
+  ]);
+
+  const handleResetAllAbsent = useCallback(() => {
+    clearRescueTimers();
+    initialPreAbsentRef.current = new Set();
+    setSessionAbsentIds(new Set());
+    setMainSlotOverrides({});
+    setSpotSlotOverrides({});
+    setRescuedSlotKeys({});
+    setRescueAnim({
+      phase: 'IDLE',
+      targetKind: 'MAIN',
+      slotIdx: 0,
+      outgoing: null,
+      incoming: null,
+      pullRound: 0,
+    });
+    onClearAllAbsent?.();
+  }, [clearRescueTimers, onClearAllAbsent]);
+
+  const hasAnyAbsentHistory =
+    sessionAbsentIds.size > 0 || initialPreAbsentRef.current.size > 0;
+
   // Subtle crisp swoosh when TOP 3 lead positions swap during live race!
   const prevTopRaceRef = useRef<string>('');
   useEffect(() => {
@@ -911,6 +1124,12 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       ) {
         e.preventDefault();
         setStreamPaused((p) => !p);
+      } else if (
+        (e.code === 'KeyR' || e.key === 'r' || e.key === 'R' || e.key === 'ㄱ') &&
+        (currentCue.type === 'AWARD_WINNER' || currentCue.type === 'RACE_SPOTLIGHT')
+      ) {
+        e.preventDefault();
+        triggerAbsentRescue();
       }
     };
 
@@ -923,6 +1142,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     pseudoFullscreen,
     currentCue.type,
     simulateIncomingLanterns,
+    triggerAbsentRescue,
     cueDeck.length,
   ]);
 
@@ -1019,7 +1239,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 <kbd className="px-1 bg-white/15 rounded">→</kbd> 장면 ·{' '}
                 <kbd className="px-1 bg-white/15 rounded">F</kbd> 전체화면 ·{' '}
                 <kbd className="px-1 bg-white/15 rounded">M</kbd> 음악음소거 ·{' '}
-                <kbd className="px-1 bg-white/15 rounded">N</kbd> 등불시연 ·{' '}
+                <kbd className="px-1 bg-white/15 rounded">R</kbd> 불참구출 ·{' '}
                 <kbd className="px-1 bg-white/15 rounded">H</kbd> 바숨김
               </span>
             </div>
@@ -1571,25 +1791,119 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               {currentCue.type === 'AWARD_WINNER' &&
                 drawPhase === 'REVEALED' &&
                 topWinners[currentCue.winnerIdx] && (() => {
-                  const w = topWinners[currentCue.winnerIdx];
-                  const isFirst = w.rank === 1;
-                  const medal = isFirst ? '🥇' : w.rank === 2 ? '🥈' : w.rank === 3 ? '🥉' : '🏅';
+                  const slotIdx = currentCue.winnerIdx;
+                  const baseSlotWinner = topWinners[slotIdx];
+                  const activeWinner = mainSlotOverrides[slotIdx] ?? baseSlotWinner;
+                  const isRescuedSlot = Boolean(rescuedSlotKeys[`MAIN:${slotIdx}`]);
+                  const isFirst = baseSlotWinner.rank === 1;
+                  const medal =
+                    baseSlotWinner.rank === 1
+                      ? '🥇'
+                      : baseSlotWinner.rank === 2
+                      ? '🥈'
+                      : baseSlotWinner.rank === 3
+                      ? '🥉'
+                      : '🏅';
+                  const slotTitle = baseSlotWinner.isTied
+                    ? `공동 ${baseSlotWinner.rank}위`
+                    : `영광의 ${baseSlotWinner.rank}위`;
+                  const isThisSlotAnimating =
+                    rescueAnim.targetKind === 'MAIN' && rescueAnim.slotIdx === slotIdx;
+
+                  if (isThisSlotAnimating && rescueAnim.phase === 'PULLING' && rescueAnim.incoming) {
+                    return (
+                      <div className="space-y-5 max-w-3xl w-full mx-auto relative z-20 py-2">
+                        <div className="inline-flex items-center gap-2 px-7 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-base sm:text-2xl shadow-2xl animate-bounce">
+                          🚨 현장 불참 발생! 청랑이·청순이가 차순위 주인공을 빼내옵니다!!
+                        </div>
+
+                        <div className="relative flex items-center justify-center gap-3 sm:gap-6 pt-2">
+                          {/* Left Tugging Cheongrangi */}
+                          <div className="flex flex-col items-center shrink-0 mascot-tug-left">
+                            <span className="px-3.5 py-1 rounded-2xl bg-white text-[#03317b] font-black text-xs sm:text-sm shadow-lg mb-1.5 whitespace-nowrap">
+                              “영차! 영차! 여기 계셨군요!!”
+                            </span>
+                            <img
+                              src={CHEONGRANGI_AWARD_SRC}
+                              alt=""
+                              className="h-28 sm:h-40 w-auto drop-shadow-2xl"
+                            />
+                          </div>
+
+                          {/* Peeking Golden Mystery Card Pulled Out from Backstage */}
+                          <div className="capsule-peek-shake bg-gradient-to-b from-[#fde9a7] via-[#fff7db] to-white text-[#0b1933] rounded-[2.25rem] px-6 py-7 sm:px-10 sm:py-9 border-4 border-[#f2c75c] shadow-[0_24px_70px_rgba(242,199,92,0.55)] max-w-md w-full space-y-2.5">
+                            <span className="inline-block px-4 py-1 rounded-full bg-[#03317b] text-[#fde9a7] text-xs sm:text-sm font-black tracking-wider">
+                              🥁 대기석 긴급 구출 중...
+                            </span>
+                            <p className="font-jua text-2xl sm:text-4xl text-[#03317b]">
+                              “과연 행운의 주인공은?!”
+                            </p>
+                            <p className="text-base sm:text-xl font-extrabold text-amber-800">
+                              힌트 : {rescueAnim.incoming.department} 성도님 ✨
+                            </p>
+                          </div>
+
+                          {/* Right Tugging Cheongsuni */}
+                          <div className="flex flex-col items-center shrink-0 mascot-tug-right">
+                            <span className="px-3.5 py-1 rounded-2xl bg-white text-rose-700 font-black text-xs sm:text-sm shadow-lg mb-1.5 whitespace-nowrap">
+                              “얼른 나오세요~ 상 받으셔야죠!”
+                            </span>
+                            <img
+                              src={CHEONGSUNI_SRC}
+                              alt=""
+                              className="h-28 sm:h-40 w-auto drop-shadow-2xl"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const w =
+                    isThisSlotAnimating && rescueAnim.phase === 'EXITING' && rescueAnim.outgoing
+                      ? rescueAnim.outgoing
+                      : activeWinner;
+
                   return (
-                    <div className="space-y-6 max-w-3xl w-full mx-auto relative z-20">
-                      <div
-                        className={`inline-flex items-center gap-2 px-8 py-3 rounded-full brand-gold-badge font-black shadow-2xl ${
-                          isFirst ? 'text-xl sm:text-3xl scale-105' : 'text-lg sm:text-2xl'
-                        }`}
-                      >
-                        {medal} 축하합니다! {w.isTied ? `공동 ${w.rank}위` : `영광의 ${w.rank}위`} ·{' '}
-                        {w.score.total}점
+                    <div
+                      key={`${w.participantId}-${isThisSlotAnimating ? rescueAnim.phase : 'IDLE'}`}
+                      className={`space-y-5 max-w-3xl w-full mx-auto relative z-20 ${
+                        isThisSlotAnimating && rescueAnim.phase === 'EXITING'
+                          ? 'absent-card-exit'
+                          : isThisSlotAnimating && rescueAnim.phase === 'POPPED'
+                          ? 'rescued-winner-pop'
+                          : ''
+                      }`}
+                    >
+                      <div className="flex flex-col items-center gap-2">
+                        {isRescuedSlot && !(isThisSlotAnimating && rescueAnim.phase === 'EXITING') && (
+                          <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg">
+                            🐯🎀 청랑·청순 긴급 구출 성공! · 행운의 차순위 현장 승계 (전체 {w.rank}위)
+                          </span>
+                        )}
+                        <div
+                          className={`inline-flex items-center gap-2 px-8 py-3 rounded-full brand-gold-badge font-black shadow-2xl ${
+                            isFirst ? 'text-xl sm:text-3xl scale-105' : 'text-lg sm:text-2xl'
+                          }`}
+                        >
+                          {medal} 축하합니다! {slotTitle}
+                          {isRescuedSlot ? ' (현장 승계)' : ''} · {w.score.total}점
+                        </div>
                       </div>
 
                       <div
-                        className={`bg-white text-[#0b1933] rounded-[2.75rem] p-8 sm:p-12 shadow-[0_28px_80px_rgba(0,0,0,0.65)] border-4 ${
+                        className={`relative bg-white text-[#0b1933] rounded-[2.75rem] p-8 sm:p-12 shadow-[0_28px_80px_rgba(0,0,0,0.65)] border-4 ${
                           isFirst ? 'border-[#f2c75c] ring-8 ring-[#fde9a7]/35' : 'border-[#e5b446]'
                         } space-y-4`}
                       >
+                        {isThisSlotAnimating && rescueAnim.phase === 'EXITING' && (
+                          <div className="absolute inset-0 z-30 rounded-[2.5rem] bg-rose-950/80 backdrop-blur-xs flex items-center justify-center p-6">
+                            <span className="px-7 py-3.5 rounded-3xl bg-rose-600 text-white font-black text-xl sm:text-3xl border-4 border-white shadow-2xl -rotate-3">
+                              🏃 현장 불참! 다음 순위 성도님께 기회가 넘어갑니다~💨
+                            </span>
+                          </div>
+                        )}
+
                         <div className="flex items-center justify-center gap-4 flex-wrap">
                           <span className="px-6 py-2 rounded-full bg-[#03317b] text-[#fde9a7] text-xl sm:text-3xl font-extrabold whitespace-nowrap">
                             {w.department}
@@ -1615,29 +1929,58 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                   );
                 })()}
             </div>
+
+            {/* Subtle Live Absentee Rescue Bar for Operator / iPad Touch */}
+            {currentCue.type === 'AWARD_WINNER' && drawPhase === 'REVEALED' && (
+              <div className="flex items-center justify-center gap-2.5 pt-1 relative z-30">
+                <button
+                  type="button"
+                  onClick={triggerAbsentRescue}
+                  disabled={rescueAnim.phase === 'EXITING' || rescueAnim.phase === 'PULLING'}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#021436]/85 hover:bg-rose-700/90 border border-[#fde9a7]/35 text-xs sm:text-sm font-extrabold text-[#fde9a7] hover:text-white shadow-lg transition cursor-pointer disabled:opacity-45"
+                >
+                  <UserX className="w-4 h-4" />
+                  <span>현장 불참 · 청랑·청순 차순위 구출 (R)</span>
+                </button>
+                {hasAnyAbsentHistory && (
+                  <button
+                    type="button"
+                    onClick={handleResetAllAbsent}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-blue-100 transition cursor-pointer"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>불참 초기화</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
-          {/* Mascots cleanly flanking outside the stage card in the left/right margins */}
-          <img
-            src={CHEONGRANGI_AWARD_SRC}
-            alt=""
-            aria-hidden="true"
-            className={`hidden lg:block pointer-events-none absolute -bottom-6 -left-6 xl:-left-2 h-[28dvh] xl:h-[45dvh] min-h-[200px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 ${
-              currentCue.type === 'AWARD_WINNER' && drawPhase === 'ROLLING'
-                ? 'animate-bounce'
-                : 'mascot-bob'
-            }`}
-          />
-          <img
-            src={CHEONGSUNI_SRC}
-            alt=""
-            aria-hidden="true"
-            className={`hidden lg:block pointer-events-none absolute -bottom-6 -right-6 xl:-right-2 h-[28dvh] xl:h-[45dvh] min-h-[200px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 ${
-              currentCue.type === 'AWARD_WINNER' && drawPhase === 'ROLLING'
-                ? 'animate-bounce'
-                : 'mascot-bob'
-            }`}
-          />
+          {/* Mascots cleanly flanking outside the stage card (jump inside stage during PULLING!) */}
+          {!(rescueAnim.targetKind === 'MAIN' && rescueAnim.phase === 'PULLING') && (
+            <>
+              <img
+                src={CHEONGRANGI_AWARD_SRC}
+                alt=""
+                aria-hidden="true"
+                className={`hidden lg:block pointer-events-none absolute -bottom-6 -left-6 xl:-left-2 h-[28dvh] xl:h-[45dvh] min-h-[200px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 ${
+                  currentCue.type === 'AWARD_WINNER' && drawPhase === 'ROLLING'
+                    ? 'animate-bounce'
+                    : 'mascot-bob'
+                }`}
+              />
+              <img
+                src={CHEONGSUNI_SRC}
+                alt=""
+                aria-hidden="true"
+                className={`hidden lg:block pointer-events-none absolute -bottom-6 -right-6 xl:-right-2 h-[28dvh] xl:h-[45dvh] min-h-[200px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 ${
+                  currentCue.type === 'AWARD_WINNER' && drawPhase === 'ROLLING'
+                    ? 'animate-bounce'
+                    : 'mascot-bob'
+                }`}
+              />
+            </>
+          )}
         </section>
       )}
 
@@ -1814,46 +2157,153 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* CUE: FULL-SCREEN INDIVIDUAL SPOTLIGHT FOR TOP FUNNY/POPULAR WINNERS   */}
       {/* ===================================================================== */}
       {currentCue.type === 'RACE_SPOTLIGHT' && finalRaceStandings[currentCue.spotIdx] && (() => {
-        const entry = finalRaceStandings[currentCue.spotIdx];
+        const slotIdx = currentCue.spotIdx;
+        const activeEntry = spotSlotOverrides[slotIdx] ?? finalRaceStandings[slotIdx];
+        const isRescuedSpot = Boolean(rescuedSlotKeys[`SPOT:${slotIdx}`]);
+        const isThisSpotAnimating =
+          rescueAnim.targetKind === 'SPOTLIGHT' && rescueAnim.slotIdx === slotIdx;
+        const entry =
+          isThisSpotAnimating && rescueAnim.phase === 'EXITING' && rescueAnim.outgoing
+            ? rescueAnim.outgoing
+            : activeEntry;
+
         return (
-          <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-24 xl:px-[34dvh] pt-8 pb-16 overflow-hidden">
-            <div className="max-w-4xl 2xl:max-w-[1000px] w-full brand-royal-hero rounded-[3rem] p-10 sm:p-16 text-center relative overflow-hidden space-y-8 z-20">
-              <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-base sm:text-xl font-black">
-                <Award className="w-5 h-5" /> 화제 · 센스 표어 특별상 TOP {currentCue.spotIdx + 1}
-              </span>
+          <section className="flex-1 zion-night-canvas relative flex flex-col items-center justify-center px-8 sm:px-14 lg:px-24 xl:px-[34dvh] pt-8 pb-12 overflow-hidden gap-5">
+            <div className="max-w-4xl 2xl:max-w-[1000px] w-full brand-royal-hero rounded-[3rem] p-10 sm:p-14 text-center relative overflow-hidden space-y-6 z-20 min-h-[380px] flex flex-col items-center justify-center">
+              {isThisSpotAnimating && rescueAnim.phase === 'PULLING' && rescueAnim.incoming ? (
+                <div className="space-y-5 max-w-3xl w-full mx-auto relative z-20 py-2">
+                  <div className="inline-flex items-center gap-2 px-7 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-base sm:text-2xl shadow-2xl animate-bounce">
+                    🚨 아앗 현장 불참! 청랑이·청순이가 다음 화제표어 주인공을 모셔옵니다!!
+                  </div>
 
-              <p
-                className={`font-jua ${getAdaptiveMottoSizeClass(
-                  entry.mottoText.length,
-                  'projectorSpotlight'
-                )} text-white quote-balanced py-4 max-w-3xl mx-auto relative z-20`}
-              >
-                “<span className="text-gold-gradient">{formatKoreanText(entry.mottoText)}</span>”
-              </p>
+                  <div className="relative flex items-center justify-center gap-3 sm:gap-6 pt-2">
+                    <div className="flex flex-col items-center shrink-0 mascot-tug-left">
+                      <span className="px-3.5 py-1 rounded-2xl bg-white text-[#03317b] font-black text-xs sm:text-sm shadow-lg mb-1.5 whitespace-nowrap">
+                        “영차! 영차! 센스쟁이 성도님 발견!!”
+                      </span>
+                      <img
+                        src={CHEONGRANGI_AWARD_SRC}
+                        alt=""
+                        className="h-28 sm:h-40 w-auto drop-shadow-2xl"
+                      />
+                    </div>
 
-              <div className="inline-flex items-center gap-4 px-8 py-3.5 rounded-full bg-white text-[#0b1933] shadow-2xl relative z-20">
-                <span className="px-4 py-1 rounded-full bg-[#03317b] text-[#fde9a7] text-lg sm:text-2xl font-extrabold whitespace-nowrap">
-                  {entry.department}
-                </span>
-                <strong className="text-3xl sm:text-5xl font-black whitespace-nowrap">
-                  {entry.name}{'\u00A0'}성도님
-                </strong>
-              </div>
+                    <div className="capsule-peek-shake bg-gradient-to-b from-[#fde9a7] via-[#fff7db] to-white text-[#0b1933] rounded-[2.25rem] px-6 py-7 sm:px-10 sm:py-9 border-4 border-[#f2c75c] shadow-[0_24px_70px_rgba(242,199,92,0.55)] max-w-md w-full space-y-2.5">
+                      <span className="inline-block px-4 py-1 rounded-full bg-[#03317b] text-[#fde9a7] text-xs sm:text-sm font-black tracking-wider">
+                        🥁 대기석 차순위 구출 중...
+                      </span>
+                      <p className="font-jua text-2xl sm:text-4xl text-[#03317b]">
+                        “다음 행운의 특별상은 누구?!”
+                      </p>
+                      <p className="text-base sm:text-xl font-extrabold text-amber-800">
+                        힌트 : {rescueAnim.incoming.department} 성도님 ✨
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-center shrink-0 mascot-tug-right">
+                      <span className="px-3.5 py-1 rounded-2xl bg-white text-rose-700 font-black text-xs sm:text-sm shadow-lg mb-1.5 whitespace-nowrap">
+                        “꽉 잡았어요~ 나와주세요!!”
+                      </span>
+                      <img
+                        src={CHEONGSUNI_SRC}
+                        alt=""
+                        className="h-28 sm:h-40 w-auto drop-shadow-2xl"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div
+                  key={`${entry.participantId}-${isThisSpotAnimating ? rescueAnim.phase : 'IDLE'}`}
+                  className={`w-full space-y-6 relative ${
+                    isThisSpotAnimating && rescueAnim.phase === 'EXITING'
+                      ? 'absent-card-exit'
+                      : isThisSpotAnimating && rescueAnim.phase === 'POPPED'
+                      ? 'rescued-winner-pop'
+                      : ''
+                  }`}
+                >
+                  {isThisSpotAnimating && rescueAnim.phase === 'EXITING' && (
+                    <div className="absolute inset-0 z-30 rounded-[2.5rem] bg-rose-950/80 backdrop-blur-xs flex items-center justify-center p-6">
+                      <span className="px-7 py-3.5 rounded-3xl bg-rose-600 text-white font-black text-xl sm:text-3xl border-4 border-white shadow-2xl -rotate-3">
+                        🏃 현장 불참! 다음 화제표어 성도님께 찬스 이동~💨
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-col items-center gap-2">
+                    {isRescuedSpot && !(isThisSpotAnimating && rescueAnim.phase === 'EXITING') && (
+                      <span className="inline-flex items-center gap-1.5 px-4 py-1 rounded-full bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm shadow-lg">
+                        🐯🎀 청랑·청순 긴급 구출 성공! · 행운의 차순위 특별상 주인공!
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-base sm:text-xl font-black">
+                      <Award className="w-5 h-5" /> 화제 · 센스 표어 특별상 TOP {slotIdx + 1}
+                      {isRescuedSpot ? ' (현장 승계)' : ''}
+                    </span>
+                  </div>
+
+                  <p
+                    className={`font-jua ${getAdaptiveMottoSizeClass(
+                      entry.mottoText.length,
+                      'projectorSpotlight'
+                    )} text-white quote-balanced py-4 max-w-3xl mx-auto relative z-20`}
+                  >
+                    “<span className="text-gold-gradient">{formatKoreanText(entry.mottoText)}</span>”
+                  </p>
+
+                  <div className="inline-flex items-center gap-4 px-8 py-3.5 rounded-full bg-white text-[#0b1933] shadow-2xl relative z-20">
+                    <span className="px-4 py-1 rounded-full bg-[#03317b] text-[#fde9a7] text-lg sm:text-2xl font-extrabold whitespace-nowrap">
+                      {entry.department}
+                    </span>
+                    <strong className="text-3xl sm:text-5xl font-black whitespace-nowrap">
+                      {entry.name}{'\u00A0'}성도님
+                    </strong>
+                  </div>
+                </div>
+              )}
             </div>
 
-            <img
-              src={CHEONGRANGI_AWARD_SRC}
-              alt=""
-              aria-hidden="true"
-              className="hidden lg:block pointer-events-none absolute -bottom-6 -left-6 xl:-left-2 h-[28dvh] xl:h-[45dvh] min-h-[200px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
-            />
-            <img
-              src={CHEONGSUNI_SRC}
-              alt=""
-              aria-hidden="true"
-              className="hidden lg:block pointer-events-none absolute -bottom-6 -right-6 xl:-right-2 h-[28dvh] xl:h-[45dvh] min-h-[200px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
-              style={{ animationDelay: '1.1s' }}
-            />
+            {/* Subtle Live Absentee Rescue Bar for Special Spotlight too! */}
+            <div className="flex items-center justify-center gap-2.5 relative z-30">
+              <button
+                type="button"
+                onClick={triggerAbsentRescue}
+                disabled={rescueAnim.phase === 'EXITING' || rescueAnim.phase === 'PULLING'}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#021436]/85 hover:bg-rose-700/90 border border-[#fde9a7]/35 text-xs sm:text-sm font-extrabold text-[#fde9a7] hover:text-white shadow-lg transition cursor-pointer disabled:opacity-45"
+              >
+                <UserX className="w-4 h-4" />
+                <span>현장 불참 · 청랑·청순 차순위 구출 (R)</span>
+              </button>
+              {hasAnyAbsentHistory && (
+                <button
+                  type="button"
+                  onClick={handleResetAllAbsent}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 text-xs font-bold text-blue-100 transition cursor-pointer"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>불참 초기화</span>
+                </button>
+              )}
+            </div>
+
+            {!(isThisSpotAnimating && rescueAnim.phase === 'PULLING') && (
+              <>
+                <img
+                  src={CHEONGRANGI_AWARD_SRC}
+                  alt=""
+                  aria-hidden="true"
+                  className="hidden lg:block pointer-events-none absolute -bottom-6 -left-6 xl:-left-2 h-[28dvh] xl:h-[45dvh] min-h-[200px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
+                />
+                <img
+                  src={CHEONGSUNI_SRC}
+                  alt=""
+                  aria-hidden="true"
+                  className="hidden lg:block pointer-events-none absolute -bottom-6 -right-6 xl:-right-2 h-[28dvh] xl:h-[45dvh] min-h-[200px] max-h-[540px] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
+                  style={{ animationDelay: '1.1s' }}
+                />
+              </>
+            )}
           </section>
         );
       })()}

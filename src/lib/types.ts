@@ -71,6 +71,7 @@ export interface ParticipantRecord {
     pastorStarred?: boolean;  // 관리자/강사님 이색표어 추천 별표 ⭐
     specialAwarded?: boolean; // 강사님 특별상 선정 완료 표시 🏅
     calledOnStage?: boolean;  // 강사님 단상 호명 체크 ✓
+    absentOnStage?: boolean;  // 현장 불참 처리 (차순위 승계) 🏃
   };
 }
 
@@ -107,6 +108,7 @@ export interface RankedMottoEntry {
   pastorStarred: boolean;
   specialAwarded: boolean;
   calledOnStage: boolean;
+  absentOnStage: boolean;
 }
 
 export type BannerStyleId = 'concept-a' | 'concept-b' | 'concept-c';

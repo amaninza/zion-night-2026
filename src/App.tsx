@@ -429,7 +429,7 @@ export function App() {
 
   const handleTogglePastorField = (
     participantId: string,
-    field: 'pastorStarred' | 'specialAwarded' | 'calledOnStage'
+    field: 'pastorStarred' | 'specialAwarded' | 'calledOnStage' | 'absentOnStage'
   ) => {
     setParticipants((prev) =>
       prev.map((p) => {
@@ -443,6 +443,37 @@ export function App() {
         };
       })
     );
+  };
+
+  const handleMarkAbsentOnStage = (participantId: string, absent = true) => {
+    setParticipants((prev) =>
+      prev.map((p) => {
+        if (p.id !== participantId || !p.motto) return p;
+        return {
+          ...p,
+          motto: {
+            ...p.motto,
+            absentOnStage: absent,
+          },
+        };
+      })
+    );
+  };
+
+  const handleClearAllAbsentOnStage = () => {
+    setParticipants((prev) =>
+      prev.map((p) => {
+        if (!p.motto?.absentOnStage) return p;
+        return {
+          ...p,
+          motto: {
+            ...p.motto,
+            absentOnStage: false,
+          },
+        };
+      })
+    );
+    showToast('현장 불참 처리 내역이 모두 원상복구되었습니다.');
   };
 
   const handleResetParticipantRecord = (participantId: string) => {
@@ -579,6 +610,8 @@ export function App() {
               isSampleMode={config.mode === 'SAMPLE'}
               isLiveAutoSchedule={config.phaseMode === 'AUTO'}
               effectivePhase={effectivePhase}
+              onMarkAbsent={(id) => handleMarkAbsentOnStage(id, true)}
+              onClearAllAbsent={handleClearAllAbsentOnStage}
               onExit={() => setScenarioScreen('LAUNCHER')}
             />
           ) : roleView === 'PASTOR' ? (
@@ -587,6 +620,7 @@ export function App() {
               officialAnswer={config.officialMottoAnswer}
               rankedEntries={rankedEntries}
               onToggleCalledOnStage={(id) => handleTogglePastorField(id, 'calledOnStage')}
+              onToggleAbsentOnStage={(id) => handleTogglePastorField(id, 'absentOnStage')}
               onToggleSpecialAward={(id) => handleTogglePastorField(id, 'specialAwarded')}
               onToggleStarred={(id) => handleTogglePastorField(id, 'pastorStarred')}
               onExitRole={() => setRoleView('MEMBER')}
