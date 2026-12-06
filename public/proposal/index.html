@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>신 43년 시온의 밤 행사 기획안 — 16:9 슬라이드 발표 뷰어</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link
+    rel="stylesheet"
+    as="style"
+    crossorigin
+    href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
+  />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background: #020b1c;
+      color: #ffffff;
+      font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100dvh;
+      position: relative;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;
+      background: rgba(3, 17, 44, 0.94);
+      border-bottom: 1px solid rgba(253, 233, 167, 0.22);
+      z-index: 40;
+      flex-wrap: wrap;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+    .app.fs-clean .topbar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      transform: translateY(-105%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .app.fs-clean.peek-hud .topbar {
+      transform: translateY(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .deck-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.07);
+      color: #cbd5e1;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .tab-btn.active {
+      background: linear-gradient(135deg, #fde9a7 0%, #eab949 100%);
+      color: #071633;
+      border-color: #fde9a7;
+      font-weight: 800;
+      box-shadow: 0 4px 14px rgba(234, 185, 73, 0.35);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .ctrl-btn {
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.09);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 12px;
+      border-radius: 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+    }
+    .ctrl-btn:hover { background: rgba(255,255,255,0.18); }
+    .ctrl-btn:disabled { opacity: 0.35; cursor: default; }
+    .ctrl-btn.gold {
+      background: linear-gradient(135deg, #fde9a7 0%, #eab949 100%);
+      color: #071633;
+      border-color: #fde9a7;
+      font-weight: 800;
+    }
+    .ctrl-btn.royal {
+      background: #0a3585;
+      border-color: rgba(253, 233, 167, 0.45);
+      color: #fde9a7;
+    }
+    .counter {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fde9a7;
+      min-width: 64px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+    .stage {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px;
+      overflow: hidden;
+      background: radial-gradient(circle at center, #061c47 0%, #020917 78%);
+    }
+    .app.fs-clean .stage {
+      padding: 0;
+      background: #000000;
+    }
+    .slide-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .slide-img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      aspect-ratio: 16 / 9;
+      object-fit: contain;
+      border-radius: 8px;
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72);
+      transition: opacity 0.14s ease;
+    }
+    .app.fs-clean .slide-img {
+      border-radius: 0;
+      width: 100vw;
+      height: 100dvh;
+      box-shadow: none;
+    }
+    /* Invisible Left/Right Tap Zones for Easy iPad Navigation */
+    .tap-zone {
+      position: absolute;
+      top: 56px;
+      bottom: 0;
+      width: 14%;
+      z-index: 20;
+      cursor: pointer;
+    }
+    .tap-left { left: 0; }
+    .tap-right { right: 0; }
+    .fs-toast {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(2, 12, 32, 0.86);
+      border: 1px solid rgba(253, 233, 167, 0.45);
+      color: #fde9a7;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 7px 16px;
+      border-radius: 999px;
+      z-index: 45;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+    .fs-toast.show { opacity: 1; }
+    .progress-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #38bdf8, #fde9a7);
+      transition: width 0.2s ease;
+      z-index: 30;
+    }
+    /* Slide Grid Drawer */
+    .grid-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 10, 26, 0.94);
+      backdrop-filter: blur(10px);
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      padding: 20px;
+    }
+    .grid-modal.open { display: flex; }
+    .grid-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .grid-list {
+      flex: 1;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+      padding-bottom: 24px;
+    }
+    .thumb-card {
+      background: #07193d;
+      border: 2px solid rgba(255,255,255,0.12);
+      border-radius: 12px;
+      overflow: hidden;
+      cursor: pointer;
+      text-align: left;
+      color: #ffffff;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+    .thumb-card.current {
+      border-color: #fde9a7;
+      box-shadow: 0 0 0 3px rgba(253, 233, 167, 0.28);
+    }
+    .thumb-card img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+    }
+    .thumb-label {
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app">
+    <header class="topbar">
+      <div class="deck-tabs">
+        <button id="tabFinal" type="button" class="tab-btn active">
+          ★ 『하나 된 마음, 함께 날다』 최종안 (13장)
+        </button>
+        <button id="tabCompare" type="button" class="tab-btn">
+          전체 타이틀 5종 비교안 (12장)
+        </button>
+      </div>
+
+      <div class="controls">
+        <button id="btnGrid" type="button" class="ctrl-btn">목차 보기 (G)</button>
+        <button id="btnPrev" type="button" class="ctrl-btn" aria-label="이전 슬라이드">◀ 이전</button>
+        <span id="counter" class="counter">01 / 13</span>
+        <button id="btnNext" type="button" class="ctrl-btn" aria-label="다음 슬라이드">다음 ▶</button>
+        <button id="btnFs" type="button" class="ctrl-btn gold">전체화면 발표 (F)</button>
+        <a href="../" class="ctrl-btn royal">시온의 밤 웹앱 ↗</a>
+      </div>
+    </header>
+
+    <main id="stage" class="stage">
+      <div id="fsToast" class="fs-toast">
+        전체화면 발표 중 · 좌우 스와이프/터치로 이동 · 상단 끝 터치 시 메뉴 표시
+      </div>
+      <div id="tapLeft" class="tap-zone tap-left" title="이전 슬라이드"></div>
+      <div class="slide-frame">
+        <img id="slideImg" class="slide-img" src="./slides/final_01.jpg" alt="발표 슬라이드" />
+      </div>
+      <div id="tapRight" class="tap-zone tap-right" title="다음 슬라이드"></div>
+      <div id="progressBar" class="progress-bar" style="width: 7.7%"></div>
+    </main>
+  </div>
+
+  <div id="gridModal" class="grid-modal" role="dialog" aria-modal="true" aria-label="슬라이드 전체 목차">
+    <div class="grid-header">
+      <strong style="font-size: 16px; color: #fde9a7;">슬라이드 전체 목차 (터치하여 바로 이동)</strong>
+      <button id="btnCloseGrid" type="button" class="ctrl-btn">닫기 ✕</button>
+    </div>
+    <div id="gridList" class="grid-list"></div>
+  </div>
+
+  <script>
+    const DECKS = {
+      final: {
+        count: 13,
+        prefix: 'final',
+        titles: [
+          '01. 표지 — 『하나 된 마음, 함께 날다』',
+          '02. 전체 60분 5단계 감정선 & 마스터 흐름',
+          '03. 신규 디자인 시안 5종 한눈에 비교',
+          '04. 디자인 V1(골든 하트투윙) & V2(거제 오션 브릿지)',
+          '05. 디자인 V3(3D 크리스탈 글래스) & V4(천 개의 풍등)',
+          '06. 디자인 V5(컬러풀 페스티벌) & 기존 오로라 윙',
+          '07. 흐름 끊김 없는 무중단 라이트봉 운영 설계',
+          '08. 60분 초밀도 타임라인 & 스태프 운영 큐시트',
+          '09. 〈신 44년 청사진〉 영상 제작 방식 2안 비교',
+          '10. 영상 시안 A 스토리보드 전반 (실사 촬영 + AI 합성)',
+          '11. 영상 시안 A 스토리보드 후반 (전국 문의 → 총회장님 초청 → 등단)',
+          '12. 영상 시안 B 스토리보드 (100% 풀 AI 시네마틱)',
+          '13. 강사님 편지 · 피날레 대합창 & 회의 확정 안건'
+        ]
+      },
+      compare: {
+        count: 12,
+        prefix: 'compare',
+        titles: [
+          '01. 표지 — 시온의 밤 종합 행사 기획안',
+          '02. 기획 배경 및 핵심 서사 브릿지',
+          '03. ★ 기획자 주력 추천 패키지 요약',
+          '04. 타이틀 5안 & 트렌드 디자인 한눈에 비교',
+          '05. 타이틀 1안 — 『하나 된 마음, 함께 날다』',
+          '06. 타이틀 2안(거제 계승) & 3안(원팀 도약)',
+          '07. 타이틀 4안(별빛 새벽) & 5안(하모니)',
+          '08. 60분 행사 구성 3안 비교',
+          '09. 구성 C안 — 바통 릴레이 60분 타임라인',
+          '10. 총회와 겹치지 않는 특별 영상 3안 비교',
+          '11. 주력 영상 콘티 — AI 신 44년 거제 미래뉴스',
+          '12. 피날레 연출 & 기획 회의 결정 체크리스트'
+        ]
+      }
+    };
+
+    let currentDeck = 'final';
+    let idx = 0;
+    let pseudoFs = false;
+    let toastTimer = 0;
+
+    const app = document.getElementById('app');
+    const slideImg = document.getElementById('slideImg');
+    const counter = document.getElementById('counter');
+    const progressBar = document.getElementById('progressBar');
+    const btnPrev = document.getElementById('btnPrev');
+    const btnNext = document.getElementById('btnNext');
+    const btnFs = document.getElementById('btnFs');
+    const tabFinal = document.getElementById('tabFinal');
+    const tabCompare = document.getElementById('tabCompare');
+    const gridModal = document.getElementById('gridModal');
+    const gridList = document.getElementById('gridList');
+    const fsToast = document.getElementById('fsToast');
+
+    function pad2(n) { return String(n).padStart(2, '0'); }
+
+    function preloadNeighbors() {
+      const deck = DECKS[currentDeck];
+      [idx - 1, idx + 1, idx + 2].forEach((i) => {
+        if (i >= 0 && i < deck.count) {
+          const im = new Image();
+          im.src = `./slides/${deck.prefix}_${pad2(i + 1)}.jpg`;
+        }
+      });
+    }
+
+    function render() {
+      const deck = DECKS[currentDeck];
+      slideImg.src = `./slides/${deck.prefix}_${pad2(idx + 1)}.jpg`;
+      slideImg.alt = deck.titles[idx] || `슬라이드 ${idx + 1}`;
+      counter.textContent = `${pad2(idx + 1)} / ${pad2(deck.count)}`;
+      btnPrev.disabled = idx === 0;
+      btnNext.disabled = idx >= deck.count - 1;
+      progressBar.style.width = `${((idx + 1) / deck.count) * 100}%`;
+      tabFinal.classList.toggle('active', currentDeck === 'final');
+      tabCompare.classList.toggle('active', currentDeck === 'compare');
+      preloadNeighbors();
+    }
+
+    function goNext() {
+      const deck = DECKS[currentDeck];
+      if (idx < deck.count - 1) { idx++; render(); }
+    }
+    function goPrev() {
+      if (idx > 0) { idx--; render(); }
+    }
+    function switchDeck(name) {
+      if (currentDeck === name) return;
+      currentDeck = name;
+      idx = 0;
+      render();
+    }
+
+    function showToast() {
+      clearTimeout(toastTimer);
+      fsToast.classList.add('show');
+      toastTimer = setTimeout(() => fsToast.classList.remove('show'), 2600);
+    }
+
+    function syncFsClass() {
+      const nativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      const active = nativeFs || pseudoFs;
+      app.classList.toggle('fs-clean', active);
+      if (!active) app.classList.remove('peek-hud');
+      btnFs.textContent = active ? '전체화면 종료 (ESC)' : '전체화면 발표 (F)';
+      if (active) showToast();
+    }
+
+    async function toggleFs() {
+      const nativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+      if (nativeFs) {
+        if (document.exitFullscreen) await document.exitFullscreen().catch(() => {});
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+        return;
+      }
+      if (pseudoFs) {
+        pseudoFs = false;
+        syncFsClass();
+        return;
+      }
+      let ok = false;
+      if (app.requestFullscreen) {
+        await app.requestFullscreen().then(() => { ok = true; }).catch(() => {});
+      } else if (app.webkitRequestFullscreen) {
+        try { app.webkitRequestFullscreen(); ok = true; } catch (e) {}
+      }
+      if (!ok && !document.fullscreenElement && !document.webkitFullscreenElement) {
+        pseudoFs = true;
+      }
+      syncFsClass();
+    }
+
+    document.addEventListener('fullscreenchange', syncFsClass);
+    document.addEventListener('webkitfullscreenchange', syncFsClass);
+
+    function openGrid() {
+      const deck = DECKS[currentDeck];
+      gridList.innerHTML = '';
+      for (let i = 0; i < deck.count; i++) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'thumb-card' + (i === idx ? ' current' : '');
+        btn.innerHTML = `<img src="./slides/${deck.prefix}_${pad2(i + 1)}.jpg" loading="lazy" alt="" /><div class="thumb-label">${deck.titles[i]}</div>`;
+        btn.onclick = () => { idx = i; render(); gridModal.classList.remove('open'); };
+        gridList.appendChild(btn);
+      }
+      gridModal.classList.add('open');
+    }
+
+    btnPrev.onclick = goPrev;
+    btnNext.onclick = goNext;
+    btnFs.onclick = toggleFs;
+    tabFinal.onclick = () => switchDeck('final');
+    tabCompare.onclick = () => switchDeck('compare');
+    document.getElementById('btnGrid').onclick = openGrid;
+    document.getElementById('btnCloseGrid').onclick = () => gridModal.classList.remove('open');
+    document.getElementById('tapLeft').onclick = goPrev;
+    document.getElementById('tapRight').onclick = goNext;
+
+    // Touch Swipe + Top Edge HUD Toggle on iPad
+    let touchStart = null;
+    const stage = document.getElementById('stage');
+    stage.addEventListener('touchstart', (e) => {
+      if (e.touches.length === 1) {
+        touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+      } else {
+        touchStart = null;
+      }
+    }, { passive: true });
+
+    stage.addEventListener('touchend', (e) => {
+      if (!touchStart || e.changedTouches.length === 0) return;
+      const dx = e.changedTouches[0].clientX - touchStart.x;
+      const dy = e.changedTouches[0].clientY - touchStart.y;
+      const dt = Date.now() - touchStart.t;
+      const endY = e.changedTouches[0].clientY;
+      touchStart = null;
+
+      if (dt < 700 && Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+        if (dx < 0) goNext(); else goPrev();
+        return;
+      }
+      if (dt < 350 && Math.abs(dx) < 14 && Math.abs(dy) < 14 && endY <= 56 && app.classList.contains('fs-clean')) {
+        app.classList.toggle('peek-hud');
+      }
+    }, { passive: true });
+
+    // Mouse move near top edge in Fullscreen reveals topbar
+    window.addEventListener('mousemove', (e) => {
+      if (!app.classList.contains('fs-clean')) return;
+      if (e.clientY <= 18) app.classList.add('peek-hud');
+      else if (e.clientY > 82) app.classList.remove('peek-hud');
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (gridModal.classList.contains('open')) {
+        if (e.key === 'Escape' || e.code === 'KeyG') gridModal.classList.remove('open');
+        return;
+      }
+      if (e.key === 'Escape' && pseudoFs) { pseudoFs = false; syncFsClass(); return; }
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); goNext(); }
+      else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); goPrev(); }
+      else if (e.code === 'KeyF') { e.preventDefault(); toggleFs(); }
+      else if (e.code === 'KeyG') { e.preventDefault(); openGrid(); }
+      else if (e.code === 'KeyH' && app.classList.contains('fs-clean')) { app.classList.toggle('peek-hud'); }
+    });
+
+    render();
+  </script>
+</body>
+</html>
