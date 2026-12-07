@@ -14,13 +14,19 @@ import {
 } from 'lucide-react';
 import { CHEONGRANGI_AWARD_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
 import { DEPARTMENT_BADGE_STYLES, formatKoreanText } from '../lib/styles';
-import { MOTTO_EMPATHY_TITLE, MOTTO_PROPHET_TITLE } from '../lib/talentScoring';
-import type { RankedMottoEntry } from '../lib/types';
+import {
+  computeTalentAwards,
+  MOTTO_EMPATHY_TITLE,
+  MOTTO_PROPHET_TITLE,
+} from '../lib/talentScoring';
+import type { RankedMottoEntry, TalentState } from '../lib/types';
+import { TalentEvaluationReport } from './TalentEvaluationReport';
 
 interface PastorViewProps {
   yearLabel: string;
   officialAnswer: string;
   rankedEntries: RankedMottoEntry[];
+  talentState: TalentState;
   onToggleCalledOnStage: (participantId: string) => void;
   onToggleAbsentOnStage: (participantId: string) => void;
   onToggleSpecialAward: (participantId: string) => void;
@@ -32,6 +38,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
   yearLabel,
   officialAnswer,
   rankedEntries,
+  talentState,
   onToggleCalledOnStage,
   onToggleAbsentOnStage,
   onToggleSpecialAward,
@@ -42,6 +49,8 @@ export const PastorView: React.FC<PastorViewProps> = ({
   const [empathyFilter, setEmpathyFilter] = useState<'PURE_LIKES' | 'CURATED_FUNNY'>('PURE_LIKES');
   const [largeFont, setLargeFont] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const talentAwards = useMemo(() => computeTalentAwards(talentState), [talentState]);
 
   // Accidental Brush / Swipe Touch Guard (Default ON so scrolling on iPad/phone never triggers accidental clicks!)
   const [touchGuardOn, setTouchGuardOn] = useState(true);
@@ -117,7 +126,6 @@ export const PastorView: React.FC<PastorViewProps> = ({
     let base = [...rankedEntries];
 
     if (empathyFilter === 'PURE_LIKES') {
-      // Strictly ranked by congregation likes DESC (excluding Main Top 3 winners from duplicate prize)
       base = base.filter((e) => !mainTop3Ids.has(e.participantId));
       base.sort(
         (a, b) =>
@@ -161,7 +169,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
               🎤 담임강사님 전용 순위 열람 · 단상 시상 뷰
             </span>
             <span className="inline-flex items-center gap-1 text-xs text-emerald-200 font-bold bg-white/10 px-2.5 py-1 rounded-full">
-              <Lock className="w-3 h-3" /> 일반 성도 휴대폰에는 채점 순위 비공개
+              <Lock className="w-3 h-3" /> 일반 성도 · 심사위원에게는 전체 순위 비공개
             </span>
           </div>
 
@@ -205,7 +213,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
               }`}
             >
               <LogOut className="w-3.5 h-3.5" />
-              {armedActionKey === 'exit-pastor' ? '한 번 더 눌러 나가기' : '나가기'}
+              {armedActionKey === 'exit-pastor' ? '한 번 더 눌러 로그아웃' : '로그아웃'}
             </button>
           </div>
         </div>
@@ -219,7 +227,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
           </h1>
         </div>
 
-        {/* Main 2-Mode Switcher */}
+        {/* Main 2-Mode Switcher for Motto Ceremony */}
         <div className="relative z-20 lg:px-36">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto">
             <button
@@ -263,6 +271,14 @@ export const PastorView: React.FC<PastorViewProps> = ({
         />
       </header>
 
+      {/* Role-Exclusive Talent Show Evaluation Result Activation Panel! */}
+      <TalentEvaluationReport
+        talentState={talentState}
+        talentAwards={talentAwards}
+        viewerRoleLabel="담임강사님"
+        largeFont={largeFont}
+      />
+
       {/* Search Filter */}
       <search className="bg-white rounded-2xl p-3 border border-stone-200 shadow-sm flex items-center gap-2">
         <Search className="w-5 h-5 text-stone-400 ml-1 shrink-0" />
@@ -279,7 +295,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
         />
       </search>
 
-      {/* TAB 1: HIGH SCORE PODIUM LIST (1위 예언자상 -> 2위 -> 3위 정방향 차순위 당김 즉시 반영!) */}
+      {/* TAB 1: HIGH SCORE PODIUM LIST */}
       {activeTab === 'HIGH_SCORE' && (
         <div className="space-y-3.5">
           <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs sm:text-sm font-bold text-amber-950">

@@ -52,7 +52,7 @@ export interface ParticipantRecord {
   message?: {
     text: string;             // <= 50 chars
     editedText?: string;      // admin curated text for banner/board
-    anonymous: boolean;       // true -> show "[부녀회 성도]", false -> "[부녀회 김은혜]"
+    anonymous: boolean;
     theme: StickerThemeId;
     font: StickerFontId;
     rotation: number;         // subtle -3 to +3 deg
@@ -116,7 +116,38 @@ export type BannerStyleId = 'concept-a' | 'concept-b' | 'concept-c';
 export type BannerAspectId = '500x120' | '600x150' | '400x180' | '16x9';
 
 // =============================================================================
-// ZION NIGHT TALENT SHOW (장기자랑 심사위원 평가 & 전원 수상 배정 모델)
+// DUPLICATE LOGIN GUARD & ADMIN IDENTITY VERIFICATION TAKEOVER (기기정보 수집 없음!)
+// =============================================================================
+export type AccountRoleType = 'MEMBER' | 'JUDGE' | 'MC' | 'PASTOR' | 'ADMIN';
+
+export interface ActiveLoginLease {
+  accountKey: string;         // e.g. 'MEMBER:홍길동:1234', 'JUDGE:judge-1', 'ROLE:PASTOR'
+  roleType: AccountRoleType;
+  displayName: string;
+  department?: Department;
+  sessionToken: string;       // 익명 난수 세션 토큰 (IP/기기정보 수집 일체 없음)
+  loggedInAt: string;
+}
+
+export interface LoginTakeoverRequest {
+  id: string;
+  accountKey: string;
+  roleType: AccountRoleType;
+  displayName: string;
+  department?: Department;
+  phoneLast4Masked: string;   // 관리자 본인 대조 확인용
+  requesterToken: string;
+  requestedAt: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+}
+
+export interface LoginSecurityState {
+  activeLeases: Record<string, ActiveLoginLease>;
+  takeoverRequests: LoginTakeoverRequest[];
+}
+
+// =============================================================================
+// ZION NIGHT TALENT SHOW (장기자랑 심사위원 평가 & 최종확정 & 전원 수상 배정 모델)
 // =============================================================================
 export type TalentCategoryId =
   | 'faith'
@@ -154,6 +185,8 @@ export interface JudgeScoreSheet {
   judgeId: string;
   // teamId -> categoryId -> score (15..20, min 15 enforced!)
   teamScores: Record<string, Partial<Record<TalentCategoryId, number>>>;
+  confirmed?: boolean;    // 심사위원 본인이 마지막에 [내 심사 최종 확정] 클릭 시 true (이후 수정 불가!)
+  confirmedAt?: string;
   updatedAt: string;
 }
 
@@ -181,7 +214,9 @@ export interface TalentAwardComputation {
     categoryAvgs: Record<TalentCategoryId, number>;
   }[];
   completedJudgeCount: number;
+  confirmedJudgeCount: number;
   totalJudgeCount: number;
+  isEvaluationFinalized: boolean; // 전원 최종확정 OR 관리자 마감 시 true -> 강사님·사회자 결과 열람 버튼 활성화!
 }
 
 export interface TalentState {
@@ -202,7 +237,6 @@ export interface BroadcastRemoteState {
   awardCutoffCount: number;    // 표어 본상 인원 (1위 예언자상 ~ N위, 기본 3)
   empathyCutoffCount: number;  // 성도 공감 원픽상 인원 (기본 3)
   streamPaused: boolean;
-  // Remote action trigger counter so Control Window can fire animations on Projector Window
   actionSeq: number;
   actionType?: 'RESCUE_ABSENT' | 'RESET_ABSENT' | 'SIMULATE_LANTERN';
   updatedAt: number;
@@ -217,18 +251,31 @@ export interface AppConfig {
   adminPasscode: string;          // default '4344'
   pastorName?: string;
   pastorPasscode: string;         // default '1231'
+  mcName?: string;
+  mcPasscode?: string;            // default '2026'
+  firebaseDbUrl?: string;         // 실시간 클라우드 연동 URL (설정 시 전 성도 스마트폰 실시간 연동!)
 }
 
-export type ActiveRoleView = 'MEMBER' | 'PASTOR' | 'JUDGE' | 'ADMIN' | 'BROADCAST' | 'CONTROL';
+export type ActiveRoleView =
+  | 'MEMBER'
+  | 'PASTOR'
+  | 'MC'
+  | 'JUDGE'
+  | 'ADMIN'
+  | 'BROADCAST'
+  | 'CONTROL'
+  | 'LIVE_BRIEFING';
 
 export type SampleScenarioId =
   | 'HOME_LAUNCHER'
+  | 'SCENARIO_LIVE_BRIEFING'
   | 'SCENARIO_REHEARSAL_SUBAPP'
   | 'SCENARIO_1_BEFORE_OPEN'
   | 'SCENARIO_2_NEW_USER'
   | 'SCENARIO_3_RETURNING_USER'
   | 'SCENARIO_4_CLOSED_2300'
   | 'SCENARIO_5_JUDGE_MOBILE'
+  | 'SCENARIO_MC_STAGE'
   | 'SCENARIO_6_PASTOR_AWARD'
   | 'SCENARIO_7_CONTROL_DESK'
   | 'SCENARIO_8_BROADCAST_PROJECTOR';

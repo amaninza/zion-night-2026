@@ -15,9 +15,12 @@ interface MottoFeedBoardProps {
   currentUserId?: string;
   yearLabel: string;
   phase?: EventPhase;
+  hasMyMotto?: boolean;
   onToggleLike: (targetId: string) => void;
   showGoToMessageCta?: boolean;
+  onGoToWriteMotto?: () => void;
   onGoToWriteMessage?: () => void;
+  onGoToCanvas?: () => void;
 }
 
 function seededHash(str: string, seed: number): number {
@@ -34,9 +37,12 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
   currentUserId,
   yearLabel,
   phase = 'OPEN',
+  hasMyMotto = true,
   onToggleLike,
   showGoToMessageCta,
+  onGoToWriteMotto,
   onGoToWriteMessage,
+  onGoToCanvas,
 }) => {
   // Default to SHUFFLE so late-evening entries receive equal exposure alongside morning entries!
   const [sortBy, setSortBy] = useState<'SHUFFLE' | 'RECENT' | 'POPULAR'>('SHUFFLE');
@@ -65,8 +71,41 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* CTA when browsing & liking mottos BEFORE writing own motto! */}
+      {!isClosed && !hasMyMotto && onGoToWriteMotto && (
+        <div className="bento-card-gold p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 ring-2 ring-[#e5b446]/60">
+          <div>
+            <strong className="text-sm sm:text-base font-extrabold text-[#0b1933] block">
+              작성 전에도 자유롭게 구경하고 공감(❤️)을 누르실 수 있습니다!
+            </strong>
+            <span className="text-xs sm:text-sm text-slate-600 font-medium">
+              준비되셨을 때 내 예상 표어에 도전하거나 한마디 등불을 둘러보세요.
+            </span>
+          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={onGoToWriteMotto}
+              className="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl brand-gold-btn font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>✍️ 나도 예상 표어 쓰기</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            {onGoToCanvas && (
+              <button
+                type="button"
+                onClick={onGoToCanvas}
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-[#eef3fb] hover:bg-[#dfe9f9] text-[#03317b] font-extrabold text-xs sm:text-sm cursor-pointer"
+              >
+                🏮 한마디 등불 보기
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Direct Cross-Navigation CTA Banner when user submitted motto but hasn't written a message yet! */}
-      {!isClosed && showGoToMessageCta && onGoToWriteMessage && (
+      {!isClosed && hasMyMotto && showGoToMessageCta && onGoToWriteMessage && (
         <div className="bento-card-gold p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 ring-2 ring-[#e5b446]/60">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-2xl brand-gold-badge flex items-center justify-center shrink-0">
@@ -74,21 +113,32 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
             </span>
             <div>
               <strong className="text-sm sm:text-base font-extrabold text-[#0b1933] block">
-                예상 표어 제출이 완료되었습니다! 🎉
+                예상 표어 제출이 완료되었습니다! 🎉 (표어만 참여하셔도 정상 응모됩니다)
               </strong>
               <span className="text-xs sm:text-sm text-slate-600 font-medium">
-                아직 <strong>올해의 한마디 등불</strong>을 남기지 않으셨네요! 성전 본당 현수막에 내 한마디도 함께 남겨보세요.
+                원하시면 성전 본당 현수막에 수록될 <strong>올해의 한마디 등불</strong>도 함께 남겨보세요!
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onGoToWriteMessage}
-            className="w-full sm:w-auto px-5 py-3 rounded-2xl brand-royal-btn font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <span>따뜻한 한마디 쓰러 가기</span>
-            <ArrowRight className="w-4 h-4 text-[#fde9a7]" />
-          </button>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={onGoToWriteMessage}
+              className="flex-1 sm:flex-none px-5 py-3 rounded-2xl brand-royal-btn font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <span>따뜻한 한마디 쓰러 가기</span>
+              <ArrowRight className="w-4 h-4 text-[#fde9a7]" />
+            </button>
+            {onGoToCanvas && (
+              <button
+                type="button"
+                onClick={onGoToCanvas}
+                className="px-4 py-3 rounded-2xl bg-[#eef3fb] hover:bg-[#dfe9f9] text-[#03317b] font-extrabold text-xs sm:text-sm cursor-pointer shrink-0"
+              >
+                등불 구경
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -178,8 +228,18 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-        {mottoItems.map((p) => {
+      {mottoItems.length === 0 ? (
+        <div className="bento-card p-10 text-center space-y-2">
+          <p className="font-jua text-xl sm:text-2xl text-[#03317b]">
+            아직 등록된 {yearLabel} 신천지 예상 표어가 없습니다 ✨
+          </p>
+          <p className="text-xs sm:text-sm text-slate-500 font-semibold">
+            첫 번째 예상 표어를 남기시면 이곳과 본당 프로젝터 화면에 실시간으로 올라옵니다!
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {mottoItems.map((p) => {
           const motto = p.motto!;
           const isMine = p.id === currentUserId;
           const badge = DEPARTMENT_BADGE_STYLES[p.department];
@@ -242,7 +302,8 @@ export const MottoFeedBoard: React.FC<MottoFeedBoardProps> = ({
             </article>
           );
         })}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

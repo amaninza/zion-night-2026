@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   Dice5,
   Eye,
   FileCheck2,
+  Hand,
   Heart,
   HelpCircle,
   Lock,
@@ -27,6 +28,11 @@ import {
 } from '../lib/mascots';
 import { hasYearPrefix, makeParticipantId, normalizeName, stripYearPrefix } from '../lib/scoring';
 import {
+  findConflictingLease,
+  makeAccountKey,
+  ROLE_LABEL_KO,
+} from '../lib/sessionGuard';
+import {
   DEPARTMENT_BADGE_STYLES,
   formatAuthorSignature,
   formatKoreanText,
@@ -41,9 +47,11 @@ import {
 import { MOTTO_EMPATHY_TITLE, MOTTO_PROPHET_TITLE } from '../lib/talentScoring';
 import {
   DEPARTMENTS,
+  type AccountRoleType,
   type Department,
   type EventPhase,
   type JudgeAccount,
+  type LoginSecurityState,
   type ParticipantRecord,
   type StickerFontId,
   type StickerThemeId,
@@ -53,6 +61,16 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { MottoFeedBoard } from './MottoFeedBoard';
 import { StickerCloudCanvas } from './StickerCloudCanvas';
 
+interface PendingLoginTarget {
+  accountKey: string;
+  roleType: AccountRoleType;
+  displayName: string;
+  department?: Department;
+  phoneLast4: string;
+  judge?: JudgeAccount;
+  memberRecord?: ParticipantRecord;
+}
+
 interface MemberPortalProps {
   phase: EventPhase;
   yearLabel: string;
@@ -61,6 +79,23 @@ interface MemberPortalProps {
   currentUser: ParticipantRecord | null;
   deviceLockedUserId: string | null;
   isSampleMode: boolean;
+  mySessionToken: string;
+  securityState: LoginSecurityState;
+  revokedNotice?: string | null;
+  onDismissRevokedNotice?: () => void;
+  onAcquireAccountLease: (params: {
+    accountKey: string;
+    roleType: AccountRoleType;
+    displayName: string;
+    department?: Department;
+  }) => void;
+  onRequestLoginTakeover: (params: {
+    accountKey: string;
+    roleType: AccountRoleType;
+    displayName: string;
+    department?: Department;
+    phoneLast4Masked: string;
+  }) => void;
   loginPrefill?: { department: Department; name: string; phoneLast4: string } | null;
   onLoginSuccess: (record: ParticipantRecord) => void;
   onLogout: () => void;
@@ -88,12 +123,14 @@ interface MemberPortalProps {
     phoneLast4: string;
     reason: string;
   }) => void;
-  onEnterRoleByShortcut: (role: 'ADMIN' | 'PASTOR' | 'CONTROL') => void;
+  onEnterRoleByShortcut: (role: 'ADMIN' | 'PASTOR' | 'MC' | 'CONTROL') => void;
   onEnterJudge: (judge: JudgeAccount) => void;
   adminName?: string;
   adminPasscode: string;
   pastorName?: string;
   pastorPasscode: string;
+  mcName?: string;
+  mcPasscode?: string;
 }
 
 type OpenSubView = 'HUB' | 'WRITE_MESSAGE' | 'CANVAS' | 'WRITE_MOTTO' | 'MOTTO_FEED';
@@ -107,6 +144,12 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   currentUser,
   deviceLockedUserId,
   isSampleMode,
+  mySessionToken,
+  securityState,
+  revokedNotice,
+  onDismissRevokedNotice,
+  onAcquireAccountLease,
+  onRequestLoginTakeover,
   loginPrefill,
   onLoginSuccess,
   onLogout,
@@ -120,6 +163,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   adminPasscode,
   pastorName = '강사님',
   pastorPasscode,
+  mcName = '사회자',
+  mcPasscode = '2026',
 }) => {
   const [dept, setDept] = useState<Department>(loginPrefill?.department ?? '장년회');
   const [nameInput, setNameInput] = useState(loginPrefill?.name ?? '');
@@ -129,9 +174,12 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [blockedReason, setBlockedReason] = useState<
     'NOT_REGISTERED_BEFORE_DEADLINE' | 'DEVICE_LOCKED' | null
   >(null);
+  const [pendingConflictTarget, setPendingConflictTarget] = useState<PendingLoginTarget | null>(
+    null
+  );
   const [disputeSent, setDisputeSent] = useState(false);
 
-  React.useEffect(() => {
+  useEffect(() => {
     if (loginPrefill) {
       setDept(loginPrefill.department);
       setNameInput(loginPrefill.name);
@@ -139,13 +187,42 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       setAgreedNotice(true);
       setLoginError(null);
       setBlockedReason(null);
+      setPendingConflictTarget(null);
     }
   }, [loginPrefill]);
+
+  // Auto-enter as soon as Admin approves our pending duplicate-login takeover request!
+  useEffect(() => {
+    if (!pendingConflictTarget) return;
+    const lease = securityState.activeLeases[pendingConflictTarget.accountKey];
+    if (lease && lease.sessionToken === mySessionToken) {
+      const target = pendingConflictTarget;
+      setPendingConflictTarget(null);
+      if (target.roleType === 'ADMIN') {
+        onEnterRoleByShortcut('CONTROL');
+      } else if (target.roleType === 'PASTOR') {
+        onEnterRoleByShortcut('PASTOR');
+      } else if (target.roleType === 'MC') {
+        onEnterRoleByShortcut('MC');
+      } else if (target.roleType === 'JUDGE' && target.judge) {
+        onEnterJudge(target.judge);
+      } else if (target.roleType === 'MEMBER' && target.memberRecord) {
+        onLoginSuccess(target.memberRecord);
+      }
+    }
+  }, [
+    pendingConflictTarget,
+    securityState.activeLeases,
+    mySessionToken,
+    onEnterRoleByShortcut,
+    onEnterJudge,
+    onLoginSuccess,
+  ]);
 
   const [openView, setOpenView] = useState<OpenSubView>('HUB');
   const [closedTab, setClosedTab] = useState<ClosedTab>('MOTTO_FEED');
 
-  React.useEffect(() => {
+  useEffect(() => {
     setOpenView('HUB');
     setMsgText('');
     setMottoText('');
@@ -157,7 +234,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
     setDisputeSent(false);
   }, [currentUser?.id]);
 
-  React.useEffect(() => {
+  useEffect(() => {
     setLoginError(null);
     setBlockedReason(null);
     if (phase === 'CLOSED_WAITING' || phase === 'ANNOUNCED') {
@@ -198,7 +275,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   );
   const isDeadlineClosed = phase === 'CLOSED_WAITING' || phase === 'ANNOUNCED';
 
-  // Dedicated Timer / Closed Status Badge rendered consistently in the clock position
   const renderDeadlineStatusBadge = (variant: 'dark' | 'light') => {
     if (isDeadlineClosed) {
       return (
@@ -265,7 +341,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <strong className="text-white font-extrabold">🔮{'\u00A0'}{MOTTO_PROPHET_TITLE}</strong>에 도전하세요!
           </p>
 
-          {/* Enlarged, bold, easy-to-read center info card */}
           <div className="relative z-20 mt-7 max-w-lg mx-auto bg-[#011536]/68 backdrop-blur-md rounded-3xl p-5 sm:p-6 text-left space-y-3.5 border border-[#fde9a7]/30 shadow-xl">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 pb-3 border-b border-white/12">
               <span className="text-sm sm:text-base text-blue-200 font-bold">⏰ 참여 시간</span>
@@ -290,7 +365,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
           </div>
 
-          {/* Bottom Countdown Timer replacing Current Clock! */}
           <div className="relative z-20 mt-7 sm:mt-11 px-2 sm:px-20 flex flex-col items-center gap-2.5">
             <p className="font-jua text-[clamp(1.2rem,0.85rem+2vw,2.25rem)] text-gold-gradient whitespace-nowrap drop-shadow-[0_4px_14px_rgba(0,0,0,0.55)]">
               06시 정각에 선택창이 자동으로 열립니다!{'\u00A0'}✨
@@ -309,7 +383,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
           </div>
 
-          {/* Left & Right Large Cropped 2D Mascots */}
           <img
             src={CHEONGRANGI_SRC}
             alt="청랑이"
@@ -328,46 +401,108 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // ENTRY GATE (06:00 정각 즉시 오픈되는 선택창 + 실시간 참여 인원 배너 + 23:00 디스카운터)
+  // ENTRY GATE (06:00 정각 오픈 선택창 + 전 계정 중복 로그인 차단 및 관리자 승인 요청!)
   // ---------------------------------------------------------------------------
   if (!currentUser) {
+    const attemptGuardedLogin = (target: PendingLoginTarget) => {
+      const conflict = findConflictingLease(securityState, target.accountKey, mySessionToken);
+      if (conflict) {
+        setPendingConflictTarget(target);
+        return;
+      }
+
+      setPendingConflictTarget(null);
+      onAcquireAccountLease({
+        accountKey: target.accountKey,
+        roleType: target.roleType,
+        displayName: target.displayName,
+        department: target.department,
+      });
+
+      if (target.roleType === 'ADMIN') {
+        onEnterRoleByShortcut('CONTROL');
+      } else if (target.roleType === 'PASTOR') {
+        onEnterRoleByShortcut('PASTOR');
+      } else if (target.roleType === 'MC') {
+        onEnterRoleByShortcut('MC');
+      } else if (target.roleType === 'JUDGE' && target.judge) {
+        onEnterJudge(target.judge);
+      } else if (target.roleType === 'MEMBER' && target.memberRecord) {
+        onLoginSuccess(target.memberRecord);
+      }
+    };
+
     const handleEntrySubmit = (e: React.FormEvent) => {
       e.preventDefault();
       setLoginError(null);
       setBlockedReason(null);
+      setPendingConflictTarget(null);
+      onDismissRevokedNotice?.();
 
       const cleanName = normalizeName(nameInput);
       const cleanLast4 = last4Input.trim();
       const targetAdminName = normalizeName(adminName || '관리자');
       const targetPastorName = normalizeName(pastorName || '강사님');
+      const targetMcName = normalizeName(mcName || '사회자');
 
-      // 1) Admin / Broadcast Control Desk Shortcut
+      // 1) Admin / Broadcast Control Desk Account
       if (
         (cleanName === '관리자' || (targetAdminName.length >= 2 && cleanName === targetAdminName)) &&
         (cleanLast4 === adminPasscode || cleanLast4 === '0000')
       ) {
-        onEnterRoleByShortcut('CONTROL');
+        attemptGuardedLogin({
+          accountKey: makeAccountKey('ADMIN', 'MASTER'),
+          roleType: 'ADMIN',
+          displayName: cleanName,
+          phoneLast4: cleanLast4,
+        });
         return;
       }
 
-      // 2) Pastor Exclusive Ranking View Shortcut
+      // 2) Pastor Exclusive Account
       if (
         (cleanName === '강사님' || (targetPastorName.length >= 2 && cleanName === targetPastorName)) &&
         cleanLast4 === pastorPasscode
       ) {
-        onEnterRoleByShortcut('PASTOR');
+        attemptGuardedLogin({
+          accountKey: makeAccountKey('PASTOR', 'MASTER'),
+          roleType: 'PASTOR',
+          displayName: cleanName,
+          phoneLast4: cleanLast4,
+        });
         return;
       }
 
-      // 3) Talent Show Judge Account Login (심사위원 성함 + 번호 4자리 분리 화면 진입!)
+      // 3) MC ('사회자') Exclusive Account
+      if (
+        (cleanName === '사회자' || (targetMcName.length >= 2 && cleanName === targetMcName)) &&
+        cleanLast4 === (mcPasscode || '2026')
+      ) {
+        attemptGuardedLogin({
+          accountKey: makeAccountKey('MC', 'MASTER'),
+          roleType: 'MC',
+          displayName: cleanName,
+          phoneLast4: cleanLast4,
+        });
+        return;
+      }
+
+      // 4) Talent Show Judge Account
       const matchedJudge = judges.find(
         (j) => normalizeName(j.name) === cleanName && j.phoneLast4.trim() === cleanLast4
       );
       if (matchedJudge) {
-        onEnterJudge(matchedJudge);
+        attemptGuardedLogin({
+          accountKey: makeAccountKey('JUDGE', matchedJudge.id),
+          roleType: 'JUDGE',
+          displayName: matchedJudge.name,
+          phoneLast4: cleanLast4,
+          judge: matchedJudge,
+        });
         return;
       }
 
+      // 5) Regular Congregation Member Account
       if (cleanName.length < 2) {
         setLoginError('성함을 두 글자 이상 정확히 입력해 주세요. (예: 홍길동, 홍길동A)');
         return;
@@ -386,12 +521,26 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           setBlockedReason('NOT_REGISTERED_BEFORE_DEADLINE');
           return;
         }
-        onLoginSuccess(existing);
+        attemptGuardedLogin({
+          accountKey: makeAccountKey('MEMBER', pid),
+          roleType: 'MEMBER',
+          displayName: existing.name,
+          department: existing.department,
+          phoneLast4: cleanLast4,
+          memberRecord: existing,
+        });
         return;
       }
 
       if (existing) {
-        onLoginSuccess(existing);
+        attemptGuardedLogin({
+          accountKey: makeAccountKey('MEMBER', pid),
+          roleType: 'MEMBER',
+          displayName: existing.name,
+          department: existing.department,
+          phoneLast4: cleanLast4,
+          memberRecord: existing,
+        });
         return;
       }
 
@@ -415,12 +564,27 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         phoneLast4: cleanLast4,
         createdAt: new Date().toISOString(),
       };
-      onLoginSuccess(freshRecord);
+      attemptGuardedLogin({
+        accountKey: makeAccountKey('MEMBER', pid),
+        roleType: 'MEMBER',
+        displayName: freshRecord.name,
+        department: freshRecord.department,
+        phoneLast4: cleanLast4,
+        memberRecord: freshRecord,
+      });
     };
+
+    const myPendingTakeover = pendingConflictTarget
+      ? securityState.takeoverRequests.find(
+          (r) =>
+            r.accountKey === pendingConflictTarget.accountKey &&
+            r.requesterToken === mySessionToken &&
+            (r.status === 'PENDING' || r.status === 'REJECTED')
+        )
+      : undefined;
 
     return (
       <div className="max-w-xl mx-auto py-4 sm:py-7 px-4 space-y-4">
-        {/* Trendy Left/Right Bleed Mascot Hero Banner */}
         <section
           aria-label="시온의 밤 환영 배너"
           className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-6 pb-30 sm:pb-34 px-6 text-center"
@@ -440,12 +604,10 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <br className="sm:hidden" /> {yearLabel} 신천지 표어 <strong>🔮{'\u00A0'}{MOTTO_PROPHET_TITLE}</strong>에 도전하세요
           </p>
 
-          {/* Dedicated Discount Timer / Closed Notice Slot */}
           <div className="relative z-20 mt-4 flex justify-center">
             {renderDeadlineStatusBadge('dark')}
           </div>
 
-          {/* Left & Right Cropped Upper-Body 2D Mascots */}
           <img
             src={CHEONGRANGI_SRC}
             alt="청랑이"
@@ -459,6 +621,68 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             className="pointer-events-none select-none absolute -bottom-3 -right-4 h-26 sm:h-32 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
           />
         </section>
+
+        {/* Notice when this session was kicked out by Admin identity verification approval */}
+        {revokedNotice && (
+          <div
+            role="alert"
+            className="bg-rose-50 border-2 border-rose-300 rounded-3xl p-5 text-rose-950 space-y-1.5 shadow-md"
+          >
+            <div className="flex items-center gap-2 font-black text-base text-rose-800">
+              <ShieldAlert className="w-5 h-5 shrink-0" />
+              관리자 본인 확인 승인에 따라 로그인이 차단되었습니다
+            </div>
+            <p className="text-xs sm:text-sm leading-relaxed text-rose-900 font-semibold">
+              {revokedNotice}
+            </p>
+          </div>
+        )}
+
+        {/* Duplicate Active Login Guard + Admin Verification Request Card */}
+        {pendingConflictTarget && (
+          <div
+            role="alert"
+            className="bg-amber-50 border-2 border-amber-400 rounded-3xl p-5 text-amber-950 space-y-3 shadow-md"
+          >
+            <div className="flex items-center gap-2 font-black text-base text-amber-900">
+              <Lock className="w-5 h-5 shrink-0 text-amber-700" />
+              이미 로그인되어 있는 {ROLE_LABEL_KO[pendingConflictTarget.roleType]} 계정입니다
+            </div>
+            <p className="text-xs sm:text-sm leading-relaxed text-amber-900/90 font-semibold">
+              입력하신 <strong>[{pendingConflictTarget.displayName}]</strong> 계정으로 현재 다른 곳에서 로그인되어 있습니다. 본인이 맞으시다면 아래 버튼을 눌러 <strong>관리자에게 본인 확인 승인</strong>을 요청해 주세요. 관리자가 승인하는 즉시 기존 로그인은 자동 차단되고 본 화면으로 입장됩니다. (기기 정보는 일절 수집하지 않습니다)
+            </p>
+
+            {myPendingTakeover?.status === 'PENDING' ? (
+              <div className="p-3.5 rounded-2xl bg-white border border-amber-300 flex items-center gap-2.5 text-xs sm:text-sm font-black text-[#03317b]">
+                <Clock className="w-4 h-4 animate-spin shrink-0 text-amber-600" />
+                <span>
+                  관리자에게 본인 확인 요청이 전송되었습니다! 방송실·관리자가 [승인]을 누르면 자동으로 바로 입장됩니다.
+                </span>
+              </div>
+            ) : myPendingTakeover?.status === 'REJECTED' ? (
+              <div className="p-3.5 rounded-2xl bg-rose-100 border border-rose-300 text-xs sm:text-sm font-black text-rose-900">
+                관리자 확인 결과 접속 전환 요청이 반려되었습니다. 방송실 또는 안내석에 문의해 주세요.
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() =>
+                  onRequestLoginTakeover({
+                    accountKey: pendingConflictTarget.accountKey,
+                    roleType: pendingConflictTarget.roleType,
+                    displayName: pendingConflictTarget.displayName,
+                    department: pendingConflictTarget.department,
+                    phoneLast4Masked: `**${pendingConflictTarget.phoneLast4.slice(-2)}`,
+                  })
+                }
+                className="w-full py-3.5 px-4 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+              >
+                <Hand className="w-4 h-4" />
+                관리자에게 본인 확인 및 기존 로그인 차단 요청하기
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Blocked Alerts */}
         {blockedReason === 'NOT_REGISTERED_BEFORE_DEADLINE' && (
@@ -489,7 +713,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </p>
             {isSampleMode && (
               <p className="text-xs font-bold text-[#03317b] bg-white rounded-xl px-3 py-2 mt-2 border border-[#03317b]/15">
-                💡 상단 시연 바의 &lsquo;샘플 입력 리셋&rsquo; 버튼을 누르면 기기 잠금이 즉시 해제됩니다.
+                💡 상단 시연 바의 &lsquo;샘플 리셋&rsquo; 버튼을 누르면 잠금이 즉시 해제됩니다.
               </p>
             )}
           </div>
@@ -508,7 +732,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             <span className="text-[11px] font-bold text-slate-400">번호 외부 비공개</span>
           </div>
 
-          {/* One-Tap 8-Department Tactile Chip Grid */}
           <fieldset className="space-y-2">
             <legend className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">
               소속 회 선택
@@ -537,7 +760,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
           </fieldset>
 
-          {/* Live Participating Member Counter right below the selection area! */}
           <div className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-[#eef4ff] border border-[#03317b]/15 text-[#03317b]">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" aria-hidden="true" />
             <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -546,7 +768,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </span>
           </div>
 
-          {/* Soft Toss-Style Inputs */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label htmlFor="member-name" className="block text-xs font-extrabold text-slate-500 mb-1.5">
@@ -562,6 +783,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 onChange={(e) => {
                   setNameInput(e.target.value);
                   if (loginError) setLoginError(null);
+                  if (pendingConflictTarget) setPendingConflictTarget(null);
                 }}
                 placeholder="홍길동 / 홍길동A"
                 autoComplete="name"
@@ -590,6 +812,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
                   setLast4Input(digits);
                   if (loginError) setLoginError(null);
+                  if (pendingConflictTarget) setPendingConflictTarget(null);
                 }}
                 placeholder="1234"
                 autoCorrect="off"
@@ -601,15 +824,14 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
           </div>
 
-          {/* Expandable Detailed Rules + Single Clean Agreement Toggle */}
           <details className="group bg-[#f7f9fd] rounded-2xl border border-slate-200/70 px-4 py-3 text-xs text-slate-600">
             <summary className="font-bold text-slate-700 cursor-pointer flex items-center justify-between list-none">
               <span>📌 참여 및 현장 시상 유의사항 자세히 보기</span>
               <ChevronDown className="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" />
             </summary>
             <ul className="mt-2.5 pt-2.5 border-t border-slate-200/70 space-y-1.5 leading-relaxed list-disc pl-4">
-              <li>소속 회가 달라도 <strong>성함 + 전화번호 뒷자리</strong>가 같으면 동일인(중복)으로 처리됩니다.</li>
-              <li>아침 06:00부터 밤 23:00까지 언제든 접속하여 다른 성도님들의 한마디와 예상 표어를 둘러보며 공감을 누르실 수 있습니다.</li>
+              <li>한마디 등불과 예상 표어 중 <strong>원하시는 1개만 작성하셔도</strong> 되고, <strong>작성 전 먼저 구경·공감만</strong> 하셔도 됩니다.</li>
+              <li>동일 계정으로 이미 로그인된 상태에서 타인이 중복 접속을 시도할 경우 차단되며, 본인 확인 시 관리자 승인으로 기존 접속을 차단할 수 있습니다.</li>
               <li>표어 채점 순위(🔮 {MOTTO_PROPHET_TITLE})는 현장 기대감을 위해 송구영신예배 본당 스크린에서만 최초 공개됩니다.</li>
               <li className="text-rose-700 font-bold">
                 표어 시상은 송구영신예배 현장에 계신 본인만 수상 가능합니다. (불참 시 차순위 성도님께 자동 승계)
@@ -696,7 +918,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
   // ---------------------------------------------------------------------------
   // POST-DEADLINE VIEW (12/31 23:00 이후) — CONGREGATION SECRECY ENFORCED!
-  // Score ranking leaderboard is NEVER shown to regular congregation members!
   // ---------------------------------------------------------------------------
   if (phase === 'CLOSED_WAITING' || phase === 'ANNOUNCED') {
     return (
@@ -724,12 +945,11 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#03317b] px-3 py-1.5 rounded-xl bg-slate-100 cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
-              다른 이름 조회
+              로그아웃
             </button>
           </div>
         </div>
 
-        {/* Suspense Stage Reveal Notice Banner */}
         <div className="brand-royal-hero rounded-2xl p-4 sm:px-6 text-white flex flex-wrap items-center justify-between gap-3">
           <div className="space-y-0.5">
             <span className="inline-block px-2.5 py-0.5 rounded-full brand-gold-badge text-[11px] font-extrabold">
@@ -742,7 +962,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           </div>
         </div>
 
-        {/* Modern Pill Segmented Control (NO RankingBoard!) */}
         <nav
           aria-label="마감 후 둘러보기 메뉴"
           className="grid grid-cols-3 gap-1.5 bg-[#e5ecf8] p-1.5 rounded-2xl"
@@ -791,12 +1010,17 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             currentUserId={liveRecord.id}
             yearLabel={yearLabel}
             phase={phase}
+            hasMyMotto={hasMotto}
             onToggleLike={onToggleLikeMotto}
           />
         )}
 
         {closedTab === 'CANVAS' && (
-          <StickerCloudCanvas participants={participants} currentUserId={liveRecord.id} />
+          <StickerCloudCanvas
+            participants={participants}
+            currentUserId={liveRecord.id}
+            hasMyMessage={hasMessage}
+          />
         )}
 
         {closedTab === 'MY_SUMMARY' && (
@@ -881,7 +1105,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // OPEN PHASE (06:00 ~ 23:00): TRENDY CHARACTER-INTEGRATED BENTO HUB & COMPOSERS
+  // OPEN PHASE (06:00 ~ 23:00): ALL 5 USER PATHS SEAMLESSLY SUPPORTED!
   // ---------------------------------------------------------------------------
   const previewStickerTheme = STICKER_THEMES[activeStickerTheme];
   const previewStickerFont = STICKER_FONTS[activeStickerFont];
@@ -899,7 +1123,11 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           <strong className="text-[#0b1933] font-extrabold text-base">{liveRecord.name}님</strong>
           {(hasMessage || hasMotto) && (
             <span className="text-xs font-extrabold brand-gold-badge px-2.5 py-0.5 rounded-full">
-              {hasMessage && hasMotto ? '모든 미션 완료' : '1개 제출 완료'}
+              {hasMessage && hasMotto
+                ? '한마디 · 표어 모두 완료'
+                : hasMessage
+                ? '한마디 완료 (표어는 자유 선택)'
+                : '표어 완료 (한마디는 자유 선택)'}
             </span>
           )}
           <span className="text-xs font-bold text-slate-500 hidden sm:inline">
@@ -924,7 +1152,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#03317b] px-3 py-1.5 rounded-xl bg-slate-100 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
-            나가기
+            로그아웃
           </button>
         </div>
       </div>
@@ -935,8 +1163,12 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="w-5 h-5 text-[#03317b] shrink-0" />
             <span className="text-xs sm:text-sm text-slate-700 font-medium">
-              <strong className="font-extrabold text-[#0b1933]">제출이 완료된 기록입니다.</strong>{' '}
-              하루 종일 언제든 접속해 성도님들의 한마디 등불과 예상 표어를 둘러보실 수 있습니다.
+              <strong className="font-extrabold text-[#0b1933]">
+                {hasMessage && hasMotto
+                  ? '두 가지 모두 참여 완료되었습니다!'
+                  : '1개 항목 참여가 정상 등록되었습니다! (1개만 참여하셔도 됩니다)'}
+              </strong>{' '}
+              온종일 언제든 다른 성도님들의 한마디 등불과 예상 표어를 둘러보고 공감(❤️)을 누르실 수 있습니다.
             </span>
           </div>
 
@@ -964,11 +1196,11 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         </div>
       )}
 
-      {/* SUBVIEW 1: HUB — Peeking Cheongsuni Card + Corner-Bleed Trophy Cheongrangi Card */}
+      {/* SUBVIEW 1: HUB */}
       {openView === 'HUB' && (
         <div className="space-y-5 pt-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Card 1: Peeking Cheongsuni resting her paws right over the top border! */}
+            {/* Card 1: Warm Message Lantern */}
             <section className="bento-card-gold p-6 sm:p-7 relative flex flex-col justify-between space-y-5">
               <img
                 src={CHEONGSUNI_PEEK_SRC}
@@ -980,7 +1212,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-1 rounded-lg bg-[#fef4d1] text-[#7c5308] font-extrabold text-xs">
-                    STEP 01 · 본당 현수막
+                    자유 참여 01 · 본당 현수막
                   </span>
                   {hasMessage && (
                     <span className="text-xs font-extrabold text-[#03317b] bg-[#eef3fb] px-2.5 py-1 rounded-lg">
@@ -1048,7 +1280,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                       className="w-full py-2.5 px-4 rounded-xl bg-[#f3f6fb] hover:bg-[#e5ecf9] text-xs sm:text-sm font-extrabold text-[#03317b] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Eye className="w-4 h-4" />
-                      성도님들 한마디 등불 먼저 둘러보기
+                      작성 전 성도님들 한마디 등불 먼저 구경하기
                     </button>
                   </>
                 ) : (
@@ -1063,7 +1295,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </div>
             </section>
 
-            {/* Card 2: Dark Royal Editorial Card with Large Cropped Trophy Cheongrangi in Bottom-Right! */}
+            {/* Card 2: Motto Prediction & Empathy */}
             <section className="brand-royal-hero rounded-[1.75rem] p-6 sm:p-7 relative overflow-hidden text-white flex flex-col justify-between space-y-5">
               <img
                 src={CHEONGRANGI_AWARD_SRC}
@@ -1075,7 +1307,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               <div className="space-y-3 relative z-20 pr-24 sm:pr-30">
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-1 rounded-lg brand-gold-badge font-extrabold text-xs">
-                    STEP 02 · 🔮 {MOTTO_PROPHET_TITLE} 도전
+                    자유 참여 02 · 🔮 {MOTTO_PROPHET_TITLE} 도전
                   </span>
                   {hasMotto && (
                     <span className="text-xs font-extrabold text-[#fde9a7] bg-white/15 px-2.5 py-1 rounded-lg">
@@ -1119,7 +1351,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                       className="w-full py-2.5 px-4 rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-xs sm:text-sm font-extrabold text-[#fde9a7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Heart className="w-3.5 h-3.5" />
-                      예상 표어 둘러보고 공감하기
+                      작성 전 예상 표어 구경 & 공감 누르기
                     </button>
                   </>
                 ) : (
@@ -1137,7 +1369,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         </div>
       )}
 
-      {/* SUBVIEW 2: WRITE MESSAGE with Peeking Cheongsuni */}
+      {/* SUBVIEW 2: WRITE MESSAGE */}
       {openView === 'WRITE_MESSAGE' && !hasMessage && (
         <div className="max-w-2xl mx-auto pt-10">
           <form
@@ -1189,7 +1421,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               />
             </div>
 
-            {/* Live Starry Lantern Card Preview */}
             <div className="zion-night-canvas rounded-3xl p-5 border border-[#e5b446]/50 space-y-3.5">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <span className="text-xs font-extrabold text-[#fde9a7]">
@@ -1272,13 +1503,12 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         </div>
       )}
 
-      {/* SUBVIEW 3: WRITE MOTTO with Trophy Cheongrangi Banner */}
+      {/* SUBVIEW 3: WRITE MOTTO */}
       {openView === 'WRITE_MOTTO' && !hasMotto && (
         <form
           onSubmit={handleTrySubmitMotto}
           className="max-w-2xl mx-auto bento-card overflow-hidden space-y-0"
         >
-          {/* Top Royal Header with Cropped 2D Trophy Cheongrangi */}
           <div className="brand-royal-hero p-6 sm:p-7 relative overflow-hidden text-white border-0">
             <div className="relative z-20 pr-24 sm:pr-32 space-y-1.5">
               <span className="inline-block px-3 py-0.5 rounded-full brand-gold-badge text-[11px] font-extrabold">
@@ -1300,7 +1530,6 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           </div>
 
           <div className="p-6 sm:p-7 space-y-5">
-            {/* Clean Bento 4-Metric Scoring Breakdown */}
             <div className="bg-[#f4f7fc] rounded-2xl p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-extrabold text-[#03317b] flex items-center gap-1">
@@ -1396,27 +1625,33 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         </form>
       )}
 
-      {/* SUBVIEW 4: STICKER CLOUD CANVAS */}
+      {/* SUBVIEW 4: STICKER CLOUD CANVAS (Supports all 5 navigation paths!) */}
       {openView === 'CANVAS' && (
         <StickerCloudCanvas
           participants={participants}
           currentUserId={liveRecord.id}
+          hasMyMessage={hasMessage}
           showGoToMottoCta={!hasMotto}
           yearLabel={yearLabel}
+          onGoToWriteMessage={() => setOpenView('WRITE_MESSAGE')}
           onGoToWriteMotto={() => setOpenView('WRITE_MOTTO')}
+          onGoToMottoFeed={() => setOpenView('MOTTO_FEED')}
         />
       )}
 
-      {/* SUBVIEW 5: MOTTO PREVIEW FEED */}
+      {/* SUBVIEW 5: MOTTO PREVIEW FEED (Supports all 5 navigation paths!) */}
       {openView === 'MOTTO_FEED' && (
         <MottoFeedBoard
           participants={participants}
           currentUserId={liveRecord.id}
           yearLabel={yearLabel}
           phase={phase}
+          hasMyMotto={hasMotto}
           onToggleLike={onToggleLikeMotto}
           showGoToMessageCta={!hasMessage}
+          onGoToWriteMotto={() => setOpenView('WRITE_MOTTO')}
           onGoToWriteMessage={() => setOpenView('WRITE_MESSAGE')}
+          onGoToCanvas={() => setOpenView('CANVAS')}
         />
       )}
 

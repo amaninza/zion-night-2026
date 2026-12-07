@@ -86,11 +86,14 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [draftAnswer, setDraftAnswer] = useState(config.officialMottoAnswer);
   const [announceSavedMsg, setAnnounceSavedMsg] = useState<string | null>(null);
 
-  // Pastor & Admin Custom Account State (성함 + 번호 뒷자리 4자리)
+  // Pastor, MC & Admin Custom Account State (성함 + 번호 뒷자리 4자리)
   const [draftPastorName, setDraftPastorName] = useState(config.pastorName || '강사님');
   const [draftPastorCode, setDraftPastorCode] = useState(config.pastorPasscode || '1231');
+  const [draftMcName, setDraftMcName] = useState(config.mcName || '사회자');
+  const [draftMcCode, setDraftMcCode] = useState(config.mcPasscode || '2026');
   const [draftAdminName, setDraftAdminName] = useState(config.adminName || '관리자');
   const [draftAdminCode, setDraftAdminCode] = useState(config.adminPasscode || '4344');
+  const [draftFirebaseUrl, setDraftFirebaseUrl] = useState(config.firebaseDbUrl || '');
   const [accountSavedMsg, setAccountSavedMsg] = useState<string | null>(null);
 
   React.useEffect(() => {
@@ -235,11 +238,11 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </div>
       </section>
 
-      {/* Pastor & Admin Custom Account Bar (강사님 성함 + 번호 4자리 설정) */}
+      {/* Pastor, MC & Admin Custom Account Bar + Cloud Sync URL */}
       <section className="bg-white rounded-2xl p-4 border border-[#03317b]/20 shadow-xs space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="font-extrabold text-sm text-[#021c47]">
-            🔑 담임강사님 · 관리자 전용 접속 계정 설정 (성도 로그인창에서 성함 + 번호 4자리로 바로 입장)
+            🔑 담임강사님 · 사회자 · 관리자 전용 접속 계정 설정 (첫 로그인창에서 성함 + 번호 4자리로 바로 입장)
           </span>
           {accountSavedMsg && (
             <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full">
@@ -248,8 +251,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
           )}
         </div>
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-          <div className="md:col-span-5 flex items-center gap-2 bg-[#f4f7fc] p-2 rounded-xl border border-[#03317b]/15">
-            <span className="text-xs font-extrabold text-[#03317b] px-2 shrink-0">🎤 강사님 계정</span>
+          <div className="md:col-span-4 flex items-center gap-2 bg-[#f4f7fc] p-2 rounded-xl border border-[#03317b]/15">
+            <span className="text-xs font-extrabold text-[#03317b] px-1.5 shrink-0">🎤 강사님</span>
             <input
               type="text"
               value={draftPastorName}
@@ -257,7 +260,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setDraftPastorName(e.target.value);
                 setAccountSavedMsg(null);
               }}
-              placeholder="강사님 성함 (예: 홍길동)"
+              placeholder="강사님 성함"
               aria-label="담임강사님 성함 설정"
               className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-bold text-slate-900"
             />
@@ -270,14 +273,42 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setDraftPastorCode(e.target.value.replace(/\D/g, '').slice(0, 4));
                 setAccountSavedMsg(null);
               }}
-              placeholder="번호 4자리"
-              aria-label="담임강사님 번호 뒷자리 4자리 설정"
-              className="w-24 shrink-0 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-black text-[#03317b] text-center tracking-widest"
+              placeholder="4자리"
+              aria-label="담임강사님 번호 4자리 설정"
+              className="w-20 shrink-0 rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs sm:text-sm font-black text-[#03317b] text-center tracking-widest"
             />
           </div>
 
-          <div className="md:col-span-5 flex items-center gap-2 bg-stone-50 p-2 rounded-xl border border-stone-200">
-            <span className="text-xs font-extrabold text-stone-700 px-2 shrink-0">🔒 관리자 계정</span>
+          <div className="md:col-span-4 flex items-center gap-2 bg-amber-50/70 p-2 rounded-xl border border-amber-200">
+            <span className="text-xs font-extrabold text-amber-900 px-1.5 shrink-0">🎙️ 사회자</span>
+            <input
+              type="text"
+              value={draftMcName}
+              onChange={(e) => {
+                setDraftMcName(e.target.value);
+                setAccountSavedMsg(null);
+              }}
+              placeholder="사회자 성함"
+              aria-label="사회자 성함 설정"
+              className="w-full rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-bold text-slate-900"
+            />
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={4}
+              value={draftMcCode}
+              onChange={(e) => {
+                setDraftMcCode(e.target.value.replace(/\D/g, '').slice(0, 4));
+                setAccountSavedMsg(null);
+              }}
+              placeholder="4자리"
+              aria-label="사회자 번호 4자리 설정"
+              className="w-20 shrink-0 rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs sm:text-sm font-black text-amber-900 text-center tracking-widest"
+            />
+          </div>
+
+          <div className="md:col-span-4 flex items-center gap-2 bg-stone-50 p-2 rounded-xl border border-stone-200">
+            <span className="text-xs font-extrabold text-stone-700 px-1.5 shrink-0">🔒 관리자</span>
             <input
               type="text"
               value={draftAdminName}
@@ -298,34 +329,58 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                 setDraftAdminCode(e.target.value.replace(/\D/g, '').slice(0, 4));
                 setAccountSavedMsg(null);
               }}
-              placeholder="번호 4자리"
+              placeholder="4자리"
               aria-label="관리자 번호 4자리 설정"
-              className="w-24 shrink-0 rounded-lg bg-white border border-slate-300 px-2.5 py-1.5 text-xs sm:text-sm font-black text-stone-800 text-center tracking-widest"
+              className="w-20 shrink-0 rounded-lg bg-white border border-slate-300 px-2 py-1.5 text-xs sm:text-sm font-black text-stone-800 text-center tracking-widest"
             />
           </div>
+        </div>
 
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-1">
+          <input
+            type="url"
+            value={draftFirebaseUrl}
+            onChange={(e) => {
+              setDraftFirebaseUrl(e.target.value);
+              setAccountSavedMsg(null);
+            }}
+            placeholder="(선택) 실시간 스마트폰 연동 Firebase RTDB 주소: https://xxxx-default-rtdb.firebaseio.com"
+            aria-label="실시간 클라우드 DB 주소"
+            className="flex-1 rounded-xl bg-[#f4f7fc] border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-800"
+          />
           <button
             type="button"
             onClick={() => {
               const pName = draftPastorName.trim() || '강사님';
               const pCode = /^\d{4}$/.test(draftPastorCode) ? draftPastorCode : '1231';
+              const mName = draftMcName.trim() || '사회자';
+              const mCode = /^\d{4}$/.test(draftMcCode) ? draftMcCode : '2026';
               const aName = draftAdminName.trim() || '관리자';
               const aCode = /^\d{4}$/.test(draftAdminCode) ? draftAdminCode : '4344';
+              const dbClean = draftFirebaseUrl.trim().replace(/\/+$/, '');
               setDraftPastorName(pName);
               setDraftPastorCode(pCode);
+              setDraftMcName(mName);
+              setDraftMcCode(mCode);
               setDraftAdminName(aName);
               setDraftAdminCode(aCode);
+              setDraftFirebaseUrl(dbClean);
               onUpdateConfig({
                 pastorName: pName,
                 pastorPasscode: pCode,
+                mcName: mName,
+                mcPasscode: mCode,
                 adminName: aName,
                 adminPasscode: aCode,
+                firebaseDbUrl: dbClean,
               });
-              setAccountSavedMsg(`강사님 [${pName} / ${pCode}] · 관리자 [${aName} / ${aCode}] 저장됨`);
+              setAccountSavedMsg(
+                `강사님 [${pName}/${pCode}] · 사회자 [${mName}/${mCode}] · 관리자 [${aName}/${aCode}] 저장됨`
+              );
             }}
-            className="md:col-span-2 py-2.5 px-3 rounded-xl brand-royal-btn text-xs sm:text-sm font-extrabold text-[#fbe8a6] cursor-pointer"
+            className="py-2.5 px-5 rounded-xl brand-royal-btn text-xs sm:text-sm font-extrabold text-[#fbe8a6] cursor-pointer shrink-0"
           >
-            계정 저장
+            계정 · 연동 설정 저장
           </button>
         </div>
       </section>

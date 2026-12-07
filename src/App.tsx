@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronUp,
-  GraduationCap,
   Home,
   Lock,
   Mic,
   Monitor,
+  Presentation,
   QrCode,
   RotateCcw,
   Sparkles,
@@ -16,16 +16,39 @@ import { BroadcastControlDesk } from './components/BroadcastControlDesk';
 import { BroadcastProjectorView } from './components/BroadcastProjectorView';
 import { DemoScenarioLauncher } from './components/DemoScenarioLauncher';
 import { JudgePortal } from './components/JudgePortal';
+import {
+  LiveBriefingPresenterView,
+  type BriefingStageStep,
+} from './components/LiveBriefingPresenterView';
+import { McStageView } from './components/McStageView';
 import { MemberPortal } from './components/MemberPortal';
 import { PasscodeModal } from './components/PasscodeModal';
 import { PastorView } from './components/PastorView';
 import { QrModal } from './components/QrModal';
 import { RehearsalSubApp } from './components/RehearsalSubApp';
 import { DEFAULT_LANTERN_WALL_CUE_INDEX } from './lib/broadcastCues';
+import {
+  clearAllParticipantsInCloud,
+  normalizeFirebaseDbUrl,
+  pushJudgeSheetToCloud,
+  pushParticipantToCloud,
+  pushSecurityStateToCloud,
+  subscribeToCloudRoom,
+} from './lib/firebaseSync';
 import { createInitialSampleParticipants } from './lib/sampleData';
 import { computeRankedMottos, makeParticipantId, stripYearPrefix } from './lib/scoring';
+import {
+  acquireAccountLease,
+  createInitialLoginSecurityState,
+  getMyAnonymousSessionToken,
+  makeAccountKey,
+  releaseAccountLease,
+  resolveLoginTakeoverRequest,
+  submitLoginTakeoverRequest,
+} from './lib/sessionGuard';
 import { createInitialTalentState } from './lib/talentScoring';
 import type {
+  AccountRoleType,
   ActiveRoleView,
   AppConfig,
   BroadcastRemoteState,
@@ -33,6 +56,7 @@ import type {
   DisputeRequest,
   EventPhase,
   JudgeAccount,
+  LoginSecurityState,
   ParticipantRecord,
   SampleScenarioId,
   StickerFontId,
@@ -47,8 +71,9 @@ const STORAGE_KEYS = {
   CONFIG: 'zion_night_2026_config_v4',
   DEVICE_LOCK: 'zion_night_2026_device_lock_v4',
   DISPUTES: 'zion_night_2026_disputes_v4',
-  TALENT: 'zion_night_2026_talent_v2',
+  TALENT: 'zion_night_2026_talent_v3',
   REMOTE: 'zion_night_2026_remote_v2',
+  SECURITY: 'zion_night_2026_security_v1',
 };
 
 const SYNC_CHANNEL_NAME = 'zion_night_2026_v2_bus';
@@ -62,10 +87,13 @@ const DEFAULT_CONFIG: AppConfig = {
   adminPasscode: '4344',
   pastorName: '강사님',
   pastorPasscode: '1231',
+  mcName: '사회자',
+  mcPasscode: '2026',
+  firebaseDbUrl: '',
 };
 
 const DEFAULT_REMOTE_STATE: BroadcastRemoteState = {
-  cueIndex: DEFAULT_LANTERN_WALL_CUE_INDEX, // 기본 시작 화면: 실시간 한마디 등불월!
+  cueIndex: DEFAULT_LANTERN_WALL_CUE_INDEX,
   bgmVolume: 0.75,
   bgmDissolveMuted: false,
   awardCutoffCount: 3,
@@ -87,27 +115,38 @@ function computeRealTimePhase(): EventPhase {
 
 function getInitialUrlFlags(): {
   isRehearsalUrl: boolean;
+  isCleanJoinUrl: boolean;
   windowMode: 'projector' | 'control' | null;
+  dbFromUrl: string;
 } {
   if (typeof window === 'undefined') {
-    return { isRehearsalUrl: false, windowMode: null };
+    return { isRehearsalUrl: false, isCleanJoinUrl: false, windowMode: null, dbFromUrl: '' };
   }
   const params = new URLSearchParams(window.location.search);
   const isRehearsalUrl = params.get('rehearsal') === '1';
+  const isCleanJoinUrl = params.get('join') === '1';
   const w = params.get('window');
   const windowMode = w === 'projector' || w === 'control' ? w : null;
-  return { isRehearsalUrl, windowMode };
+  const dbFromUrl = normalizeFirebaseDbUrl(params.get('db') ?? '');
+  return { isRehearsalUrl, isCleanJoinUrl, windowMode, dbFromUrl };
 }
 
 export function App() {
   const urlFlags = useMemo(() => getInitialUrlFlags(), []);
+  const mySessionToken = useMemo(() => getMyAnonymousSessionToken(), []);
 
   const [config, setConfig] = useState<AppConfig>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.CONFIG);
-      return saved ? { ...DEFAULT_CONFIG, ...JSON.parse(saved) } : DEFAULT_CONFIG;
+      const base = saved ? { ...DEFAULT_CONFIG, ...JSON.parse(saved) } : DEFAULT_CONFIG;
+      if (urlFlags.dbFromUrl) {
+        return { ...base, firebaseDbUrl: urlFlags.dbFromUrl };
+      }
+      return base;
     } catch {
-      return DEFAULT_CONFIG;
+      return urlFlags.dbFromUrl
+        ? { ...DEFAULT_CONFIG, firebaseDbUrl: urlFlags.dbFromUrl }
+        : DEFAULT_CONFIG;
     }
   });
 
@@ -116,7 +155,7 @@ export function App() {
       const saved = localStorage.getItem(STORAGE_KEYS.PARTICIPANTS);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed)) return parsed;
       }
     } catch {
       // ignore
@@ -163,6 +202,26 @@ export function App() {
     return DEFAULT_REMOTE_STATE;
   });
 
+  const [securityState, setSecurityState] = useState<LoginSecurityState>(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.SECURITY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed.activeLeases === 'object') {
+          return {
+            activeLeases: parsed.activeLeases ?? {},
+            takeoverRequests: Array.isArray(parsed.takeoverRequests)
+              ? parsed.takeoverRequests
+              : [],
+          };
+        }
+      }
+    } catch {
+      // ignore
+    }
+    return createInitialLoginSecurityState();
+  });
+
   const [deviceLockedUserId, setDeviceLockedUserId] = useState<string | null>(() => {
     try {
       return localStorage.getItem(STORAGE_KEYS.DEVICE_LOCK);
@@ -171,7 +230,11 @@ export function App() {
     }
   });
 
-  // BroadcastChannel for instantaneous (<5ms) Dual-Monitor Window Sync!
+  // Track which accountKey THIS tab is actively logged in as (so Admin takeover kicks out the old tab immediately!)
+  const [myActiveAccountKey, setMyActiveAccountKey] = useState<string | null>(null);
+  const [revokedNotice, setRevokedNotice] = useState<string | null>(null);
+
+  // BroadcastChannel for instantaneous (<5ms) Dual-Monitor & Same-Device Window Sync
   const bcRef = useRef<BroadcastChannel | null>(null);
   const suppressBroadcastRef = useRef(false);
 
@@ -193,6 +256,8 @@ export function App() {
           setParticipants(msg.payload);
         } else if (msg.type === 'SYNC_CONFIG' && msg.payload) {
           setConfig((prev) => ({ ...prev, ...msg.payload }));
+        } else if (msg.type === 'SYNC_SECURITY' && msg.payload) {
+          setSecurityState(msg.payload);
         }
       } finally {
         window.setTimeout(() => {
@@ -207,7 +272,41 @@ export function App() {
     };
   }, []);
 
-  // Persist changes locally + broadcast to paired dual-monitor windows
+  // Optional Real-Time Cross-Device Cloud Sync (Firebase RTDB) when firebaseDbUrl is configured!
+  const activeCloudDbUrl = useMemo(
+    () => normalizeFirebaseDbUrl(config.firebaseDbUrl),
+    [config.firebaseDbUrl]
+  );
+
+  useEffect(() => {
+    if (!activeCloudDbUrl) return;
+    return subscribeToCloudRoom(activeCloudDbUrl, (snap) => {
+      if (snap.participantsMap !== undefined) {
+        const list = snap.participantsMap
+          ? Object.values(snap.participantsMap).sort(
+              (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            )
+          : [];
+        setParticipants(list);
+      }
+      if (snap.judgeScoresMap) {
+        setTalentState((prev) => ({
+          ...prev,
+          scores: { ...prev.scores, ...snap.judgeScoresMap },
+        }));
+      }
+      if (snap.security && typeof snap.security.activeLeases === 'object') {
+        setSecurityState({
+          activeLeases: snap.security.activeLeases ?? {},
+          takeoverRequests: Array.isArray(snap.security.takeoverRequests)
+            ? snap.security.takeoverRequests
+            : [],
+        });
+      }
+    });
+  }, [activeCloudDbUrl]);
+
+  // Persist changes locally + broadcast to paired windows
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEYS.PARTICIPANTS, JSON.stringify(participants));
@@ -262,6 +361,17 @@ export function App() {
 
   useEffect(() => {
     try {
+      localStorage.setItem(STORAGE_KEYS.SECURITY, JSON.stringify(securityState));
+      if (!suppressBroadcastRef.current) {
+        bcRef.current?.postMessage({ type: 'SYNC_SECURITY', payload: securityState });
+      }
+    } catch {
+      // ignore
+    }
+  }, [securityState]);
+
+  useEffect(() => {
+    try {
       if (deviceLockedUserId) {
         localStorage.setItem(STORAGE_KEYS.DEVICE_LOCK, deviceLockedUserId);
       } else {
@@ -272,7 +382,6 @@ export function App() {
     }
   }, [deviceLockedUserId]);
 
-  // Fallback storage event listener across tabs/windows
   useEffect(() => {
     const onStorageSync = (e: StorageEvent) => {
       if (!e.newValue) return;
@@ -294,6 +403,11 @@ export function App() {
           if (parsed && typeof parsed.cueIndex === 'number') {
             setRemoteState((prev) => ({ ...prev, ...parsed }));
           }
+        } else if (e.key === STORAGE_KEYS.SECURITY) {
+          const parsed = JSON.parse(e.newValue);
+          if (parsed && typeof parsed.activeLeases === 'object') {
+            setSecurityState(parsed);
+          }
         }
       } catch {
         // ignore
@@ -310,7 +424,7 @@ export function App() {
   // Navigation & Scenario States
   const [scenarioScreen, setScenarioScreen] = useState<'LAUNCHER' | 'REHEARSAL' | 'APP'>(() => {
     if (urlFlags.isRehearsalUrl) return 'REHEARSAL';
-    if (urlFlags.windowMode) return 'APP';
+    if (urlFlags.windowMode || urlFlags.isCleanJoinUrl) return 'APP';
     return 'LAUNCHER';
   });
 
@@ -320,8 +434,9 @@ export function App() {
     return 'MEMBER';
   });
 
+  const [briefingStep, setBriefingStep] = useState<BriefingStageStep>('STEP_1_WAITING_QR');
   const [activeJudge, setActiveJudge] = useState<JudgeAccount | null>(() => null);
-  const [footerGuardArmed, setFooterGuardArmed] = useState<'PASTOR' | 'ADMIN' | null>(null);
+  const [footerGuardArmed, setFooterGuardArmed] = useState<'PASTOR' | 'MC' | 'ADMIN' | null>(null);
   const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
   const [loginPrefill, setLoginPrefill] = useState<{
     department: Department;
@@ -331,13 +446,120 @@ export function App() {
 
   const [demoBarCollapsed, setDemoBarCollapsed] = useState(false);
   const [qrOpen, setQrOpen] = useState(false);
-  const [passcodeTarget, setPasscodeTarget] = useState<'ADMIN' | 'PASTOR' | null>(null);
+  const [passcodeTarget, setPasscodeTarget] = useState<'ADMIN' | 'PASTOR' | 'MC' | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg(null), 2800);
-  };
+  }, []);
+
+  // Real-time Kick-Out Watcher: If Admin approves another session's takeover for `myActiveAccountKey`,
+  // immediately block & log out this session!
+  useEffect(() => {
+    if (!myActiveAccountKey) return;
+    const lease = securityState.activeLeases[myActiveAccountKey];
+    if (lease && lease.sessionToken !== mySessionToken) {
+      setMyActiveAccountKey(null);
+      setCurrentUser(null);
+      setActiveJudge(null);
+      if (
+        roleView === 'PASTOR' ||
+        roleView === 'MC' ||
+        roleView === 'JUDGE' ||
+        roleView === 'ADMIN' ||
+        (roleView === 'CONTROL' && urlFlags.windowMode !== 'control')
+      ) {
+        setRoleView('MEMBER');
+      }
+      setRevokedNotice(
+        `[${lease.displayName}] 계정에 대한 관리자 본인 확인 승인이 완료되어 기존 화면의 접속이 차단되었습니다.`
+      );
+    }
+  }, [myActiveAccountKey, securityState.activeLeases, mySessionToken, roleView, urlFlags.windowMode]);
+
+  const handleAcquireAccountLease = useCallback(
+    (params: {
+      accountKey: string;
+      roleType: AccountRoleType;
+      displayName: string;
+      department?: Department;
+    }) => {
+      setMyActiveAccountKey(params.accountKey);
+      setSecurityState((prev) => {
+        const next = acquireAccountLease(prev, {
+          ...params,
+          sessionToken: mySessionToken,
+        });
+        if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, next);
+        return next;
+      });
+    },
+    [mySessionToken, activeCloudDbUrl]
+  );
+
+  const handleReleaseMyLeaseAndLogout = useCallback(
+    (nextRole: ActiveRoleView = 'MEMBER') => {
+      if (myActiveAccountKey) {
+        const keyToRelease = myActiveAccountKey;
+        setMyActiveAccountKey(null);
+        setSecurityState((prev) => {
+          const next = releaseAccountLease(prev, keyToRelease, mySessionToken);
+          if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, next);
+          return next;
+        });
+      }
+      setCurrentUser(null);
+      setActiveJudge(null);
+      setLoginPrefill(null);
+      setRoleView(nextRole);
+    },
+    [myActiveAccountKey, mySessionToken, activeCloudDbUrl]
+  );
+
+  const handleRequestLoginTakeover = useCallback(
+    (params: {
+      accountKey: string;
+      roleType: AccountRoleType;
+      displayName: string;
+      department?: Department;
+      phoneLast4Masked: string;
+    }) => {
+      setSecurityState((prev) => {
+        const { nextState } = submitLoginTakeoverRequest(prev, {
+          ...params,
+          requesterToken: mySessionToken,
+        });
+        if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, nextState);
+        return nextState;
+      });
+      showToast('관리자에게 본인 확인 승인 요청을 보냈습니다.');
+    },
+    [mySessionToken, activeCloudDbUrl, showToast]
+  );
+
+  const handleResolveLoginTakeover = useCallback(
+    (requestId: string, approve: boolean) => {
+      setSecurityState((prev) => {
+        const next = resolveLoginTakeoverRequest(prev, requestId, approve);
+        if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, next);
+        return next;
+      });
+      showToast(
+        approve
+          ? '본인 확인 승인 완료! 기존 접속자의 로그인을 차단하고 새 접속을 허용했습니다.'
+          : '접속 전환 요청을 반려했습니다.'
+      );
+    },
+    [activeCloudDbUrl, showToast]
+  );
+
+  const handleClearAllLoginLeases = useCallback(() => {
+    const clean = createInitialLoginSecurityState();
+    setSecurityState(clean);
+    if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, clean);
+    showToast('접속 중 계정 잠금 상태가 모두 초기화되었습니다.');
+  }, [activeCloudDbUrl, showToast]);
 
   // Real-time 1-second phase watcher (06:00 OPEN ~ 23:00 CLOSE)
   const [autoPhase, setAutoPhase] = useState<EventPhase>(() => computeRealTimePhase());
@@ -381,7 +603,7 @@ export function App() {
   const handleSetJudgeScore = useCallback(
     (judgeId: string, teamId: string, categoryId: TalentCategoryId, score: number) => {
       setTalentState((prev) => {
-        if (prev.votingLocked) return prev;
+        if (prev.votingLocked || prev.scores[judgeId]?.confirmed) return prev;
         const clamped = Math.max(15, Math.min(20, Math.round(score)));
         const existingSheet = prev.scores[judgeId] ?? {
           judgeId,
@@ -389,27 +611,77 @@ export function App() {
           updatedAt: new Date().toISOString(),
         };
         const existingTeam = existingSheet.teamScores[teamId] ?? {};
+        const nextSheet = {
+          ...existingSheet,
+          updatedAt: new Date().toISOString(),
+          teamScores: {
+            ...existingSheet.teamScores,
+            [teamId]: {
+              ...existingTeam,
+              [categoryId]: clamped,
+            },
+          },
+        };
+        if (activeCloudDbUrl) {
+          pushJudgeSheetToCloud(activeCloudDbUrl, judgeId, nextSheet);
+        }
         return {
           ...prev,
           scores: {
             ...prev.scores,
-            [judgeId]: {
-              ...existingSheet,
-              updatedAt: new Date().toISOString(),
-              teamScores: {
-                ...existingSheet.teamScores,
-                [teamId]: {
-                  ...existingTeam,
-                  [categoryId]: clamped,
-                },
-              },
-            },
+            [judgeId]: nextSheet,
           },
         };
       });
     },
-    []
+    [activeCloudDbUrl]
   );
+
+  const handleConfirmJudgeFinal = useCallback(
+    (judgeId: string) => {
+      setTalentState((prev) => {
+        const existingSheet = prev.scores[judgeId] ?? {
+          judgeId,
+          teamScores: {},
+          updatedAt: new Date().toISOString(),
+        };
+        const nowIso = new Date().toISOString();
+        const confirmedSheet = {
+          ...existingSheet,
+          confirmed: true,
+          confirmedAt: nowIso,
+          updatedAt: nowIso,
+        };
+        if (activeCloudDbUrl) {
+          pushJudgeSheetToCloud(activeCloudDbUrl, judgeId, confirmedSheet);
+        }
+        return {
+          ...prev,
+          scores: {
+            ...prev.scores,
+            [judgeId]: confirmedSheet,
+          },
+        };
+      });
+      showToast('모든 공연 평가가 최종 확정·저장되어 단상 진행석으로 전송되었습니다!');
+    },
+    [activeCloudDbUrl, showToast]
+  );
+
+  // Clean 0-Entry Wipe for Live Briefing Podium Demo!
+  const handleWipeCleanZeroData = useCallback(() => {
+    setParticipants([]);
+    setDisputes([]);
+    setDeviceLockedUserId(null);
+    setCurrentUser(null);
+    setMyActiveAccountKey(null);
+    setSecurityState(createInitialLoginSecurityState());
+    setConfig((c) => ({ ...c, phaseMode: 'OPEN', officialMottoYearLabel: '신 44년' }));
+    if (activeCloudDbUrl) {
+      clearAllParticipantsInCloud(activeCloudDbUrl);
+    }
+    showToast('참여 데이터가 0건 백지 상태로 깨끗하게 비워졌습니다! 지금 시연을 시작하세요.');
+  }, [activeCloudDbUrl, showToast]);
 
   // Scenario Switching Handler
   const handleSelectScenario = (scenario: SampleScenarioId) => {
@@ -426,6 +698,18 @@ export function App() {
     setScenarioScreen('APP');
 
     switch (scenario) {
+      case 'SCENARIO_LIVE_BRIEFING': {
+        setRoleView('LIVE_BRIEFING');
+        setBriefingStep('STEP_1_WAITING_QR');
+        setCurrentUser(null);
+        setDeviceLockedUserId(null);
+        setConfig((c) => ({
+          ...c,
+          phaseMode: 'OPEN',
+          officialMottoYearLabel: '신 44년',
+        }));
+        break;
+      }
       case 'SCENARIO_1_BEFORE_OPEN': {
         setRoleView('MEMBER');
         setCurrentUser(null);
@@ -449,6 +733,14 @@ export function App() {
         setRoleView('MEMBER');
         const hongId = makeParticipantId('홍길동', '1234');
         const hong = participants.find((p) => p.id === hongId) ?? null;
+        if (hong) {
+          handleAcquireAccountLease({
+            accountKey: makeAccountKey('MEMBER', hong.id),
+            roleType: 'MEMBER',
+            displayName: hong.name,
+            department: hong.department,
+          });
+        }
         setCurrentUser(hong);
         setConfig((c) => ({
           ...c,
@@ -465,24 +757,43 @@ export function App() {
         setCurrentUser(yohan);
         setConfig((c) => ({
           ...c,
-          phaseMode: 'ANNOUNCED', // Even after official motto is announced, member sees NO ranking!
+          phaseMode: 'ANNOUNCED',
           officialMottoYearLabel: '신 44년',
           officialMottoAnswer: '사명완수의 해',
         }));
         break;
       }
       case 'SCENARIO_5_JUDGE_MOBILE': {
-        const firstJudge = talentState.judges[0] ?? {
-          id: 'judge-1',
-          name: '심사위원1',
-          phoneLast4: '1001',
-          roleLabel: '심사위원장',
-        };
-        setActiveJudge(firstJudge);
+        // Default to judge-4 (who is unconfirmed in sample data) so user can tap [내 심사 최종 확정] immediately!
+        const targetJudge =
+          talentState.judges.find((j) => !talentState.scores[j.id]?.confirmed) ??
+          talentState.judges[0];
+        if (targetJudge) {
+          handleAcquireAccountLease({
+            accountKey: makeAccountKey('JUDGE', targetJudge.id),
+            roleType: 'JUDGE',
+            displayName: targetJudge.name,
+          });
+          setActiveJudge(targetJudge);
+        }
         setRoleView('JUDGE');
         break;
       }
+      case 'SCENARIO_MC_STAGE': {
+        handleAcquireAccountLease({
+          accountKey: makeAccountKey('MC', 'MASTER'),
+          roleType: 'MC',
+          displayName: config.mcName || '사회자',
+        });
+        setRoleView('MC');
+        break;
+      }
       case 'SCENARIO_6_PASTOR_AWARD': {
+        handleAcquireAccountLease({
+          accountKey: makeAccountKey('PASTOR', 'MASTER'),
+          roleType: 'PASTOR',
+          displayName: config.pastorName || '강사님',
+        });
         setRoleView('PASTOR');
         setConfig((c) => ({
           ...c,
@@ -521,10 +832,16 @@ export function App() {
     setDisputes([]);
     setTalentState(createInitialTalentState());
     setRemoteState(DEFAULT_REMOTE_STATE);
+    setSecurityState(createInitialLoginSecurityState());
+    setMyActiveAccountKey(null);
+    setRevokedNotice(null);
     setDeviceLockedUserId(null);
     setCurrentUser(null);
-    setConfig(DEFAULT_CONFIG);
-    showToast('모든 샘플 데이터·심사 점수·기기 잠금이 초기 상태로 리셋되었습니다!');
+    setConfig((prev) => ({
+      ...DEFAULT_CONFIG,
+      firebaseDbUrl: prev.firebaseDbUrl,
+    }));
+    showToast('샘플 성도 32명 · 심사 점수 · 접속 잠금이 초기 상태로 복원되었습니다!');
   };
 
   // Member Mutations
@@ -543,9 +860,12 @@ export function App() {
 
     setParticipants((prev) => {
       const idx = prev.findIndex((p) => p.id === pid);
+      let savedRecord: ParticipantRecord;
+      let nextList: ParticipantRecord[];
+
       if (idx !== -1) {
         if (prev[idx].message) return prev;
-        const updated: ParticipantRecord = {
+        savedRecord = {
           ...prev[idx],
           message: {
             text: payload.text,
@@ -556,12 +876,11 @@ export function App() {
             submittedAt: nowIso,
           },
         };
-        setCurrentUser(updated);
         const copy = [...prev];
-        copy[idx] = updated;
-        return copy;
+        copy[idx] = savedRecord;
+        nextList = copy;
       } else {
-        const created: ParticipantRecord = {
+        savedRecord = {
           id: pid,
           department: payload.department,
           name: payload.name,
@@ -577,9 +896,14 @@ export function App() {
             submittedAt: nowIso,
           },
         };
-        setCurrentUser(created);
-        return [created, ...prev];
+        nextList = [savedRecord, ...prev];
       }
+
+      setCurrentUser(savedRecord);
+      if (activeCloudDbUrl) {
+        pushParticipantToCloud(activeCloudDbUrl, savedRecord);
+      }
+      return nextList;
     });
 
     setDeviceLockedUserId(pid);
@@ -598,9 +922,12 @@ export function App() {
 
     setParticipants((prev) => {
       const idx = prev.findIndex((p) => p.id === pid);
+      let savedRecord: ParticipantRecord;
+      let nextList: ParticipantRecord[];
+
       if (idx !== -1) {
         if (prev[idx].motto) return prev;
-        const updated: ParticipantRecord = {
+        savedRecord = {
           ...prev[idx],
           motto: {
             rawText: cleanText,
@@ -609,12 +936,11 @@ export function App() {
             likes: 0,
           },
         };
-        setCurrentUser(updated);
         const copy = [...prev];
-        copy[idx] = updated;
-        return copy;
+        copy[idx] = savedRecord;
+        nextList = copy;
       } else {
-        const created: ParticipantRecord = {
+        savedRecord = {
           id: pid,
           department: payload.department,
           name: payload.name,
@@ -628,9 +954,14 @@ export function App() {
             likes: 0,
           },
         };
-        setCurrentUser(created);
-        return [created, ...prev];
+        nextList = [savedRecord, ...prev];
       }
+
+      setCurrentUser(savedRecord);
+      if (activeCloudDbUrl) {
+        pushParticipantToCloud(activeCloudDbUrl, savedRecord);
+      }
+      return nextList;
     });
 
     setDeviceLockedUserId(pid);
@@ -642,7 +973,7 @@ export function App() {
       prev.map((p) => {
         if (p.id !== targetId || !p.motto) return p;
         const already = Boolean(p.motto.likedByMe);
-        return {
+        const updated: ParticipantRecord = {
           ...p,
           motto: {
             ...p.motto,
@@ -650,6 +981,10 @@ export function App() {
             likes: Math.max(0, (p.motto.likes || 0) + (already ? -1 : 1)),
           },
         };
+        if (activeCloudDbUrl) {
+          pushParticipantToCloud(activeCloudDbUrl, updated);
+        }
+        return updated;
       })
     );
   };
@@ -661,13 +996,15 @@ export function App() {
     setParticipants((prev) =>
       prev.map((p) => {
         if (p.id !== participantId || !p.message) return p;
-        return {
+        const updated = {
           ...p,
           message: {
             ...p.message,
             ...patch,
           },
         };
+        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated);
+        return updated;
       })
     );
     showToast('메시지 설정이 반영되었습니다.');
@@ -680,13 +1017,15 @@ export function App() {
     setParticipants((prev) =>
       prev.map((p) => {
         if (p.id !== participantId || !p.motto) return p;
-        return {
+        const updated = {
           ...p,
           motto: {
             ...p.motto,
             [field]: !p.motto[field],
           },
         };
+        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated);
+        return updated;
       })
     );
   };
@@ -695,13 +1034,15 @@ export function App() {
     setParticipants((prev) =>
       prev.map((p) => {
         if (p.id !== participantId || !p.motto) return p;
-        return {
+        const updated = {
           ...p,
           motto: {
             ...p.motto,
             absentOnStage: absent,
           },
         };
+        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated);
+        return updated;
       })
     );
   };
@@ -710,13 +1051,15 @@ export function App() {
     setParticipants((prev) =>
       prev.map((p) => {
         if (!p.motto?.absentOnStage) return p;
-        return {
+        const updated = {
           ...p,
           motto: {
             ...p.motto,
             absentOnStage: false,
           },
         };
+        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated);
+        return updated;
       })
     );
     showToast('현장 불참 처리 내역이 모두 원상복구되었습니다.');
@@ -729,9 +1072,66 @@ export function App() {
     showToast('해당 성도님의 제출 기록이 초기화되어 다시 입력할 수 있습니다.');
   };
 
-  const currentUrl = typeof window !== 'undefined' ? window.location.href : '';
+  // Clean Congregation Join URL for QR Codes (?join=1 skips DemoScenarioLauncher and hides developer bars!)
+  const memberJoinQrUrl = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    const u = new URL(window.location.href);
+    u.search = '';
+    u.searchParams.set('join', '1');
+    if (activeCloudDbUrl) {
+      u.searchParams.set('db', activeCloudDbUrl);
+    }
+    return u.toString();
+  }, [activeCloudDbUrl]);
 
-  // Clean standalone Projector Window (?window=projector): ZERO demo bars or footers!
+  // Shared real MemberPortal element
+  const renderMemberPortal = (overridePhase?: EventPhase) => (
+    <MemberPortal
+      phase={overridePhase ?? effectivePhase}
+      yearLabel={config.officialMottoYearLabel}
+      participants={participants}
+      judges={talentState.judges}
+      currentUser={currentUser}
+      deviceLockedUserId={deviceLockedUserId}
+      isSampleMode={config.mode === 'SAMPLE' && !urlFlags.isCleanJoinUrl}
+      mySessionToken={mySessionToken}
+      securityState={securityState}
+      revokedNotice={revokedNotice}
+      onDismissRevokedNotice={() => setRevokedNotice(null)}
+      onAcquireAccountLease={handleAcquireAccountLease}
+      onRequestLoginTakeover={handleRequestLoginTakeover}
+      loginPrefill={loginPrefill}
+      onLoginSuccess={(record) => setCurrentUser(record)}
+      onLogout={() => handleReleaseMyLeaseAndLogout(roleView === 'LIVE_BRIEFING' ? 'LIVE_BRIEFING' : 'MEMBER')}
+      onSaveMessage={handleSaveMessage}
+      onSaveMotto={handleSaveMotto}
+      onToggleLikeMotto={handleToggleLikeMotto}
+      onSubmitDispute={(payload) => {
+        setDisputes((prev) => [
+          {
+            id: `disp-${Date.now()}`,
+            ...payload,
+            requestedAt: new Date().toISOString(),
+            resolved: false,
+          },
+          ...prev,
+        ]);
+      }}
+      onEnterRoleByShortcut={(role) => setRoleView(role)}
+      onEnterJudge={(judge) => {
+        setActiveJudge(judge);
+        setRoleView('JUDGE');
+      }}
+      adminName={config.adminName || '관리자'}
+      adminPasscode={config.adminPasscode}
+      pastorName={config.pastorName || '강사님'}
+      pastorPasscode={config.pastorPasscode}
+      mcName={config.mcName || '사회자'}
+      mcPasscode={config.mcPasscode || '2026'}
+    />
+  );
+
+  // Clean standalone Projector Window (?window=projector)
   if (urlFlags.windowMode === 'projector') {
     return (
       <BroadcastProjectorView
@@ -742,7 +1142,7 @@ export function App() {
         talentState={talentState}
         remoteState={remoteState}
         onUpdateRemoteState={handleUpdateRemoteState}
-        joinUrl={currentUrl}
+        joinUrl={memberJoinQrUrl}
         cleanWindowMode
         isSampleMode={config.mode === 'SAMPLE'}
         isLiveAutoSchedule={config.phaseMode === 'AUTO'}
@@ -766,15 +1166,47 @@ export function App() {
     );
   }
 
+  // Wireless-HDMI Live Congregation Briefing & Rehearsal Mode (NO award spoilers!)
+  if (scenarioScreen === 'APP' && roleView === 'LIVE_BRIEFING') {
+    return (
+      <>
+        {toastMsg && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed bottom-24 sm:bottom-8 left-1/2 -translate-x-1/2 z-50 bg-stone-900/95 text-amber-200 px-5 py-3 rounded-2xl shadow-2xl border border-amber-400/50 text-xs sm:text-sm font-extrabold max-w-[92vw] text-center"
+          >
+            ✨ {toastMsg}
+          </div>
+        )}
+        <LiveBriefingPresenterView
+          step={briefingStep}
+          onChangeStep={setBriefingStep}
+          yearLabel={config.officialMottoYearLabel}
+          participants={participants}
+          joinQrUrl={memberJoinQrUrl}
+          isCloudConnected={Boolean(activeCloudDbUrl)}
+          onWipeCleanZeroData={handleWipeCleanZeroData}
+          onExitToLauncher={() => setScenarioScreen('LAUNCHER')}
+          realMemberPortalNode={renderMemberPortal('OPEN')}
+        />
+      </>
+    );
+  }
+
   const hideDemoBar =
     config.mode !== 'SAMPLE' ||
+    urlFlags.isCleanJoinUrl ||
     urlFlags.windowMode === 'control' ||
     (scenarioScreen === 'APP' && roleView === 'BROADCAST');
+
+  const pendingTakeoverCount = securityState.takeoverRequests.filter(
+    (r) => r.status === 'PENDING'
+  ).length;
 
   return (
     <div className="min-h-[100dvh] flex flex-col justify-between">
       <div>
-        {/* Floating Demo Scenario Control Bar */}
         {!hideDemoBar && (
           <div className="sticky top-0 z-50">
             {demoBarCollapsed ? (
@@ -807,11 +1239,11 @@ export function App() {
 
                     <button
                       type="button"
-                      onClick={() => setScenarioScreen('REHEARSAL')}
+                      onClick={() => handleSelectScenario('SCENARIO_LIVE_BRIEFING')}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-xs font-extrabold text-white cursor-pointer"
                     >
-                      <GraduationCap className="w-3.5 h-3.5" />
-                      리허설 서브앱
+                      <Presentation className="w-3.5 h-3.5" />
+                      성도 현장 시연 모드
                     </button>
 
                     <button
@@ -820,7 +1252,7 @@ export function App() {
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-[#fbe8a6] border border-[#fbe8a6]/30 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
-                      샘플 리셋
+                      샘플 복원
                     </button>
                   </div>
 
@@ -835,6 +1267,11 @@ export function App() {
                     >
                       <Monitor className="w-3.5 h-3.5" />
                       방송실 조작창
+                      {pendingTakeoverCount > 0 && (
+                        <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px]">
+                          {pendingTakeoverCount}
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -871,7 +1308,6 @@ export function App() {
           </div>
         )}
 
-        {/* Toast Feedback */}
         {toastMsg && (
           <div
             role="status"
@@ -882,7 +1318,6 @@ export function App() {
           </div>
         )}
 
-        {/* Main Content Area */}
         <main>
           {scenarioScreen === 'LAUNCHER' ? (
             <DemoScenarioLauncher
@@ -901,7 +1336,7 @@ export function App() {
               talentState={talentState}
               remoteState={remoteState}
               onUpdateRemoteState={handleUpdateRemoteState}
-              joinUrl={currentUrl}
+              joinUrl={memberJoinQrUrl}
               isSampleMode={config.mode === 'SAMPLE'}
               isLiveAutoSchedule={config.phaseMode === 'AUTO'}
               effectivePhase={effectivePhase}
@@ -918,6 +1353,9 @@ export function App() {
               disputes={disputes}
               talentState={talentState}
               remoteState={remoteState}
+              securityState={securityState}
+              onResolveLoginTakeover={handleResolveLoginTakeover}
+              onClearAllLoginLeases={handleClearAllLoginLeases}
               onUpdateConfig={(patch) => setConfig((prev) => ({ ...prev, ...patch }))}
               onUpdateTalentState={setTalentState}
               onUpdateRemoteState={handleUpdateRemoteState}
@@ -934,33 +1372,41 @@ export function App() {
                   handleResetParticipantRecord(target.targetParticipantId);
                 }
               }}
-              onOpenRehearsal={() => setScenarioScreen('REHEARSAL')}
+              onOpenLiveBriefing={() => handleSelectScenario('SCENARIO_LIVE_BRIEFING')}
               onOpenProjectorInline={() => setRoleView('BROADCAST')}
               onExit={
                 urlFlags.windowMode === 'control'
                   ? undefined
-                  : () => setRoleView('MEMBER')
+                  : () => handleReleaseMyLeaseAndLogout('MEMBER')
               }
             />
           ) : roleView === 'JUDGE' && (activeJudge ?? talentState.judges[0]) ? (
             <JudgePortal
               judge={activeJudge ?? talentState.judges[0]}
               talentState={talentState}
-              isSampleMode={config.mode === 'SAMPLE'}
+              isSampleMode={config.mode === 'SAMPLE' && !urlFlags.isCleanJoinUrl}
               onSelectJudgeInSample={(j) => setActiveJudge(j)}
               onSetScore={handleSetJudgeScore}
-              onExit={() => setRoleView('MEMBER')}
+              onConfirmJudgeFinal={handleConfirmJudgeFinal}
+              onExit={() => handleReleaseMyLeaseAndLogout('MEMBER')}
+            />
+          ) : roleView === 'MC' ? (
+            <McStageView
+              mcName={config.mcName || '사회자'}
+              talentState={talentState}
+              onExitRole={() => handleReleaseMyLeaseAndLogout('MEMBER')}
             />
           ) : roleView === 'PASTOR' ? (
             <PastorView
               yearLabel={config.officialMottoYearLabel}
               officialAnswer={config.officialMottoAnswer}
               rankedEntries={rankedEntries}
+              talentState={talentState}
               onToggleCalledOnStage={(id) => handleTogglePastorField(id, 'calledOnStage')}
               onToggleAbsentOnStage={(id) => handleTogglePastorField(id, 'absentOnStage')}
               onToggleSpecialAward={(id) => handleTogglePastorField(id, 'specialAwarded')}
               onToggleStarred={(id) => handleTogglePastorField(id, 'pastorStarred')}
-              onExitRole={() => setRoleView('MEMBER')}
+              onExitRole={() => handleReleaseMyLeaseAndLogout('MEMBER')}
             />
           ) : roleView === 'ADMIN' ? (
             <AdminPanel
@@ -982,47 +1428,10 @@ export function App() {
                   handleResetParticipantRecord(target.targetParticipantId);
                 }
               }}
-              onExitRole={() => setRoleView('MEMBER')}
+              onExitRole={() => handleReleaseMyLeaseAndLogout('MEMBER')}
             />
           ) : (
-            <MemberPortal
-              phase={effectivePhase}
-              yearLabel={config.officialMottoYearLabel}
-              participants={participants}
-              judges={talentState.judges}
-              currentUser={currentUser}
-              deviceLockedUserId={deviceLockedUserId}
-              isSampleMode={config.mode === 'SAMPLE'}
-              loginPrefill={loginPrefill}
-              onLoginSuccess={(record) => setCurrentUser(record)}
-              onLogout={() => {
-                setCurrentUser(null);
-                setLoginPrefill(null);
-              }}
-              onSaveMessage={handleSaveMessage}
-              onSaveMotto={handleSaveMotto}
-              onToggleLikeMotto={handleToggleLikeMotto}
-              onSubmitDispute={(payload) => {
-                setDisputes((prev) => [
-                  {
-                    id: `disp-${Date.now()}`,
-                    ...payload,
-                    requestedAt: new Date().toISOString(),
-                    resolved: false,
-                  },
-                  ...prev,
-                ]);
-              }}
-              onEnterRoleByShortcut={(role) => setRoleView(role)}
-              onEnterJudge={(judge) => {
-                setActiveJudge(judge);
-                setRoleView('JUDGE');
-              }}
-              adminName={config.adminName || '관리자'}
-              adminPasscode={config.adminPasscode}
-              pastorName={config.pastorName || '강사님'}
-              pastorPasscode={config.pastorPasscode}
-            />
+            renderMemberPortal()
           )}
         </main>
       </div>
@@ -1031,7 +1440,7 @@ export function App() {
       {scenarioScreen === 'APP' && roleView === 'MEMBER' && (
         <footer className="pt-6 pb-8 px-4 text-center text-xs text-stone-400 space-y-2 mt-8">
           <p>신 43년 거제교회 시온의 밤 · 『하나 된 마음, 함께 날다』</p>
-          <div className="flex items-center justify-center gap-3">
+          <div className="flex items-center justify-center gap-3 flex-wrap">
             <button
               type="button"
               onClick={() => {
@@ -1052,7 +1461,29 @@ export function App() {
               }`}
             >
               <Mic className="w-3 h-3" />
-              {footerGuardArmed === 'PASTOR' ? '한 번 더 눌러 단상 뷰 열기' : '단상 뷰'}
+              {footerGuardArmed === 'PASTOR' ? '한 번 더 눌러 강사님 뷰 열기' : '단상 뷰'}
+            </button>
+            <span>·</span>
+            <button
+              type="button"
+              onClick={() => {
+                if (footerGuardArmed === 'MC') {
+                  setFooterGuardArmed(null);
+                  setPasscodeTarget('MC');
+                } else {
+                  setFooterGuardArmed('MC');
+                  window.setTimeout(() => {
+                    setFooterGuardArmed((cur) => (cur === 'MC' ? null : cur));
+                  }, 2500);
+                }
+              }}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full transition cursor-pointer ${
+                footerGuardArmed === 'MC'
+                  ? 'bg-amber-100 text-amber-900 font-extrabold ring-1 ring-amber-400'
+                  : 'text-stone-400/80 hover:text-stone-600'
+              }`}
+            >
+              {footerGuardArmed === 'MC' ? '한 번 더 눌러 사회자 뷰 열기' : '사회자 뷰'}
             </button>
             <span>·</span>
             <button
@@ -1081,23 +1512,50 @@ export function App() {
         </footer>
       )}
 
-      {/* QR Code Modal */}
-      <QrModal open={qrOpen} url={currentUrl} onClose={() => setQrOpen(false)} />
+      <QrModal open={qrOpen} url={memberJoinQrUrl} onClose={() => setQrOpen(false)} />
 
-      {/* Passcode Role Modal */}
       <PasscodeModal
         open={Boolean(passcodeTarget)}
         targetRole={passcodeTarget}
         expectedCode={
-          passcodeTarget === 'ADMIN' ? config.adminPasscode : config.pastorPasscode
+          passcodeTarget === 'ADMIN'
+            ? config.adminPasscode
+            : passcodeTarget === 'MC'
+            ? config.mcPasscode || '2026'
+            : config.pastorPasscode
         }
-        isSampleMode={config.mode === 'SAMPLE'}
+        expectedName={
+          passcodeTarget === 'ADMIN'
+            ? config.adminName
+            : passcodeTarget === 'MC'
+            ? config.mcName
+            : config.pastorName
+        }
+        isSampleMode={config.mode === 'SAMPLE' && !urlFlags.isCleanJoinUrl}
         onClose={() => setPasscodeTarget(null)}
         onSuccess={() => {
           if (passcodeTarget === 'ADMIN') {
+            handleAcquireAccountLease({
+              accountKey: makeAccountKey('ADMIN', 'MASTER'),
+              roleType: 'ADMIN',
+              displayName: config.adminName || '관리자',
+            });
             setRoleView('CONTROL');
             setScenarioScreen('APP');
+          } else if (passcodeTarget === 'MC') {
+            handleAcquireAccountLease({
+              accountKey: makeAccountKey('MC', 'MASTER'),
+              roleType: 'MC',
+              displayName: config.mcName || '사회자',
+            });
+            setRoleView('MC');
+            setScenarioScreen('APP');
           } else if (passcodeTarget === 'PASTOR') {
+            handleAcquireAccountLease({
+              accountKey: makeAccountKey('PASTOR', 'MASTER'),
+              roleType: 'PASTOR',
+              displayName: config.pastorName || '강사님',
+            });
             setRoleView('PASTOR');
             setScenarioScreen('APP');
           }

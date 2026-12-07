@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   Award,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -16,6 +17,7 @@ import {
   Plus,
   Radio,
   RotateCcw,
+  ShieldAlert,
   Sparkles,
   Trash2,
   Trophy,
@@ -23,12 +25,14 @@ import {
   UserX,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import {
   buildBroadcastCueDeck,
   computeLiveMottoPools,
   DEFAULT_LANTERN_WALL_CUE_INDEX,
 } from '../lib/broadcastCues';
+import { ROLE_LABEL_KO } from '../lib/sessionGuard';
 import {
   computeTalentAwards,
   GRAND_AWARD_TITLE,
@@ -44,6 +48,7 @@ import {
   type Department,
   type DisputeRequest,
   type EventPhase,
+  type LoginSecurityState,
   type ParticipantRecord,
   type RankedMottoEntry,
   type TalentCategoryId,
@@ -59,6 +64,9 @@ interface BroadcastControlDeskProps {
   disputes: DisputeRequest[];
   talentState: TalentState;
   remoteState: BroadcastRemoteState;
+  securityState: LoginSecurityState;
+  onResolveLoginTakeover: (requestId: string, approve: boolean) => void;
+  onClearAllLoginLeases: () => void;
   onUpdateConfig: (patch: Partial<AppConfig>) => void;
   onUpdateTalentState: (updater: (prev: TalentState) => TalentState) => void;
   onUpdateRemoteState: (patch: Partial<BroadcastRemoteState>) => void;
@@ -73,7 +81,7 @@ interface BroadcastControlDeskProps {
   ) => void;
   onResetParticipantRecord: (participantId: string) => void;
   onResolveDispute: (disputeId: string, alsoReset: boolean) => void;
-  onOpenRehearsal?: () => void;
+  onOpenLiveBriefing?: () => void;
   onOpenProjectorInline?: () => void;
   onExit?: () => void;
 }
@@ -88,6 +96,9 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   disputes,
   talentState,
   remoteState,
+  securityState,
+  onResolveLoginTakeover,
+  onClearAllLoginLeases,
   onUpdateConfig,
   onUpdateTalentState,
   onUpdateRemoteState,
@@ -96,7 +107,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   onUpdateMessageAdmin,
   onResetParticipantRecord,
   onResolveDispute,
-  onOpenRehearsal,
+  onOpenLiveBriefing,
   onOpenProjectorInline,
   onExit,
 }) => {
@@ -106,6 +117,12 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
 
   const awardCutoffCount = remoteState.awardCutoffCount || 3;
   const empathyCutoffCount = remoteState.empathyCutoffCount || 3;
+
+  const pendingTakeovers = useMemo(
+    () => securityState.takeoverRequests.filter((r) => r.status === 'PENDING'),
+    [securityState.takeoverRequests]
+  );
+  const activeLeaseCount = Object.keys(securityState.activeLeases).length;
 
   const talentAwards = useMemo(() => computeTalentAwards(talentState), [talentState]);
   const activeTeams = useMemo(
@@ -168,7 +185,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   const deskTabs: { id: DeskTab; label: string }[] = [
     { id: 'TALENT_JUDGE', label: '🎭 1. 장기자랑 심사 관제 & 마감' },
     { id: 'MOTTO_AWARD', label: '🔮 2. 공식 표어 입력 & 수상·불참 제어' },
-    { id: 'BANNER_ADMIN', label: '🎨 3. 현수막 출력 & 성도 데이터 관리' },
+    { id: 'BANNER_ADMIN', label: '🎨 3. 현수막 · 계정 · 데이터 관리' },
   ];
 
   return (
@@ -184,9 +201,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
             <h1 className="text-base sm:text-lg font-black text-[#fde9a7]">
               방송실 듀얼모니터 통합 송출 조작창
             </h1>
-            <span className="text-xs text-slate-400 font-semibold hidden lg:inline">
-              모니터 1(조작) ↔ 모니터 2(F11 프로젝터 송출) 실시간 동기화 중
-            </span>
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -210,14 +224,14 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
               </button>
             )}
 
-            {onOpenRehearsal && (
+            {onOpenLiveBriefing && (
               <button
                 type="button"
-                onClick={onOpenRehearsal}
+                onClick={onOpenLiveBriefing}
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-emerald-700/80 hover:bg-emerald-600 text-xs font-extrabold text-white cursor-pointer"
               >
                 <GraduationCap className="w-4 h-4" />
-                리허설 서브앱
+                단상 성도 현장 시연 모드
               </button>
             )}
 
@@ -228,7 +242,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                 className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-white/8 hover:bg-rose-600/60 text-xs font-bold text-slate-200 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                나가기
+                로그아웃
               </button>
             )}
           </div>
@@ -237,6 +251,75 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
         {/* ===================================================================
+            URGENT DUPLICATE LOGIN VERIFICATION REQUEST BANNER (전 계정 공통!)
+           =================================================================== */}
+        {pendingTakeovers.length > 0 && (
+          <section
+            role="alert"
+            className="bg-amber-950/90 border-2 border-amber-400 rounded-3xl p-5 space-y-3 shadow-2xl"
+          >
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 text-amber-200 font-black text-base sm:text-lg">
+                <ShieldAlert className="w-6 h-6 text-amber-400 shrink-0 animate-bounce" />
+                <span>
+                  🚨 중복 로그인 본인 확인 승인 요청 ({pendingTakeovers.length}건)
+                </span>
+              </div>
+              <span className="text-xs text-amber-200/85 font-semibold">
+                승인 클릭 시 기존 로그인해 있던 화면은 즉시 차단(강제 로그아웃)되고 본인에게 접속이 전환됩니다!
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {pendingTakeovers.map((req) => (
+                <div
+                  key={req.id}
+                  className="bg-[#0b152d] border border-amber-400/45 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
+                >
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
+                        {ROLE_LABEL_KO[req.roleType]} 계정
+                      </span>
+                      {req.department && (
+                        <span className="text-xs font-extrabold text-blue-200">
+                          [{req.department}]
+                        </span>
+                      )}
+                      <strong className="text-base font-black text-white">
+                        {req.displayName} (뒷자리 {req.phoneLast4Masked})
+                      </strong>
+                    </div>
+                    <p className="text-xs text-slate-300 font-semibold">
+                      본인 확인 후 승인하시면 기존 접속자의 로그인을 즉시 막고 신규 접속을 허용합니다.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onResolveLoginTakeover(req.id, true)}
+                      className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-md"
+                    >
+                      <Check className="w-4 h-4" />
+                      본인 확인 승인 (기존 접속자 즉시 차단)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onResolveLoginTakeover(req.id, false)}
+                      className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                      반려
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* ===================================================================
             LIVE ON-AIR MONITOR + NEXT SLIDE PREVIEW + BGM DISSOLVE MIXER
            =================================================================== */}
         <section
@@ -244,7 +327,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
           className="bg-[#111e3b] border border-[#e5b446]/35 rounded-3xl p-5 sm:p-6 shadow-2xl space-y-5"
         >
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Monitor 1: LIVE ON SCREEN */}
             <div className="bg-[#071126] border-2 border-rose-500/80 rounded-2xl p-4 sm:p-5 space-y-2 relative overflow-hidden">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-xs font-black">
@@ -260,7 +342,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
               </p>
             </div>
 
-            {/* Monitor 2: NEXT SLIDE PREVIEW */}
             <div className="bg-[#091733] border-2 border-[#fde9a7]/45 rounded-2xl p-4 sm:p-5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#fde9a7] text-[#021a44] text-xs font-black">
@@ -285,7 +366,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
             </div>
           </div>
 
-          {/* Big Cue Transport + Audio Dissolve Controls */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-3 items-center">
             <div className="xl:col-span-5 flex items-center gap-2.5">
               <button
@@ -328,7 +408,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
               </select>
             </div>
 
-            {/* Smooth 1.8s Audio Dissolve Mute Box */}
             <div className="xl:col-span-4 bg-[#071126] border border-white/15 rounded-2xl px-4 py-2.5 flex items-center justify-between gap-3">
               <button
                 type="button"
@@ -372,7 +451,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
             </div>
           </div>
 
-          {/* Quick Section Jump Pills + Live Remote Stage Triggers */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span className="text-xs font-bold text-slate-400 mr-1">빠른 구간 점프:</span>
@@ -422,8 +500,17 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
               </button>
             </div>
 
-            {/* Context-Aware Remote Trigger Buttons */}
             <div className="flex items-center gap-2 flex-wrap">
+              {activeLeaseCount > 0 && (
+                <button
+                  type="button"
+                  onClick={onClearAllLoginLeases}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-bold text-slate-300 cursor-pointer"
+                >
+                  접속중 계정 잠금 전체해제 ({activeLeaseCount})
+                </button>
+              )}
+
               {currentCue.type === 'LANTERN_WALL' && (
                 <>
                   <button
@@ -477,15 +564,9 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
           </div>
         </section>
 
-        {/* ===================================================================
-            3-TAB STUDIO MANAGEMENT SWITCHER (modern-web-guidance: tabs)
-           =================================================================== */}
+        {/* 3-TAB STUDIO MANAGEMENT SWITCHER */}
         <div className="bg-[#111e3b] rounded-2xl p-2 border border-white/12">
-          <div
-            role="tablist"
-            aria-label="방송실 운영 탭"
-            className="mwg-tablist"
-          >
+          <div role="tablist" aria-label="방송실 운영 탭" className="mwg-tablist">
             {deskTabs.map((t, idx) => {
               const selected = activeTab === t.id;
               return (
@@ -517,28 +598,29 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
            =================================================================== */}
         {activeTab === 'TALENT_JUDGE' && (
           <div className="space-y-6">
-            {/* Lock / Unlock Banner for Pastor Letter Timing! */}
             <div className="bg-[#132347] border-2 border-[#f2c75c]/55 rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span
                     className={`px-3 py-0.5 rounded-full text-xs font-black ${
-                      talentState.votingLocked
-                        ? 'bg-rose-600 text-white'
-                        : 'bg-emerald-400 text-slate-950'
+                      talentAwards.isEvaluationFinalized
+                        ? 'bg-emerald-400 text-slate-950'
+                        : 'bg-amber-300 text-slate-950'
                     }`}
                   >
-                    {talentState.votingLocked ? '🔒 심사 최종 마감됨' : '🟢 심사 실시간 접수 중'}
+                    {talentAwards.isEvaluationFinalized
+                      ? '✅ 강사님·사회자 심사결과 열람 버튼 활성화됨!'
+                      : '⏳ 심사위원 최종 확정 대기 중'}
                   </span>
                   <span className="text-xs sm:text-sm font-bold text-[#fde9a7]">
-                    완료 심사위원: {talentAwards.completedJudgeCount} / {talentAwards.totalJudgeCount}명
+                    본인 최종확정: {talentAwards.confirmedJudgeCount} / {talentAwards.totalJudgeCount}명 (채점입력 {talentAwards.completedJudgeCount}명)
                   </span>
                 </div>
                 <h2 className="text-lg sm:text-xl font-black text-white">
-                  강사님 편지 낭독 시간에 [심사 마감]을 누르면 전 부서 수상 배정이 즉시 확정됩니다!
+                  심사위원 전원이 [최종 확정]을 누르거나 방송실에서 [강제 마감]을 누르면 강사님·사회자 화면에 순위표가 열립니다!
                 </h2>
                 <p className="text-xs sm:text-sm text-blue-200/85">
-                  종합 1위는 <strong>🏆 {GRAND_AWARD_TITLE}</strong>으로 확정 후 제외되며, 나머지 팀들은 각 항목 적합도 최고점 상으로 겹침 없이 1팀 1상 자동 배정됩니다.
+                  성도님 및 개별 심사위원 화면에는 전체 실시간 순위가 절대 공개되지 않습니다.
                 </p>
               </div>
 
@@ -559,24 +641,24 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                 {talentState.votingLocked ? (
                   <>
                     <Unlock className="w-5 h-5" />
-                    심사 마감 해제 (추가 수정 허용)
+                    방송실 전체 마감 해제
                   </>
                 ) : (
                   <>
                     <Lock className="w-5 h-5" />
-                    심사 마감 및 수상 배정 확정하기!
+                    방송실 전체 심사 강제 마감 & 확정!
                   </>
                 )}
               </button>
             </div>
 
-            {/* Live Computed Award Result Preview (Grand Prize + 6 Category Awards) */}
+            {/* Live Computed Award Result Preview */}
             <section className="bg-white text-slate-900 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h3 className="text-lg sm:text-xl font-black text-[#0b1933] flex items-center gap-2">
                     <Trophy className="w-5 h-5 text-amber-600" />
-                    실시간 자동 집계된 전 부서 수상 배정표 (성도 비공개)
+                    실시간 자동 집계된 전 부서 수상 배정표 (강사님·사회자·관리자 전용)
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-500 font-semibold">
                     송출 순서: <strong>부문상 1~{talentAwards.categoryAssignments.length}번 먼저 발표</strong> → 마지막 하이라이트로 <strong>🏆 {GRAND_AWARD_TITLE}</strong> 발표!
@@ -677,17 +759,16 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
               </div>
             </section>
 
-            {/* Judge Accounts & Completion Status + Performance Teams Editor */}
+            {/* Judge Accounts & Final Confirmation Status + Performance Teams Editor */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-              {/* Judge Accounts (Login via MemberPortal using Name + 4 digits!) */}
               <section className="lg:col-span-5 bg-white text-slate-900 rounded-3xl p-5 space-y-3.5 shadow-lg">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="font-black text-base sm:text-lg text-[#0b1933]">
-                      ⚖️ 심사위원 계정 관리
+                      ⚖️ 심사위원 계정 및 최종 확정 상태
                     </h3>
                     <p className="text-xs text-slate-500 font-semibold">
-                      첫 화면에서 아래 <strong>성함 + 뒷자리 4자리</strong> 입력 시 전용 심사 화면으로 입장합니다!
+                      심사위원이 본인 화면에서 [최종 확정] 클릭 시 잠기며 이곳에 확정 불이 들어옵니다!
                     </p>
                   </div>
                   <button
@@ -714,15 +795,13 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
 
                 <div className="space-y-2.5">
                   {talentState.judges.map((j) => {
-                    const done = isJudgeSheetComplete(
-                      talentState.scores[j.id],
-                      activeTeams,
-                      activeCategories
-                    );
+                    const sheet = talentState.scores[j.id];
+                    const done = isJudgeSheetComplete(sheet, activeTeams, activeCategories);
+                    const confirmed = Boolean(sheet?.confirmed);
                     return (
                       <div
                         key={j.id}
-                        className="p-3 rounded-2xl bg-[#f4f7fc] border border-slate-200 flex items-center justify-between gap-2"
+                        className="p-3 rounded-2xl bg-[#f4f7fc] border border-slate-200 flex flex-wrap items-center justify-between gap-2"
                       >
                         <div className="flex items-center gap-2 flex-1 min-w-0">
                           <input
@@ -737,7 +816,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                                 ),
                               }))
                             }
-                            className="w-28 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black text-[#0b1933]"
+                            className="w-24 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black text-[#0b1933]"
                           />
                           <input
                             type="text"
@@ -758,21 +837,44 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                                 ),
                               }))
                             }
-                            className="w-20 px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black tracking-widest text-[#03317b]"
+                            className="w-16 px-2 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black tracking-widest text-[#03317b]"
                           />
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">
-                          <span
-                            className={`px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
-                              done
-                                ? 'bg-emerald-100 text-emerald-800'
-                                : 'bg-amber-100 text-amber-900'
-                            }`}
-                          >
-                            {done && <CheckCircle2 className="w-3 h-3" />}
-                            {done ? '채점완료' : '작성대기'}
-                          </span>
+                          {confirmed ? (
+                            <button
+                              type="button"
+                              title="클릭 시 해당 심사위원 재수정 허용"
+                              onClick={() =>
+                                onUpdateTalentState((prev) => {
+                                  const cur = prev.scores[j.id];
+                                  if (!cur) return prev;
+                                  return {
+                                    ...prev,
+                                    scores: {
+                                      ...prev.scores,
+                                      [j.id]: { ...cur, confirmed: false },
+                                    },
+                                  };
+                                })
+                              }
+                              className="px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-600 text-white inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Lock className="w-3 h-3" /> 확정완료 (해제)
+                            </button>
+                          ) : (
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1 ${
+                                done
+                                  ? 'bg-blue-100 text-blue-800'
+                                  : 'bg-amber-100 text-amber-900'
+                              }`}
+                            >
+                              {done && <CheckCircle2 className="w-3 h-3" />}
+                              {done ? '입력완료·미확정' : '채점중'}
+                            </span>
+                          )}
                           {talentState.judges.length > 1 && (
                             <button
                               type="button"
@@ -795,7 +897,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                 </div>
               </section>
 
-              {/* Performance Teams (6~7 Teams Configurable!) */}
               <section className="lg:col-span-7 bg-white text-slate-900 rounded-3xl p-5 space-y-3.5 shadow-lg">
                 <div>
                   <h3 className="font-black text-base sm:text-lg text-[#0b1933]">
@@ -894,12 +995,9 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
           </div>
         )}
 
-        {/* ===================================================================
-            TAB 2: OFFICIAL MOTTO INPUT & PROPHET / EMPATHY WINNERS CONTROL
-           =================================================================== */}
+        {/* TAB 2: OFFICIAL MOTTO INPUT & PROPHET / EMPATHY WINNERS CONTROL */}
         {activeTab === 'MOTTO_AWARD' && (
           <div className="space-y-6">
-            {/* Official Motto Input & Event Phase Switcher */}
             <section className="bg-white text-slate-900 rounded-3xl p-5 sm:p-6 space-y-4 shadow-xl">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -999,9 +1097,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
               </div>
             </section>
 
-            {/* Side-by-Side Winner Lists: Prophet Award (1->2->3) & Empathy Award */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              {/* Left: Prophet Award Ranking */}
               <section className="bg-white text-slate-900 rounded-3xl p-5 space-y-3 shadow-lg">
                 <h3 className="font-black text-base sm:text-lg text-[#0b1933] flex items-center gap-1.5">
                   <Trophy className="w-5 h-5 text-amber-600" />
@@ -1059,7 +1155,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                 </div>
               </section>
 
-              {/* Right: 100% Congregation Empathy Award */}
               <section className="bg-white text-slate-900 rounded-3xl p-5 space-y-3 shadow-lg">
                 <h3 className="font-black text-base sm:text-lg text-[#0b1933] flex items-center gap-1.5">
                   <Heart className="w-5 h-5 text-rose-600 fill-current" />
@@ -1108,9 +1203,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
           </div>
         )}
 
-        {/* ===================================================================
-            TAB 3: SANCTUARY BANNER GENERATOR & PARTICIPANT DATA ADMIN
-           =================================================================== */}
+        {/* TAB 3: SANCTUARY BANNER GENERATOR & PARTICIPANT DATA ADMIN */}
         {activeTab === 'BANNER_ADMIN' && (
           <div className="bg-[#f4f7fc] text-slate-900 rounded-3xl p-2 sm:p-4">
             <AdminPanel

@@ -22,9 +22,12 @@ import { DEPARTMENTS, type Department, type ParticipantRecord } from '../lib/typ
 interface StickerCloudCanvasProps {
   participants: ParticipantRecord[];
   currentUserId?: string;
+  hasMyMessage?: boolean;
   showGoToMottoCta?: boolean;
   yearLabel?: string;
+  onGoToWriteMessage?: () => void;
   onGoToWriteMotto?: () => void;
+  onGoToMottoFeed?: () => void;
 }
 
 interface PlacedSticker {
@@ -88,9 +91,12 @@ const AMBIENT_LANTERNS = [
 export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
   participants,
   currentUserId,
+  hasMyMessage = true,
   showGoToMottoCta,
   yearLabel = '신 44년',
+  onGoToWriteMessage,
   onGoToWriteMotto,
+  onGoToMottoFeed,
 }) => {
   const defaultCanvasScale = () =>
     typeof window !== 'undefined' && window.innerWidth < 640 ? 0.43 : 0.68;
@@ -282,8 +288,41 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
 
   return (
     <div className="space-y-4">
+      {/* CTA when browsing BEFORE writing own message (Path: 구경 먼저 -> 나도 한마디 작성!) */}
+      {!hasMyMessage && onGoToWriteMessage && (
+        <div className="bento-card-gold p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 ring-2 ring-[#e5b446]/60">
+          <div>
+            <strong className="text-sm sm:text-base font-extrabold text-[#0b1933] block">
+              성도님들의 따뜻한 한마디 등불을 구경 중이십니다 🏮
+            </strong>
+            <span className="text-xs sm:text-sm text-slate-600 font-medium">
+              구경하신 뒤 원하실 때 언제든 내 한마디 등불을 남기거나 예상 표어를 둘러보실 수 있습니다!
+            </span>
+          </div>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={onGoToWriteMessage}
+              className="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl brand-gold-btn font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <span>✍️ 나도 한마디 쓰기</span>
+              <ArrowRight className="w-4 h-4" />
+            </button>
+            {onGoToMottoFeed && (
+              <button
+                type="button"
+                onClick={onGoToMottoFeed}
+                className="flex-1 sm:flex-none px-4 py-2.5 rounded-2xl bg-[#eef3fb] hover:bg-[#dfe9f9] text-[#03317b] font-extrabold text-xs sm:text-sm cursor-pointer"
+              >
+                🔮 예상 표어 구경
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Direct Cross-Navigation CTA Banner when user submitted message but hasn't submitted motto yet! */}
-      {showGoToMottoCta && onGoToWriteMotto && (
+      {hasMyMessage && showGoToMottoCta && onGoToWriteMotto && (
         <div className="bento-card-gold p-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 ring-2 ring-[#e5b446]/60">
           <div className="flex items-center gap-3">
             <span className="w-10 h-10 rounded-2xl brand-gold-badge flex items-center justify-center shrink-0">
@@ -291,21 +330,32 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
             </span>
             <div>
               <strong className="text-sm sm:text-base font-extrabold text-[#0b1933] block">
-                한마디 등불이 밤하늘에 띄워졌습니다! ✨
+                한마디 등불이 밤하늘에 띄워졌습니다! ✨ (1개 항목만 참여하셔도 정상 등록됩니다)
               </strong>
               <span className="text-xs sm:text-sm text-slate-600 font-medium">
-                이어서 송구영신예배 현장 시상이 걸린 <strong>{yearLabel} 신천지 표어 맞추기</strong>에도 바로 도전해 보세요!
+                원하시면 이어서 송구영신예배 현장 시상이 걸린 <strong>{yearLabel} 신천지 표어 맞추기</strong>에도 도전해 보세요!
               </span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onGoToWriteMotto}
-            className="w-full sm:w-auto px-5 py-3 rounded-2xl brand-royal-btn font-extrabold text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <span>{yearLabel} 신천지 표어 맞추러 가기</span>
-            <ArrowRight className="w-4 h-4 text-[#fde9a7]" />
-          </button>
+          <div className="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={onGoToWriteMotto}
+              className="flex-1 sm:flex-none px-5 py-3 rounded-2xl brand-royal-btn font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <span>{yearLabel} 신천지 표어 도전하기</span>
+              <ArrowRight className="w-4 h-4 text-[#fde9a7]" />
+            </button>
+            {onGoToMottoFeed && (
+              <button
+                type="button"
+                onClick={onGoToMottoFeed}
+                className="px-4 py-3 rounded-2xl bg-[#eef3fb] hover:bg-[#dfe9f9] text-[#03317b] font-extrabold text-xs sm:text-sm cursor-pointer shrink-0"
+              >
+                표어 구경·공감
+              </button>
+            )}
+          </div>
         </div>
       )}
 

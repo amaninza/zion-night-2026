@@ -4,8 +4,8 @@ import {
   Award,
   Clock,
   FileCheck2,
-  GraduationCap,
   Lock,
+  Mic,
   Monitor,
   Presentation,
   QrCode,
@@ -55,13 +55,13 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
     spanWide?: boolean;
   }[] = [
     {
-      id: 'SCENARIO_REHEARSAL_SUBAPP',
+      id: 'SCENARIO_LIVE_BRIEFING',
       num: '01',
-      phaseTag: '광고·브리핑 시간 실시간 실습용 · 본 행사 데이터 완전 분리',
-      title: '어르신도 쉽게 따라 하는 『브리핑 리허설 서브앱』 (?rehearsal=1)',
-      desc: '왕글씨 3단계 실습(예시 문구 원터치 입력 포함)과 본당 브리핑 대형 QR + 실시간 도착 연습 등불 화면을 독립 운영합니다.',
-      sampleAccount: '리허설 전용 실습앱 열기 (성도 왕글씨 ↔ 본당 QR 화면 전환)',
-      icon: <GraduationCap className="w-5 h-5" />,
+      phaseTag: '단상 무선 HDMI 브리핑·따라하기 전용 (실제 앱 그대로 · 당첨순위 미노출)',
+      title: '🎤 성도 현장 시연 · 따라하기 모드 (0건 클린 리셋 → 대기+QR → 실제 입력 → 등불·표어 전체화면 → 채점기준)',
+      desc: '발표 전 0건 리셋 후 실제 성도 앱 그대로 ① 대기+QR 스캔 → ② 5가지 참여 동선(구경·공감 우선, 한마디↔표어, 단독 작성) → ③ 한마디 등불 전체화면 → ④ 예상 표어 전체화면 → ⑤ 100점 채점기준 마무리까지 한 번에 진행합니다!',
+      sampleAccount: '단상 무선 HDMI 성도 시연 모드 열기 (QR 스캔 시 성도 휴대폰은 실제 참여창 직행)',
+      icon: <Presentation className="w-5 h-5" />,
       highlight: 'GOLD',
       spanWide: true,
     },
@@ -77,8 +77,8 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
       id: 'SCENARIO_2_NEW_USER',
       num: '03',
       phaseTag: '12/31 06:00 오픈 ~ 23:00 마감',
-      title: '선택창 직행 · 실시간 참여자 수 · 23:00 디스카운터',
-      desc: '06시 정각 선택창이 바로 열리며 하단 참여 성도 수, 마감 디스카운터, 골고루 섞인 예상 표어 공감을 하루 종일 즐깁니다.',
+      title: '선택창 직행 · 5가지 자유 참여 동선 · 중복로그인 차단',
+      desc: '작성 전 먼저 구경·공감하기, 한마디만/표어만 작성하기, 이어서 작성하기 및 중복 로그인 시 관리자 본인확인 승인 요청을 체험합니다.',
       sampleAccount: '자동 입력 · 청년회 김신규 (5555)',
       icon: <UserPlus className="w-5 h-5" />,
       highlight: 'GOLD',
@@ -100,33 +100,43 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
       desc: '시계 위치가 “작성이 종료되었습니다”로 전환되며, 공식 표어가 입력된 뒤에도 일반 성도 화면에는 채점 순위가 절대 노출되지 않습니다!',
       sampleAccount: '자동 로그인 · 청년회 이요한 (0124)',
       icon: <Lock className="w-5 h-5" />,
-      highlight: 'ROYAL',
     },
     {
       id: 'SCENARIO_5_JUDGE_MOBILE',
       num: '06',
-      phaseTag: '시온의 밤 장기자랑 심사위원 전용 (성함+번호 입장)',
-      title: `원터치 공연 심사표 (15~20점 · 6개 부문상 & ${GRAND_AWARD_TITLE})`,
-      desc: '공연 순서별 탭을 자유롭게 넘기며 6개 센스 상 항목에 15~20점 버튼을 터치합니다. 강사님 편지 중 관리자 마감 시 즉시 잠깁니다.',
-      sampleAccount: '자동 로그인 · 심사위원1 (1001)',
+      phaseTag: '심사위원 전용 (전체 순위 비공개 · 마지막 [내 심사 최종 확정] 잠금)',
+      title: `원터치 공연 심사표 & [최종 확정] 잠금 시뮬레이션`,
+      desc: '공연 중 앞·뒤 팀 점수를 조절한 뒤 마지막에 [내 심사 최종 확정]을 누르면 즉시 잠기며 강사님·사회자 화면의 결과 열람 버튼이 활성화됩니다!',
+      sampleAccount: '미확정 샘플 진입 · 심사위원4 (1004) → 확정 버튼 눌러보기!',
       icon: <Scale className="w-5 h-5" />,
       highlight: 'GOLD',
     },
     {
-      id: 'SCENARIO_6_PASTOR_AWARD',
+      id: 'SCENARIO_MC_STAGE',
       num: '07',
-      phaseTag: '담임강사님 전용 열람 · 2번 터치 오터치 방지',
-      title: `단상 전용 🔮 ${MOTTO_PROPHET_TITLE}(1위→) & 💓 ${MOTTO_EMPATHY_TITLE} 뷰`,
-      desc: '강사님께만 공개되는 종합 채점 순위(1위→2위→3위 정방향 차순위 승계)와 100% 성도 공감순 순위를 큰 글씨로 확인·체크합니다.',
-      sampleAccount: '강사님 단상 시상 뷰 열기',
+      phaseTag: '사회자 전용 계정 (사회자 / 2026) · 심사 전원 확정 시 순위 활성화',
+      title: `사회자 전용 진행 큐시트 & 공연 심사평가 수상 배정표`,
+      desc: '심사위원 전원 최종확정(또는 방송실 마감) 시 [심사평가 순위·수상 명단] 버튼이 활성화되어 부문상 6개 → 거제 플라잉상 순서와 배정 원리를 확인합니다.',
+      sampleAccount: '사회자 전용 진행 뷰 열기 (사회자 / 2026)',
+      icon: <Mic className="w-5 h-5" />,
+      highlight: 'ROYAL',
+    },
+    {
+      id: 'SCENARIO_6_PASTOR_AWARD',
+      num: '08',
+      phaseTag: '담임강사님 전용 계정 (강사님 / 1231) · 공연 순위 + 표어 순위 통합 열람',
+      title: `담임강사님 단상 뷰 (공연 심사평가 순위 + 🔮 ${MOTTO_PROPHET_TITLE} + 💓 ${MOTTO_EMPATHY_TITLE})`,
+      desc: '심사 확정 시 활성화되는 공연 수상 배정표와 강사님께만 공개되는 표어 채점 순위(1위→2위→3위 정방향 차순위 승계)·성도 공감 순위를 열람합니다.',
+      sampleAccount: '담임강사님 단상 시상 뷰 열기 (강사님 / 1231)',
       icon: <Award className="w-5 h-5" />,
+      highlight: 'GOLD',
     },
     {
       id: 'SCENARIO_7_CONTROL_DESK',
-      num: '08',
-      phaseTag: '방송실 모니터 1 전용 (?window=control)',
-      title: '듀얼모니터 통합 송출 조작창 (다음 슬라이드 미리보기 · 심사 마감 · 디졸브 음소거)',
-      desc: '송출 전용 새 창(?window=projector)을 프로젝터로 넘겨두고, 다음 슬라이드 확인·1.8초 BGM 디졸브 음소거·심사 마감·불참 당김·현수막을 한곳에서 조작합니다!',
+      num: '09',
+      phaseTag: '방송실 모니터 1 전용 (?window=control · 관리자 / 4344)',
+      title: '듀얼모니터 통합 송출 조작창 (중복로그인 승인 · 다음 슬라이드 미리보기 · 디졸브 음소거)',
+      desc: '송출 전용 새 창(?window=projector) 연동, 전 계정 중복 로그인 본인확인 승인(기존 접속 즉시 차단), 1.8초 BGM 디졸브 음소거, 심사 마감을 통합 제어합니다.',
       sampleAccount: '방송실 마스터 컨트롤 데스크 열기',
       icon: <Monitor className="w-5 h-5" />,
       highlight: 'GOLD',
@@ -134,7 +144,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
     },
     {
       id: 'SCENARIO_8_BROADCAST_PROJECTOR',
-      num: '09',
+      num: '10',
       phaseTag: '본당 프로젝터 송출 화면 (?window=projector · 기본 시작: 한마디 등불월)',
       title: `본당 스크린 전체 연출 (등불월 → 13초 공연오프닝·부문상·${GRAND_AWARD_TITLE} → ${MOTTO_PROPHET_TITLE}(1→2→3위) → ${MOTTO_EMPATHY_TITLE} → 엔딩)`,
       desc: '처음 켜자마자 한마디 등불월이 흐르며, 장기자랑 전원 수상 연출과 1위부터 발표되는 예언자상(청랑·청순 차순위 당김 포함), 성도 공감 원픽상까지 완벽히 이어집니다.',
@@ -147,12 +157,11 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto py-5 sm:py-8 px-4 space-y-7">
-      {/* Editorial Year-End Hero Stage */}
       <section className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-6 pb-32 sm:py-10 px-5 sm:px-10">
         <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5 mb-6 sm:mb-8">
           <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge font-extrabold text-xs tracking-tight">
             <Sparkles className="w-3.5 h-3.5" />
-            신 43년 거제교회 시온의 밤 · V2 통합 시연 스튜디오
+            신 43년 거제교회 시온의 밤 · 통합 운영 & 시연 스튜디오
           </span>
 
           <div className="flex items-center gap-2 flex-wrap">
@@ -163,7 +172,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-amber-400/20 hover:bg-amber-400/35 text-[#fde9a7] text-xs font-extrabold border border-[#fde9a7]/40 transition"
             >
               <Presentation className="w-3.5 h-3.5" />
-              기획안 16:9 슬라이드 열기
+              기획안 16:9 슬라이드
             </a>
             <button
               type="button"
@@ -171,7 +180,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/12 hover:bg-white/20 backdrop-blur-md text-white text-xs font-bold border border-white/20 cursor-pointer transition"
             >
               <QrCode className="w-3.5 h-3.5 text-[#fde9a7]" />
-              모바일 QR 스캔
+              성도 접속용 QR
             </button>
             <button
               type="button"
@@ -179,7 +188,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/8 hover:bg-rose-500/30 backdrop-blur-md text-blue-100 text-xs font-semibold border border-white/15 cursor-pointer transition"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              샘플 리셋
+              샘플 32명 복원 리셋
             </button>
           </div>
         </div>
@@ -194,7 +203,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
             <span className="text-gold-gradient">함께 날다</span>
           </h1>
           <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed max-w-lg mx-auto pt-1">
-            브리핑 리허설 서브앱 · 06:00~23:00 타이머 · 장기자랑 심사위원 채점({GRAND_AWARD_TITLE}) · 🔮 {MOTTO_PROPHET_TITLE}(‘{officialAnswer}’, {participantCount}명) · 방송실 듀얼모니터 컨트롤창이 모두 준비되어 있습니다.
+            단상 무선 HDMI 현장 시연 모드(01번) · 심사위원 최종확정 잠금(06번) · 사회자·강사님 전용 순위 열람(07·08번) · 방송실 듀얼모니터 조작창(09번)이 준비되어 있습니다. (현재 데이터: <strong>{participantCount}명</strong> · 기준 표어: <strong>‘{officialAnswer}’</strong>)
           </p>
         </div>
 
@@ -213,7 +222,6 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
         />
       </section>
 
-      {/* Modern Bento Scenario Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {scenarios.map((sc) => {
           const isWide = Boolean(sc.spanWide);

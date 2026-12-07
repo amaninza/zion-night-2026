@@ -2,8 +2,8 @@ import type {
   JudgeAccount,
   JudgeScoreSheet,
   TalentAwardComputation,
-  TalentCategoryAward,
   TalentCategoryAssignment,
+  TalentCategoryAward,
   TalentCategoryId,
   TalentState,
   TalentTeam,
@@ -130,9 +130,12 @@ export function createInitialTalentState(): TalentState {
   ];
 
   const now = new Date().toISOString();
+  // Judges 1~3 are pre-confirmed; Judge 4 has scores filled and is ready to press [최종 평가 확정] in demo!
   const scores: Record<string, JudgeScoreSheet> = {
     'judge-1': {
       judgeId: 'judge-1',
+      confirmed: true,
+      confirmedAt: now,
       updatedAt: now,
       teamScores: {
         'team-1': { faith: 18, perfection: 17, emotion: 19, fun: 19, teamwork: 19, passion: 18 },
@@ -146,6 +149,8 @@ export function createInitialTalentState(): TalentState {
     },
     'judge-2': {
       judgeId: 'judge-2',
+      confirmed: true,
+      confirmedAt: now,
       updatedAt: now,
       teamScores: {
         'team-1': { faith: 17, perfection: 18, emotion: 18, fun: 19, teamwork: 20, passion: 19 },
@@ -159,6 +164,8 @@ export function createInitialTalentState(): TalentState {
     },
     'judge-3': {
       judgeId: 'judge-3',
+      confirmed: true,
+      confirmedAt: now,
       updatedAt: now,
       teamScores: {
         'team-1': { faith: 18, perfection: 17, emotion: 18, fun: 19, teamwork: 20, passion: 18 },
@@ -168,6 +175,20 @@ export function createInitialTalentState(): TalentState {
         'team-5': { faith: 20, perfection: 20, emotion: 19, fun: 20, teamwork: 19, passion: 20 },
         'team-6': { faith: 19, perfection: 17, emotion: 20, fun: 17, teamwork: 18, passion: 17 },
         'team-7': { faith: 20, perfection: 18, emotion: 18, fun: 18, teamwork: 18, passion: 18 },
+      },
+    },
+    'judge-4': {
+      judgeId: 'judge-4',
+      confirmed: false,
+      updatedAt: now,
+      teamScores: {
+        'team-1': { faith: 18, perfection: 18, emotion: 18, fun: 19, teamwork: 20, passion: 18 },
+        'team-2': { faith: 17, perfection: 19, emotion: 17, fun: 18, teamwork: 18, passion: 20 },
+        'team-3': { faith: 19, perfection: 20, emotion: 19, fun: 17, teamwork: 19, passion: 18 },
+        'team-4': { faith: 17, perfection: 17, emotion: 18, fun: 20, teamwork: 18, passion: 19 },
+        'team-5': { faith: 20, perfection: 20, emotion: 20, fun: 19, teamwork: 20, passion: 20 },
+        'team-6': { faith: 19, perfection: 17, emotion: 20, fun: 17, teamwork: 18, passion: 17 },
+        'team-7': { faith: 20, perfection: 18, emotion: 18, fun: 17, teamwork: 18, passion: 18 },
       },
     },
   };
@@ -186,7 +207,6 @@ function clampTalentScore(val: number | undefined): number {
   return Math.max(TALENT_MIN_SCORE, Math.min(TALENT_MAX_SCORE, Math.round(val)));
 }
 
-/** Generate all permutations of indices [0..n-1] (n <= 6 -> max 720, runs in <0.2ms) */
 function getPermutations(n: number): number[][] {
   const result: number[][] = [];
   const used = new Array(n).fill(false);
@@ -228,10 +248,14 @@ export function isJudgeSheetComplete(
  * 1) Overall 1st place -> '거제 플라잉상' (Grand Prize), removed from category pool!
  * 2) Optimal 1-to-1 category award matching across all remaining active teams so EVERY
  *    remaining department wins the exact category award where their relative + absolute score shines most!
+ * 3) Finalization flag (all judges confirmed OR admin votingLocked) that unlocks Pastor/MC result button!
  */
 export function computeTalentAwards(state: TalentState): TalentAwardComputation {
   const activeTeams = [...state.teams].filter((t) => t.active).sort((a, b) => a.order - b.order);
-  const categoryCount = Math.max(1, Math.min(TALENT_CATEGORY_AWARDS.length, Math.max(1, activeTeams.length - 1)));
+  const categoryCount = Math.max(
+    1,
+    Math.min(TALENT_CATEGORY_AWARDS.length, Math.max(1, activeTeams.length - 1))
+  );
   const activeCategories = TALENT_CATEGORY_AWARDS.slice(0, categoryCount);
 
   const submittedSheets = state.judges
@@ -242,13 +266,23 @@ export function computeTalentAwards(state: TalentState): TalentAwardComputation 
     isJudgeSheetComplete(state.scores[j.id], activeTeams, activeCategories)
   ).length;
 
+  const confirmedJudgeCount = state.judges.filter((j) =>
+    Boolean(state.scores[j.id]?.confirmed)
+  ).length;
+
+  const isEvaluationFinalized = Boolean(
+    state.votingLocked || (state.judges.length > 0 && confirmedJudgeCount === state.judges.length)
+  );
+
   if (activeTeams.length === 0) {
     return {
       grandWinner: null,
       categoryAssignments: [],
       allTeamRankings: [],
       completedJudgeCount,
+      confirmedJudgeCount,
       totalJudgeCount: state.judges.length,
+      isEvaluationFinalized,
     };
   }
 
@@ -285,7 +319,6 @@ export function computeTalentAwards(state: TalentState): TalentAwardComputation 
     };
   });
 
-  // Sort by totalAvg DESC, then peak category score DESC, then 'faith' score DESC
   const allTeamRankings = [...teamStats].sort((a, b) => {
     if (b.totalAvg !== a.totalAvg) return b.totalAvg - a.totalAvg;
     if (b.peakCat !== a.peakCat) return b.peakCat - a.peakCat;
@@ -301,7 +334,6 @@ export function computeTalentAwards(state: TalentState): TalentAwardComputation 
     score100: topWinnerStat.score100,
   };
 
-  // Exclude Grand Prize winner so remaining teams each receive a distinct category award!
   const remainingStats = allTeamRankings.slice(1, 1 + activeCategories.length);
   const k = remainingStats.length;
 
@@ -311,7 +343,9 @@ export function computeTalentAwards(state: TalentState): TalentAwardComputation 
       categoryAssignments: [],
       allTeamRankings,
       completedJudgeCount,
+      confirmedJudgeCount,
       totalJudgeCount: state.judges.length,
+      isEvaluationFinalized,
     };
   }
 
@@ -323,7 +357,6 @@ export function computeTalentAwards(state: TalentState): TalentAwardComputation 
   let bestWeight = -Infinity;
 
   for (const perm of perms) {
-    // perm[catIdx] = teamIdx in remainingStats
     let validWithOverrides = true;
     let weight = 0;
 
@@ -338,7 +371,7 @@ export function computeTalentAwards(state: TalentState): TalentAwardComputation 
         }
       }
       const raw = tStat.categoryAvgs[award.id];
-      const relativeStrength = raw - tStat.meanCat; // ensures each team gets its own standout strength!
+      const relativeStrength = raw - tStat.meanCat;
       weight += raw + relativeStrength * 2.4;
     }
 
@@ -366,6 +399,8 @@ export function computeTalentAwards(state: TalentState): TalentAwardComputation 
     categoryAssignments,
     allTeamRankings,
     completedJudgeCount,
+    confirmedJudgeCount,
     totalJudgeCount: state.judges.length,
+    isEvaluationFinalized,
   };
 }
