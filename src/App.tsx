@@ -1402,6 +1402,8 @@ export function App() {
               officialAnswer={config.officialMottoAnswer}
               rankedEntries={rankedEntries}
               talentState={talentState}
+              awardCutoffCount={remoteState.awardCutoffCount || 3}
+              empathyCutoffCount={remoteState.empathyCutoffCount || 3}
               onToggleCalledOnStage={(id) => handleTogglePastorField(id, 'calledOnStage')}
               onToggleAbsentOnStage={(id) => handleTogglePastorField(id, 'absentOnStage')}
               onToggleSpecialAward={(id) => handleTogglePastorField(id, 'specialAwarded')}

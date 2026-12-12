@@ -147,7 +147,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
       num: '10',
       phaseTag: '본당 프로젝터 송출 화면 (?window=projector · 기본 시작: 한마디 등불월)',
       title: `본당 스크린 전체 연출 (등불월 → 13초 공연오프닝·부문상·${GRAND_AWARD_TITLE} → ${MOTTO_PROPHET_TITLE}(1→2→3위) → ${MOTTO_EMPATHY_TITLE} → 엔딩)`,
-      desc: '처음 켜자마자 한마디 등불월이 흐르며, 장기자랑 전원 수상 연출과 1위부터 발표되는 예언자상(청랑·청순 차순위 당김 포함), 성도 공감 원픽상까지 완벽히 이어집니다.',
+      desc: `처음 켜자마자 한마디 등불월이 흐르며, 장기자랑 전원 수상 연출과 1위부터 발표되는 ${MOTTO_PROPHET_TITLE}(청랑·청순 차순위 당김 포함), ${MOTTO_EMPATHY_TITLE}까지 완벽히 이어집니다.`,
       sampleAccount: '16:9 본당 프로젝터 화면 바로 보기 (← → 키보드 · F 전체화면 · M 디졸브음소거)',
       icon: <Tv className="w-5 h-5" />,
       highlight: 'ROYAL',

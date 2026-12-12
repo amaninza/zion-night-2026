@@ -10,8 +10,8 @@ import type {
 } from './types';
 
 export const GRAND_AWARD_TITLE = '거제 플라잉상';
-export const MOTTO_PROPHET_TITLE = '예언자상';
-export const MOTTO_EMPATHY_TITLE = '성도 공감 원픽상';
+export const MOTTO_PROPHET_TITLE = '하늘과 통했상';
+export const MOTTO_EMPATHY_TITLE = '우리 마음 통했상';
 
 export const TALENT_MIN_SCORE = 15;
 export const TALENT_MAX_SCORE = 20;

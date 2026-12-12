@@ -489,7 +489,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                 onClick={() => jumpToCueType('RACE_STANDBY')}
                 className="px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/40 border border-rose-300/35 text-xs font-extrabold text-rose-100 cursor-pointer"
               >
-                💓 성도 공감 원픽상
+                💓 {MOTTO_EMPATHY_TITLE}
               </button>
               <button
                 type="button"
@@ -1074,9 +1074,9 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                     }
                     className="rounded-xl border border-slate-300 px-2.5 py-1.5 font-extrabold text-[#03317b]"
                   >
-                    <option value={1}>1위 예언자상 단독 (1명)</option>
-                    <option value={3}>1위 예언자상 ~ 3위 (3명)</option>
-                    <option value={5}>1위 예언자상 ~ 5위 (5명)</option>
+                    <option value={1}>1위 {MOTTO_PROPHET_TITLE} 단독 (1명)</option>
+                    <option value={3}>1위 ~ 3위 {MOTTO_PROPHET_TITLE} (3명)</option>
+                    <option value={5}>1위 ~ 5위 {MOTTO_PROPHET_TITLE} (5명)</option>
                   </select>
                 </label>
 

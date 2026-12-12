@@ -27,6 +27,8 @@ interface PastorViewProps {
   officialAnswer: string;
   rankedEntries: RankedMottoEntry[];
   talentState: TalentState;
+  awardCutoffCount?: number;
+  empathyCutoffCount?: number;
   onToggleCalledOnStage: (participantId: string) => void;
   onToggleAbsentOnStage: (participantId: string) => void;
   onToggleSpecialAward: (participantId: string) => void;
@@ -39,6 +41,8 @@ export const PastorView: React.FC<PastorViewProps> = ({
   officialAnswer,
   rankedEntries,
   talentState,
+  awardCutoffCount = 3,
+  empathyCutoffCount = 3,
   onToggleCalledOnStage,
   onToggleAbsentOnStage,
   onToggleSpecialAward,
@@ -112,13 +116,28 @@ export const PastorView: React.FC<PastorViewProps> = ({
     return map;
   }, [rankedEntries]);
 
-  const mainTop3Ids = useMemo(() => {
+  const mainWinnerIds = useMemo(() => {
     const ids = new Set<string>();
     for (const [pid, ord] of effectiveMainOrderMap.entries()) {
-      if (ord <= 3) ids.add(pid);
+      if (ord <= awardCutoffCount) ids.add(pid);
     }
     return ids;
-  }, [effectiveMainOrderMap]);
+  }, [effectiveMainOrderMap, awardCutoffCount]);
+
+  // Effective Empathy shifted rank map (excluding Prophet winners AND excluding absentees, 100% matching Projector!)
+  const effectiveEmpathyOrderMap = useMemo(() => {
+    const pool = rankedEntries
+      .filter((e) => !e.absentOnStage && !mainWinnerIds.has(e.participantId))
+      .sort(
+        (a, b) =>
+          b.likes - a.likes ||
+          b.score.total - a.score.total ||
+          new Date(a.submittedAt).getTime() - new Date(b.submittedAt).getTime()
+      );
+    const map = new Map<string, number>();
+    pool.forEach((e, i) => map.set(e.participantId, i + 1));
+    return map;
+  }, [rankedEntries, mainWinnerIds]);
 
   // Tab 2: 100% Congregation Empathy Ranking ('성도 공감 원픽상')
   const empathyCandidates = useMemo(() => {
@@ -126,7 +145,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
     let base = [...rankedEntries];
 
     if (empathyFilter === 'PURE_LIKES') {
-      base = base.filter((e) => !mainTop3Ids.has(e.participantId));
+      base = base.filter((e) => !mainWinnerIds.has(e.participantId));
       base.sort(
         (a, b) =>
           b.likes - a.likes ||
@@ -146,7 +165,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
       );
     }
     return base;
-  }, [rankedEntries, empathyFilter, searchQuery, mainTop3Ids]);
+  }, [rankedEntries, empathyFilter, searchQuery, mainWinnerIds]);
 
   const highScorers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -459,7 +478,7 @@ export const PastorView: React.FC<PastorViewProps> = ({
                 💓 {MOTTO_EMPATHY_TITLE} 실시간 순위 (성도 공감 100% 기준)
               </h2>
               <p className="text-xs sm:text-sm text-rose-900/80">
-                본상(1~3위) 수상자를 제외하고 성도님들이 직접 누른 공감(❤️) 득표수 순위로 자동 집계됩니다!
+                <strong>{MOTTO_PROPHET_TITLE}({awardCutoffCount === 1 ? '1위 단독' : `1~${awardCutoffCount}위`}) 수상자를 먼저 확정한 뒤 공감 순위에서 자동 제외</strong>하고, 남은 성도님들의 공감(❤️) 득표수 순위로 자동 집계됩니다!
               </p>
             </div>
 
@@ -490,32 +509,34 @@ export const PastorView: React.FC<PastorViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {empathyCandidates.map((entry, idx) => {
+            {empathyCandidates.map((entry) => {
               const deptBadge = DEPARTMENT_BADGE_STYLES[entry.department];
+              const empRank = effectiveEmpathyOrderMap.get(entry.participantId);
+              const inEmpCutoff = empRank !== undefined && empRank <= empathyCutoffCount;
               return (
                 <article
                   key={entry.participantId}
                   className={`rounded-3xl border-2 p-6 flex flex-col justify-between gap-4 transition shadow-sm ${
                     entry.absentOnStage
                       ? 'bg-rose-50/50 border-rose-300 opacity-60'
-                      : idx < 3 && empathyFilter === 'PURE_LIKES'
+                      : inEmpCutoff && empathyFilter === 'PURE_LIKES'
                       ? 'bg-white border-rose-400 ring-2 ring-rose-200 shadow-md'
                       : 'bg-white border-stone-200'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 flex-wrap">
-                      {empathyFilter === 'PURE_LIKES' && !entry.absentOnStage && (
+                      {empathyFilter === 'PURE_LIKES' && empRank !== undefined && (
                         <span
                           className={`px-3 py-1 rounded-full text-xs font-black ${
-                            idx === 0
+                            empRank === 1
                               ? 'bg-rose-600 text-white'
-                              : idx < 3
+                              : inEmpCutoff
                               ? 'bg-rose-100 text-rose-900'
                               : 'bg-stone-100 text-stone-700'
                           }`}
                         >
-                          공감 {idx + 1}위
+                          공감 {empRank}위
                         </span>
                       )}
                       <span

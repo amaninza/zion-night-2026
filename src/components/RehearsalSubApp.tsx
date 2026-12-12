@@ -530,7 +530,7 @@ export const RehearsalSubApp: React.FC<RehearsalSubAppProps> = ({
 
                 <div>
                   <label htmlFor="reh-motto" className="block text-base font-black text-[#0b1933] mb-1.5">
-                    2) 내가 상상하는 {yearLabel} 신천지 표어 (예언자상 체험)
+                    2) 내가 상상하는 {yearLabel} 신천지 표어 (하늘과 통했상 체험)
                   </label>
                   <input
                     id="reh-motto"
