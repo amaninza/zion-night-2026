@@ -71,7 +71,7 @@ const STORAGE_KEYS = {
   CONFIG: 'zion_night_2026_config_v4',
   DEVICE_LOCK: 'zion_night_2026_device_lock_v4',
   DISPUTES: 'zion_night_2026_disputes_v4',
-  TALENT: 'zion_night_2026_talent_v3',
+  TALENT: 'zion_night_2026_talent_v4',
   REMOTE: 'zion_night_2026_remote_v2',
   SECURITY: 'zion_night_2026_security_v1',
 };
@@ -116,19 +116,27 @@ function computeRealTimePhase(): EventPhase {
 function getInitialUrlFlags(): {
   isRehearsalUrl: boolean;
   isCleanJoinUrl: boolean;
+  isDirectBriefingUrl: boolean;
   windowMode: 'projector' | 'control' | null;
   dbFromUrl: string;
 } {
   if (typeof window === 'undefined') {
-    return { isRehearsalUrl: false, isCleanJoinUrl: false, windowMode: null, dbFromUrl: '' };
+    return {
+      isRehearsalUrl: false,
+      isCleanJoinUrl: false,
+      isDirectBriefingUrl: false,
+      windowMode: null,
+      dbFromUrl: '',
+    };
   }
   const params = new URLSearchParams(window.location.search);
   const isRehearsalUrl = params.get('rehearsal') === '1';
   const isCleanJoinUrl = params.get('join') === '1';
+  const isDirectBriefingUrl = params.get('briefing') === '1';
   const w = params.get('window');
   const windowMode = w === 'projector' || w === 'control' ? w : null;
   const dbFromUrl = normalizeFirebaseDbUrl(params.get('db') ?? '');
-  return { isRehearsalUrl, isCleanJoinUrl, windowMode, dbFromUrl };
+  return { isRehearsalUrl, isCleanJoinUrl, isDirectBriefingUrl, windowMode, dbFromUrl };
 }
 
 export function App() {
@@ -424,17 +432,18 @@ export function App() {
   // Navigation & Scenario States
   const [scenarioScreen, setScenarioScreen] = useState<'LAUNCHER' | 'REHEARSAL' | 'APP'>(() => {
     if (urlFlags.isRehearsalUrl) return 'REHEARSAL';
-    if (urlFlags.windowMode || urlFlags.isCleanJoinUrl) return 'APP';
+    if (urlFlags.windowMode || urlFlags.isCleanJoinUrl || urlFlags.isDirectBriefingUrl) return 'APP';
     return 'LAUNCHER';
   });
 
   const [roleView, setRoleView] = useState<ActiveRoleView>(() => {
     if (urlFlags.windowMode === 'projector') return 'BROADCAST';
     if (urlFlags.windowMode === 'control') return 'CONTROL';
+    if (urlFlags.isDirectBriefingUrl) return 'LIVE_BRIEFING';
     return 'MEMBER';
   });
 
-  const [briefingStep, setBriefingStep] = useState<BriefingStageStep>('STEP_1_WAITING_QR');
+  const [briefingStep, setBriefingStep] = useState<BriefingStageStep>('STEP_0_TITLE_COVER');
   const [activeJudge, setActiveJudge] = useState<JudgeAccount | null>(() => null);
   const [footerGuardArmed, setFooterGuardArmed] = useState<'PASTOR' | 'MC' | 'ADMIN' | null>(null);
   const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
@@ -700,7 +709,7 @@ export function App() {
     switch (scenario) {
       case 'SCENARIO_LIVE_BRIEFING': {
         setRoleView('LIVE_BRIEFING');
-        setBriefingStep('STEP_1_WAITING_QR');
+        setBriefingStep('STEP_0_TITLE_COVER');
         setCurrentUser(null);
         setDeviceLockedUserId(null);
         setConfig((c) => ({
@@ -1186,6 +1195,7 @@ export function App() {
           participants={participants}
           joinQrUrl={memberJoinQrUrl}
           isCloudConnected={Boolean(activeCloudDbUrl)}
+          onToggleLikeMotto={handleToggleLikeMotto}
           onWipeCleanZeroData={handleWipeCleanZeroData}
           onExitToLauncher={() => setScenarioScreen('LAUNCHER')}
           realMemberPortalNode={renderMemberPortal('OPEN')}
@@ -1438,10 +1448,11 @@ export function App() {
         </main>
       </div>
 
-      {/* Subtle Bottom Footer with Accidental-Touch Guard */}
+      {/* Subtle Bottom Footer with Accidental-Touch Guard (hidden admin links on congregation ?join=1!) */}
       {scenarioScreen === 'APP' && roleView === 'MEMBER' && (
         <footer className="pt-6 pb-8 px-4 text-center text-xs text-stone-400 space-y-2 mt-8">
           <p>신 43년 거제교회 시온의 밤 · 『하나 된 마음, 함께 날다』</p>
+          {!urlFlags.isCleanJoinUrl && (
           <div className="flex items-center justify-center gap-3 flex-wrap">
             <button
               type="button"
@@ -1511,6 +1522,7 @@ export function App() {
               {footerGuardArmed === 'ADMIN' ? '한 번 더 눌러 방송실 조작창 열기' : '방송실·관리자'}
             </button>
           </div>
+          )}
         </footer>
       )}
 

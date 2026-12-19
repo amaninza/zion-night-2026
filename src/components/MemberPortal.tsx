@@ -814,13 +814,49 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   if (loginError) setLoginError(null);
                   if (pendingConflictTarget) setPendingConflictTarget(null);
                 }}
-                placeholder="1234"
+                placeholder="5678"
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
                 enterKeyHint="done"
                 className="soft-input w-full px-4 py-3.5 font-black tracking-[0.2em] text-[#0b1933] placeholder:text-slate-400 placeholder:tracking-normal placeholder:font-medium"
               />
+            </div>
+          </div>
+
+          {/* Giant Senior-Friendly Input Sample Card (홍길동 / 010-1234-[5678]!) */}
+          <div className="rounded-2xl bg-[#fffbeb] border-2 border-[#f2c75c] p-4 sm:p-5 space-y-2.5 shadow-xs">
+            <div className="flex items-center justify-between flex-wrap gap-1.5">
+              <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-[#855b08]">
+                💡 이렇게 적으시면 됩니다! (작성 예시)
+              </span>
+              <span className="text-[11px] font-extrabold text-amber-800/80 bg-amber-100/80 px-2.5 py-0.5 rounded-full">
+                전화번호는 맨 뒤 4자리 숫자만!
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-stretch">
+              <div className="sm:col-span-4 bg-white rounded-xl border border-amber-200 px-3.5 py-2.5 flex flex-col justify-center">
+                <span className="text-[11px] font-bold text-slate-400">성함 예시</span>
+                <strong className="text-xl sm:text-2xl font-black text-[#03317b] tracking-tight mt-0.5">
+                  홍길동
+                </strong>
+              </div>
+              <div className="sm:col-span-8 bg-white rounded-xl border border-amber-200 px-3.5 py-2.5 flex flex-col justify-center">
+                <span className="text-[11px] font-bold text-slate-400">
+                  휴대폰 번호 예시 → <strong className="text-[#03317b]">뒷 4자리만 입력!</strong>
+                </span>
+                <div className="flex items-center flex-wrap gap-1.5 mt-1">
+                  <span className="text-sm sm:text-base font-bold text-slate-400 line-through decoration-slate-300">
+                    010 - 1234 -
+                  </span>
+                  <span className="inline-flex items-center px-3 py-0.5 rounded-xl bg-[#03317b] text-[#fde9a7] text-2xl sm:text-3xl font-black tracking-[0.16em] shadow-sm ring-2 ring-[#f2c75c]">
+                    5678
+                  </span>
+                  <span className="text-xs font-black text-[#b45309] ml-0.5">
+                    ← 이 4자리만!
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 

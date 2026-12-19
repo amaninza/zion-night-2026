@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   ChevronUp,
   Clock,
@@ -35,6 +36,7 @@ import type { ParticipantRecord } from '../lib/types';
 import { useEventTimers } from '../lib/useCountdown';
 
 export type BriefingStageStep =
+  | 'STEP_0_TITLE_COVER'
   | 'STEP_1_WAITING_QR'
   | 'STEP_2_REAL_MEMBER_INPUT'
   | 'STEP_3_LANTERN_PROJECTOR'
@@ -48,6 +50,7 @@ interface LiveBriefingPresenterViewProps {
   participants: ParticipantRecord[];
   joinQrUrl: string;
   isCloudConnected: boolean;
+  onToggleLikeMotto?: (targetParticipantId: string) => void;
   onWipeCleanZeroData: () => void;
   onExitToLauncher: () => void;
   /** Rendered inside STEP_2_REAL_MEMBER_INPUT: the exact real MemberPortal component! */
@@ -65,6 +68,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
   participants,
   joinQrUrl,
   isCloudConnected,
+  onToggleLikeMotto,
   onWipeCleanZeroData,
   onExitToLauncher,
   realMemberPortalNode,
@@ -155,12 +159,17 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
   }, [visibleMottos, step]);
 
   const stageButtons: { id: BriefingStageStep; label: string }[] = [
-    { id: 'STEP_1_WAITING_QR', label: '① 대기화면 + QR 스캔' },
-    { id: 'STEP_2_REAL_MEMBER_INPUT', label: '② 실제 성도 입력·5동선' },
-    { id: 'STEP_3_LANTERN_PROJECTOR', label: `③ 등불 전체화면 (${visibleMessages.length})` },
-    { id: 'STEP_4_MOTTO_PROJECTOR', label: `④ 표어 전체화면 (${visibleMottos.length})` },
-    { id: 'STEP_5_CRITERIA_CLOSING', label: '⑤ 채점기준 · 마무리' },
+    { id: 'STEP_0_TITLE_COVER', label: '① 타이틀 표지' },
+    { id: 'STEP_1_WAITING_QR', label: '② QR코드 화면' },
+    { id: 'STEP_2_REAL_MEMBER_INPUT', label: '③ 입력·한마디·표어 체험' },
+    { id: 'STEP_3_LANTERN_PROJECTOR', label: `④ 등불 실시간 (${visibleMessages.length})` },
+    { id: 'STEP_4_MOTTO_PROJECTOR', label: `⑤ 표어·공감 보기 (${visibleMottos.length})` },
+    { id: 'STEP_5_CRITERIA_CLOSING', label: '⑥ 시상기준 · 마무리' },
   ];
+
+  const currentIdx = stageButtons.findIndex((s) => s.id === step);
+  const prevStep = currentIdx > 0 ? stageButtons[currentIdx - 1] : null;
+  const nextStep = currentIdx >= 0 && currentIdx < stageButtons.length - 1 ? stageButtons[currentIdx + 1] : null;
 
   return (
     <div
@@ -279,6 +288,73 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
       )}
 
       {/* =====================================================================
+          STAGE 0: TITLE COVER (시온의 밤 전 성도 이벤트 참여방법 안내)
+         ===================================================================== */}
+      {step === 'STEP_0_TITLE_COVER' && (
+        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-10 overflow-hidden">
+          <div className="max-w-5xl w-full mx-auto text-center space-y-7 relative z-20">
+            <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-sm sm:text-base font-black shadow-lg">
+              <Sparkles className="w-4 h-4" />
+              신 43년(2026) 거제교회 시온의 밤 · 『하나 된 마음, 함께 날다』
+            </span>
+
+            <h1 className="text-4xl sm:text-6xl xl:text-7xl font-black leading-[1.16] tracking-tight drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)]">
+              시온의 밤 전 성도 이벤트
+              <br />
+              <span className="text-gold-gradient">참여방법 안내</span>
+            </h1>
+
+            <p className="text-base sm:text-2xl text-blue-100 font-bold max-w-3xl mx-auto leading-relaxed">
+              어르신부터 어린이까지 누구나 1분 만에 참여할 수 있습니다!
+              <br className="hidden sm:block" />
+              지금 화면을 보면서 함께 하나씩 따라해 보실까요?
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-4xl mx-auto pt-2">
+              {[
+                { num: 'STEP 1', title: 'QR · 링크 접속', sub: '이름 + 전화번호 뒤 4자리' },
+                { num: 'STEP 2', title: '올해의 한마디 등불', sub: '작성 즉시 본당 스크린 실시간 송출' },
+                { num: 'STEP 3', title: `${yearLabel} 표어 & 공감(♥)`, sub: '표어 맞히고 성도님 글에 하트 누르기' },
+              ].map((item) => (
+                <div
+                  key={item.num}
+                  className="bg-[#011638]/80 backdrop-blur-md border-2 border-[#fde9a7]/35 rounded-3xl p-5 text-left space-y-1.5 shadow-xl"
+                >
+                  <span className="text-xs font-black text-[#fde9a7] tracking-wider">{item.num}</span>
+                  <strong className="block text-xl font-black text-white">{item.title}</strong>
+                  <p className="text-xs sm:text-sm text-blue-100/85 font-semibold">{item.sub}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="pt-3 flex flex-wrap items-center justify-center gap-4">
+              <button
+                type="button"
+                onClick={() => onChangeStep('STEP_1_WAITING_QR')}
+                className="inline-flex items-center gap-3 px-9 py-4.5 rounded-full brand-gold-btn text-lg sm:text-2xl font-black shadow-[0_14px_36px_rgba(242,199,92,0.4)] hover:scale-[1.03] active:scale-[0.98] transition cursor-pointer"
+              >
+                다음 : QR코드 화면 보기
+                <ArrowRight className="w-6 h-6" />
+              </button>
+            </div>
+          </div>
+
+          <img
+            src={CHEONGRANGI_SRC}
+            alt="청랑이"
+            aria-hidden="true"
+            className="hidden xl:block pointer-events-none absolute -bottom-5 -left-2 h-76 w-auto opacity-95 z-10"
+          />
+          <img
+            src={CHEONGSUNI_SRC}
+            alt="청순이"
+            aria-hidden="true"
+            className="hidden xl:block pointer-events-none absolute -bottom-5 -right-2 h-76 w-auto opacity-95 z-10"
+          />
+        </section>
+      )}
+
+      {/* =====================================================================
           STAGE 1: PRE-OPEN WAITING SCREEN + GIANT QR CODE
          ===================================================================== */}
       {step === 'STEP_1_WAITING_QR' && (
@@ -358,10 +434,35 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
       )}
 
       {/* =====================================================================
-          STAGE 2: EXACT REAL MEMBER PORTAL (All 5 Participation Flows!)
+          STAGE 2: EXACT REAL MEMBER PORTAL (로그인 예시 → 한마디/등불 → 표어 이동 → 공감)
          ===================================================================== */}
       {step === 'STEP_2_REAL_MEMBER_INPUT' && (
-        <div className="flex-1">{realMemberPortalNode}</div>
+        <div className="flex-1 flex flex-col">
+          <div className="bg-[#eef4ff] border-b border-[#03317b]/15 px-4 py-2.5">
+            <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold text-[#03317b]">
+              <span>
+                🎤 시연 순서: ① 이름·전화 뒷 4자리 입력 → ② 한마디 작성·실시간 등불 확인 → ③ [표어 작성] 버튼 이동·입력 → ④ 서로 표어 보기 &amp; 공감(♥)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onChangeStep('STEP_3_LANTERN_PROJECTOR')}
+                  className="px-3 py-1 rounded-full bg-[#03317b] text-[#fde9a7] text-xs font-black hover:bg-[#053f9e] cursor-pointer"
+                >
+                  등불 전체화면 보기 ▶
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeStep('STEP_4_MOTTO_PROJECTOR')}
+                  className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black hover:bg-rose-500 cursor-pointer"
+                >
+                  표어·공감 전체화면 ▶
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="flex-1">{realMemberPortalNode}</div>
+        </div>
       )}
 
       {/* =====================================================================
@@ -497,10 +598,10 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
             <div>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge text-xs sm:text-sm font-black">
                 <Users className="w-3.5 h-3.5" />
-                실시간 예상 표어 & 공감 도착 현황 (실명·채점 순위 비공개)
+                성도 개인 휴대폰 화면도 동일하게 여기까지 공개! (실명·채점 순위 비공개)
               </span>
               <h1 className="font-jua text-3xl sm:text-5xl text-white mt-2">
-                성도님들이 상상한 <span className="text-gold-gradient">{yearLabel} 신천지 예상 표어</span>
+                서로 쓴 <span className="text-gold-gradient">{yearLabel} 예상 표어 보기 &amp; 공감(❤️)</span>
               </h1>
             </div>
 
@@ -551,10 +652,27 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
                         >
                           {p.department}
                         </span>
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm font-black">
-                          <Heart className="w-4 h-4 fill-current text-rose-600" />
-                          공감 {motto.likes || 0}
-                        </span>
+                        {(() => {
+                          const liked = Boolean(motto.likedByMe);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => onToggleLikeMotto?.(p.id)}
+                              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border text-xs sm:text-sm font-black transition cursor-pointer active:scale-95 ${
+                                liked
+                                  ? 'bg-rose-600 border-rose-600 text-white shadow-md'
+                                  : 'bg-rose-50 hover:bg-rose-100 border-rose-200 text-rose-700'
+                              }`}
+                            >
+                              <Heart
+                                className={`w-4 h-4 ${
+                                  liked ? 'fill-current text-white' : 'fill-current text-rose-500'
+                                }`}
+                              />
+                              공감 {motto.likes || 0}
+                            </button>
+                          );
+                        })()}
                       </div>
 
                       <p
@@ -703,6 +821,32 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
             className="hidden xl:block pointer-events-none absolute -bottom-5 -right-2 h-68 w-auto z-10"
           />
         </section>
+      )}
+
+      {/* Floating Bottom-Right Next/Prev Step Controls for Effortless Stage Click-Through */}
+      {step !== 'STEP_0_TITLE_COVER' && step !== 'STEP_2_REAL_MEMBER_INPUT' && (
+        <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2 bg-[#011638]/92 backdrop-blur-md border border-[#fde9a7]/45 rounded-full p-1.5 shadow-2xl">
+          {prevStep && (
+            <button
+              type="button"
+              onClick={() => onChangeStep(prevStep.id)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 text-xs sm:text-sm font-black cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              이전
+            </button>
+          )}
+          {nextStep && (
+            <button
+              type="button"
+              onClick={() => onChangeStep(nextStep.id)}
+              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full brand-gold-btn text-xs sm:text-sm font-black shadow-md cursor-pointer"
+            >
+              다음 : {nextStep.label.replace(/^[①-⑥]\s*/, '')}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
