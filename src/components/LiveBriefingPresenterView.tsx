@@ -101,7 +101,17 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
     if (document.fullscreenElement) {
       await document.exitFullscreen().catch(() => {});
     } else {
-      await containerRef.current?.requestFullscreen?.().catch(() => {});
+      // Request fullscreen on documentElement so native page scrollbars & wheel always work (including over remote desktop!)
+      await document.documentElement.requestFullscreen?.().catch(() => {
+        containerRef.current?.requestFullscreen?.().catch(() => {});
+      });
+    }
+  };
+
+  const scrollPageBy = (deltaY: number) => {
+    window.scrollBy({ top: deltaY, behavior: 'smooth' });
+    if (containerRef.current && containerRef.current.scrollHeight > containerRef.current.clientHeight) {
+      containerRef.current.scrollBy({ top: deltaY, behavior: 'smooth' });
     }
   };
 
@@ -174,7 +184,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
   return (
     <div
       ref={containerRef}
-      className="min-h-[100dvh] flex flex-col bg-[#f4f7fc]"
+      className="min-h-[100dvh] w-full flex flex-col bg-[#f4f7fc] overflow-y-auto overflow-x-hidden"
     >
       {/* Top Wireless-HDMI Presenter Stage Switcher Bar (ZERO award spoilers!) */}
       {barCollapsed ? (
@@ -291,7 +301,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 0: TITLE COVER (시온의 밤 전 성도 이벤트 참여방법 안내)
          ===================================================================== */}
       {step === 'STEP_0_TITLE_COVER' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-10 overflow-hidden">
+        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-10 overflow-x-hidden overflow-y-auto">
           <div className="max-w-5xl w-full mx-auto text-center space-y-7 relative z-20">
             <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-sm sm:text-base font-black shadow-lg">
               <Sparkles className="w-4 h-4" />
@@ -358,7 +368,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 1: PRE-OPEN WAITING SCREEN + GIANT QR CODE
          ===================================================================== */}
       {step === 'STEP_1_WAITING_QR' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-8 overflow-hidden">
+        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-8 overflow-x-hidden overflow-y-auto">
           <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-20">
             <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
               <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full brand-gold-badge text-xs sm:text-base font-black">
@@ -469,7 +479,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 3: LIVE INCOMING LANTERN WALL (성도님들 한마디 실시간 생성 화면!)
          ===================================================================== */}
       {step === 'STEP_3_LANTERN_PROJECTOR' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex flex-col justify-between px-6 sm:px-10 py-7 overflow-hidden">
+        <section className="flex-1 zion-night-canvas text-white relative flex flex-col justify-between px-6 sm:px-10 py-7 overflow-x-hidden overflow-y-auto">
           <div className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-4 relative z-20">
             <div>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge text-xs sm:text-sm font-black">
@@ -593,7 +603,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 4: LIVE INCOMING MOTTO & EMPATHY WALL (성함·점수 비공개 · 실시간 표어 보드!)
          ===================================================================== */}
       {step === 'STEP_4_MOTTO_PROJECTOR' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex flex-col justify-between px-6 sm:px-10 py-7 overflow-hidden">
+        <section className="flex-1 zion-night-canvas text-white relative flex flex-col justify-between px-6 sm:px-10 py-7 overflow-x-hidden overflow-y-auto">
           <div className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-4 relative z-20">
             <div>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge text-xs sm:text-sm font-black">
@@ -720,7 +730,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 5: SCORING CRITERIA & MAIN EVENT SCHEDULE CLOSING SLIDE
          ===================================================================== */}
       {step === 'STEP_5_CRITERIA_CLOSING' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-8 overflow-hidden">
+        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-8 overflow-x-hidden overflow-y-auto">
           <div className="max-w-6xl w-full mx-auto space-y-6 relative z-20">
             <div className="text-center space-y-2">
               <span className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full brand-gold-badge text-xs sm:text-base font-black">
@@ -823,31 +833,45 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
         </section>
       )}
 
-      {/* Floating Bottom-Right Next/Prev Step Controls for Effortless Stage Click-Through */}
-      {step !== 'STEP_0_TITLE_COVER' && step !== 'STEP_2_REAL_MEMBER_INPUT' && (
-        <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2 bg-[#011638]/92 backdrop-blur-md border border-[#fde9a7]/45 rounded-full p-1.5 shadow-2xl">
-          {prevStep && (
-            <button
-              type="button"
-              onClick={() => onChangeStep(prevStep.id)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 text-xs sm:text-sm font-black cursor-pointer"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              이전
-            </button>
-          )}
-          {nextStep && (
-            <button
-              type="button"
-              onClick={() => onChangeStep(nextStep.id)}
-              className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full brand-gold-btn text-xs sm:text-sm font-black shadow-md cursor-pointer"
-            >
-              다음 : {nextStep.label.replace(/^[①-⑥]\s*/, '')}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-      )}
+      {/* Remote-Desktop Friendly Floating Up/Down Scroll + Next/Prev Step Controls */}
+      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-1.5 bg-[#011638]/92 backdrop-blur-md border border-[#fde9a7]/45 rounded-full p-1.5 shadow-2xl">
+        <button
+          type="button"
+          onClick={() => scrollPageBy(-420)}
+          title="화면 위로 스크롤"
+          className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 text-xs font-black cursor-pointer"
+        >
+          ▲ 위
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollPageBy(420)}
+          title="화면 아래로 스크롤"
+          className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[#fde9a7] text-xs font-black cursor-pointer"
+        >
+          ▼ 아래
+        </button>
+        {step !== 'STEP_0_TITLE_COVER' && prevStep && (
+          <button
+            type="button"
+            onClick={() => onChangeStep(prevStep.id)}
+            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 text-xs sm:text-sm font-black cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            이전
+          </button>
+        )}
+        {step !== 'STEP_0_TITLE_COVER' && nextStep && (
+          <button
+            type="button"
+            onClick={() => onChangeStep(nextStep.id)}
+            className="inline-flex items-center gap-1 px-4 py-2 rounded-full brand-gold-btn text-xs sm:text-sm font-black shadow-md cursor-pointer"
+          >
+            다음 : {nextStep.label.replace(/^[①-⑥]\s*/, '')}
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        )}
+      </div>
     </div>
   );
 };
