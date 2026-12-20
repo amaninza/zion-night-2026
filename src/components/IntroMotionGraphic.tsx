@@ -109,7 +109,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
             2026 ZION NIGHT · SPECIAL CEREMONY
           </div>
           <h1
-            className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.16]"
+            className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.28]"
             style={{
               transform: `scale(${Math.min(1.06, 0.88 + sec * 0.08)})`,
             }}
@@ -130,7 +130,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
             <span className="inline-block px-5 py-1.5 rounded-full bg-pink-400/25 border border-pink-300/50 text-pink-100 text-sm sm:text-lg font-extrabold tracking-wider">
               OUR HEARTS · 거제교회 성도들의 고백
             </span>
-            <h2 className="text-[clamp(1.85rem,1.2rem+2.35vw,3.8rem)] font-black text-white leading-[1.2]">
+            <h2 className="text-[clamp(1.85rem,1.2rem+2.35vw,3.8rem)] font-black text-white leading-[1.28]">
               <span className="whitespace-nowrap">하나로 모인 감사의{'\u00A0'}등불,</span>
               <br />
               <span className="whitespace-nowrap">
@@ -176,7 +176,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
             <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-sm sm:text-lg font-black">
               GRAND AWARD · {yearLabel} 신천지 표어를{'\u00A0'}맞춰라!
             </span>
-            <h2 className="text-[clamp(1.85rem,1.2rem+2.35vw,3.8rem)] font-black text-white leading-[1.2]">
+            <h2 className="text-[clamp(1.85rem,1.2rem+2.35vw,3.8rem)] font-black text-white leading-[1.28]">
               <span className="whitespace-nowrap">수백 개의 상상{'\u00A0'}너머,</span>
               <br />
               <span className="whitespace-nowrap">
@@ -207,7 +207,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
             <p className="text-sm sm:text-xl font-black tracking-[0.32em] text-[#fde9a7] uppercase">
               {yearLabel} MOTTO AWARD CEREMONY
             </p>
-            <h1 className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.16] whitespace-nowrap">
+            <h1 className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.28] whitespace-nowrap">
               시온의 밤 <span className="text-gold-gradient">시상식을{'\u00A0'}시작합니다!</span>
             </h1>
           </div>

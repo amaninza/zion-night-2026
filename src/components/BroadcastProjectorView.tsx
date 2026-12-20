@@ -1353,7 +1353,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       ref={stageRef}
       onTouchStart={handleStageTouchStart}
       onTouchEnd={handleStageTouchEnd}
-      className={`min-h-[100dvh] h-full bg-[#010e26] text-white flex flex-col justify-between overflow-hidden select-none ${
+      className={`h-[100dvh] bg-[#010e26] text-white flex flex-col overflow-hidden select-none ${
         pseudoFullscreen ? 'fixed inset-0 z-[100]' : 'relative'
       } ${(isFullscreen || cleanWindowMode) && cursorHidden ? 'cursor-none' : ''}`}
     >
@@ -1510,15 +1510,15 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* CUE 1: PRE-OPEN WAITING SCREEN (06:00 오픈 카운트다운 대기화면!)         */}
       {/* ===================================================================== */}
       {currentCue.type === 'PRE_OPEN_WAITING' && (
-        <section className="flex-1 zion-night-canvas relative flex flex-col justify-center items-center px-8 sm:px-14 lg:px-24 xl:px-[34dvh] py-4 xl:py-6 pb-8 overflow-hidden text-center">
-          <div className="max-w-4xl 2xl:max-w-[1000px] w-full mx-auto space-y-3.5 xl:space-y-5 relative z-20">
+        <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col px-6 sm:px-12 lg:px-24 xl:px-[30dvh] py-4 sm:py-6 overflow-y-auto overflow-x-hidden text-center">
+          <div className="max-w-4xl 2xl:max-w-[1000px] w-full mx-auto my-auto space-y-3.5 xl:space-y-5 relative z-20">
             <div className="space-y-2">
               <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full brand-gold-badge text-xs sm:text-base font-black tracking-wider">
                 <Clock className="w-4 h-4" />
                 COMING SOON · 12월 31일 AM 06:00 OPEN
               </span>
 
-              <h1 className="text-[clamp(2rem,1.35rem+2.6vw,4.3rem)] font-black tracking-tight leading-[1.12] text-white">
+              <h1 className="text-[clamp(1.95rem,1.3rem+2.5vw,4.1rem)] font-black tracking-tight leading-[1.24] text-white">
                 새벽 6시부터
                 <br />
                 <span className="text-gold-gradient">『하나 된 마음, 함께 날다』</span>가{'\u00A0'}열립니다
@@ -1612,15 +1612,15 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* CUE 2: OPENING WALLPAPER + QR + 23:00 DISCOUNT TIMER                  */}
       {/* ===================================================================== */}
       {currentCue.type === 'OPENING_WALLPAPER' && (
-        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-20 xl:px-[38dvh] pt-5 pb-28 xl:pb-32 overflow-hidden">
-          <div className="max-w-4xl xl:max-w-[980px] 2xl:max-w-[1060px] mx-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-7 xl:gap-9 items-center relative z-20">
-            <div className="lg:col-span-7 space-y-6 text-center lg:text-left">
+        <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col px-6 sm:px-12 lg:px-20 xl:px-[30dvh] py-5 sm:py-8 overflow-y-auto overflow-x-hidden">
+          <div className="max-w-4xl xl:max-w-[980px] 2xl:max-w-[1060px] mx-auto my-auto w-full grid grid-cols-1 lg:grid-cols-12 gap-6 xl:gap-9 items-center relative z-20">
+            <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
               <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-sm sm:text-base font-black tracking-wide">
                 <Sparkles className="w-4 h-4" />
                 신 43년 거제교회 시온의 밤 · 『하나 된 마음, 함께 날다』
               </span>
 
-              <h1 className="text-[clamp(2.15rem,1.35rem+2.5vw,4.2rem)] font-black tracking-tight leading-[1.14]">
+              <h1 className="text-[clamp(2.1rem,1.35rem+2.4vw,4.1rem)] font-black tracking-tight leading-[1.24]">
                 <span className="whitespace-nowrap">하나 된 마음으로</span>
                 <br />
                 <span className="text-gold-gradient whitespace-nowrap">
@@ -1699,7 +1699,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* CUE 3: LIVE LANTERN WALL (본당 기본 송출 화면!)                         */}
       {/* ===================================================================== */}
       {currentCue.type === 'LANTERN_WALL' && (
-        <section className="flex-1 zion-night-canvas relative flex flex-col justify-between py-6 sm:py-9 overflow-hidden">
+        <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col justify-between py-6 sm:py-9 overflow-hidden">
           <div className="relative z-20 text-center space-y-1.5 px-6">
             <div className="inline-flex items-center justify-center gap-3 flex-wrap">
               <span className="text-xs sm:text-sm font-extrabold tracking-[0.16em] text-[#fde9a7] uppercase">
@@ -1733,7 +1733,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 )}
               </button>
             </div>
-            <h1 className="font-jua text-3xl sm:text-5xl text-white">
+            <h1 className="font-jua text-3xl sm:text-5xl leading-[1.32] text-white">
               거제교회 한 해를 돌아보며 <span className="text-gold-gradient">한마디!</span>
             </h1>
           </div>
@@ -1861,21 +1861,21 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
           const rollingTeam = activeTalentTeams[rollingTeamIdx] ?? assign.team;
 
           return (
-            <section className="flex-1 zion-night-canvas relative flex flex-col justify-center px-6 sm:px-12 lg:px-24 xl:px-[34dvh] pt-6 pb-14 overflow-hidden">
-              <div className="max-w-4xl 2xl:max-w-5xl mx-auto w-full space-y-6 relative z-20 text-center">
-                <div className="space-y-2">
-                  <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-sm sm:text-lg font-black tracking-wider">
+            <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col px-6 sm:px-12 lg:px-20 xl:px-[28dvh] py-5 sm:py-8 overflow-y-auto overflow-x-hidden">
+              <div className="max-w-4xl 2xl:max-w-5xl mx-auto my-auto w-full space-y-4 sm:space-y-5 relative z-20 text-center">
+                <div className="space-y-1.5">
+                  <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-xs sm:text-base font-black tracking-wider">
                     시온의 밤 공연 심사 발표 · {assign.award.criterionLabel} 부문
                   </span>
-                  <h1 className="font-jua text-4xl sm:text-6xl xl:text-7xl text-gold-gradient drop-shadow">
+                  <h1 className="font-jua text-[clamp(2.2rem,1.6rem+2.8vw,4.5rem)] leading-[1.32] text-gold-gradient drop-shadow">
                     {assign.award.emoji} {assign.award.title}
                   </h1>
-                  <p className="text-base sm:text-xl text-blue-100/90 font-semibold">
+                  <p className="text-sm sm:text-lg text-blue-100/90 font-semibold">
                     {assign.award.description}
                   </p>
                 </div>
 
-                <div className="brand-royal-hero rounded-[3rem] p-8 sm:p-14 text-center relative overflow-hidden min-h-[360px] flex flex-col items-center justify-center">
+                <div className="brand-royal-hero rounded-[2.5rem] sm:rounded-[3rem] p-6 sm:p-10 text-center relative overflow-hidden min-h-[280px] sm:min-h-[330px] flex flex-col items-center justify-center">
                   {talentDrawPhase === 'ROLLING' ? (
                     <div className="space-y-5 max-w-2xl w-full mx-auto relative z-20">
                       <span className="inline-flex items-center gap-2 px-7 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-lg sm:text-2xl animate-bounce">
@@ -1938,7 +1938,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
         const rollingTeam = activeTalentTeams[rollingTeamIdx] ?? gw.team;
 
         return (
-          <section className="flex-1 zion-night-canvas relative flex flex-col justify-center px-6 sm:px-12 lg:px-24 xl:px-[34dvh] pt-6 pb-14 overflow-hidden">
+          <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col px-6 sm:px-12 lg:px-20 xl:px-[28dvh] py-5 sm:py-8 overflow-y-auto overflow-x-hidden">
             {talentDrawPhase === 'GRAND_EXPLOSION' && (
               <div className="absolute inset-0 z-30 bg-[#01112e]/95 flex flex-col items-center justify-center text-center p-8 overflow-hidden">
                 <div
@@ -1953,7 +1953,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                   <span className="inline-block px-8 py-3 rounded-full brand-gold-badge text-xl sm:text-3xl font-black tracking-widest shadow-2xl">
                     🏆 2026 ZION NIGHT GRAND CHAMPION 🏆
                   </span>
-                  <h2 className="text-5xl sm:text-8xl font-black text-gold-gradient drop-shadow-[0_10px_40px_rgba(253,233,167,0.65)]">
+                  <h2 className="text-5xl sm:text-7xl xl:text-8xl leading-[1.25] font-black text-gold-gradient drop-shadow-[0_10px_40px_rgba(253,233,167,0.65)]">
                     {GRAND_AWARD_TITLE} 탄생!!
                   </h2>
                 </div>
@@ -1964,18 +1964,18 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
               </div>
             )}
 
-            <div className="max-w-4xl 2xl:max-w-5xl mx-auto w-full space-y-6 relative z-20 text-center">
-              <div className="space-y-2">
-                <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-sm sm:text-xl font-black tracking-wider shadow-xl">
+            <div className="max-w-4xl 2xl:max-w-5xl mx-auto my-auto w-full space-y-4 sm:space-y-5 relative z-20 text-center">
+              <div className="space-y-1.5">
+                <span className="inline-flex items-center gap-2 px-6 py-1.5 rounded-full brand-gold-badge text-xs sm:text-lg font-black tracking-wider shadow-xl">
                   <Trophy className="w-5 h-5" />
                   대망의 종합점수 1위 대상 · 3D 스페셜 트로피 수여
                 </span>
-                <h1 className="font-jua text-5xl sm:text-7xl text-gold-gradient drop-shadow">
+                <h1 className="font-jua text-[clamp(2.4rem,1.7rem+3vw,4.8rem)] leading-[1.32] text-gold-gradient drop-shadow">
                   🏆 {GRAND_AWARD_TITLE}
                 </h1>
               </div>
 
-              <div className="brand-royal-hero rounded-[3rem] p-8 sm:p-14 text-center relative overflow-hidden min-h-[370px] flex flex-col items-center justify-center border-2 border-[#f2c75c]">
+              <div className="brand-royal-hero rounded-[2.5rem] sm:rounded-[3rem] p-6 sm:p-10 text-center relative overflow-hidden min-h-[290px] sm:min-h-[340px] flex flex-col items-center justify-center border-2 border-[#f2c75c]">
                 {talentDrawPhase === 'ROLLING' ? (
                   <div className="space-y-5 max-w-2xl w-full mx-auto relative z-20">
                     <span className="inline-flex items-center gap-2 px-7 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-lg sm:text-2xl animate-bounce">
@@ -2034,7 +2034,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* MOTTO AWARDS: 🔮 1위 예언자상 -> 2위 -> 3위 정방향 발표 + 불참 당김 구출! */}
       {/* ===================================================================== */}
       {(currentCue.type === 'AWARD_STANDBY' || currentCue.type === 'AWARD_WINNER') && (
-        <section className="flex-1 zion-night-canvas relative flex flex-col justify-center px-6 sm:px-12 lg:px-24 xl:px-[34dvh] pt-6 pb-14 overflow-hidden">
+        <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col px-6 sm:px-12 lg:px-20 xl:px-[28dvh] py-5 sm:py-8 overflow-y-auto overflow-x-hidden">
           {currentCue.type === 'AWARD_WINNER' && drawPhase === 'CHAMPION_EXPLOSION' && (
             <div className="absolute inset-0 z-30 bg-[#01112e]/95 flex flex-col items-center justify-center text-center p-8 overflow-hidden">
               <div
@@ -2049,7 +2049,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
                 <span className="inline-block px-8 py-3 rounded-full brand-gold-badge text-xl sm:text-3xl font-black tracking-widest shadow-2xl">
                   🔮 PROPHET CHAMPION · 1위 {MOTTO_PROPHET_TITLE} 탄생!! 🔮
                 </span>
-                <h2 className="text-6xl sm:text-8xl xl:text-9xl font-black text-gold-gradient drop-shadow-[0_10px_40px_rgba(253,233,167,0.65)]">
+                <h2 className="text-5xl sm:text-7xl xl:text-8xl leading-[1.25] font-black text-gold-gradient drop-shadow-[0_10px_40px_rgba(253,233,167,0.65)]">
                   영광의 {MOTTO_PROPHET_TITLE}!
                 </h2>
               </div>
@@ -2060,17 +2060,17 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             </div>
           )}
 
-          <div className="max-w-4xl 2xl:max-w-5xl mx-auto w-full space-y-7 relative z-20">
-            <div className="text-center space-y-2">
-              <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-sm sm:text-base font-black tracking-wider">
+          <div className="max-w-4xl 2xl:max-w-5xl mx-auto my-auto w-full space-y-4 sm:space-y-5 relative z-20">
+            <div className="text-center space-y-1.5">
+              <span className="inline-block px-5 py-1.5 rounded-full brand-gold-badge text-xs sm:text-base font-black tracking-wider">
                 {yearLabel} 신천지 공식 표어
               </span>
-              <h1 className="font-jua text-4xl sm:text-6xl xl:text-7xl text-gold-gradient drop-shadow quote-balanced">
+              <h1 className="font-jua text-[clamp(2.2rem,1.5rem+2.8vw,4.5rem)] leading-[1.32] text-gold-gradient drop-shadow quote-balanced">
                 “{formatKoreanText(officialAnswer)}”
               </h1>
             </div>
 
-            <div className="brand-royal-hero rounded-[3rem] p-8 sm:p-14 text-center relative overflow-hidden min-h-[390px] xl:min-h-[440px] flex flex-col items-center justify-center">
+            <div className="brand-royal-hero rounded-[2.5rem] sm:rounded-[3rem] p-6 sm:p-10 text-center relative overflow-hidden min-h-[290px] sm:min-h-[340px] flex flex-col items-center justify-center">
               {currentCue.type === 'AWARD_STANDBY' && (
                 <div className="space-y-5 max-w-3xl mx-auto relative z-20">
                   <h2 className="text-[clamp(2.1rem,1.4rem+2.8vw,4.3rem)] font-black text-white leading-[1.18]">
@@ -2311,12 +2311,12 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* 💓 성도 공감 원픽상 STANDBY (100% Congregation Likes!)                 */}
       {/* ===================================================================== */}
       {currentCue.type === 'RACE_STANDBY' && (
-        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-24 xl:px-[34dvh] pt-10 pb-20 text-center overflow-hidden">
-          <div className="max-w-4xl mx-auto space-y-6 relative z-20">
-            <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-rose-600 text-white text-base sm:text-xl font-black tracking-wider shadow-xl">
+        <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col px-6 sm:px-12 lg:px-20 xl:px-[28dvh] py-6 sm:py-10 text-center overflow-y-auto overflow-x-hidden">
+          <div className="max-w-4xl mx-auto my-auto space-y-5 relative z-20">
+            <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full bg-rose-600 text-white text-sm sm:text-lg font-black tracking-wider shadow-xl">
               <Heart className="w-5 h-5 fill-current" /> 100% CONGREGATION EMPATHY AWARD
             </span>
-            <h1 className="text-[clamp(2.4rem,1.55rem+3.2vw,4.9rem)] font-black text-white leading-[1.14]">
+            <h1 className="text-[clamp(2.2rem,1.45rem+3vw,4.6rem)] font-black text-white leading-[1.24]">
               성도님들이 직접 뽑아주신
               <br />
               <span className="text-gold-gradient">💓 {MOTTO_EMPATHY_TITLE}</span>
@@ -2345,7 +2345,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* 💓 성도 공감 원픽상 LIVE EMPATHY RACE (0% -> 100% Likes Count!)        */}
       {/* ===================================================================== */}
       {currentCue.type === 'RACE_LIVE' && (
-        <section className="flex-1 bg-gradient-to-b from-[#040d21] via-[#07193d] to-[#040d21] relative flex flex-col justify-between p-6 sm:p-10 overflow-hidden">
+        <section className="flex-1 min-h-0 bg-gradient-to-b from-[#040d21] via-[#07193d] to-[#040d21] relative flex flex-col p-5 sm:p-8 overflow-y-auto overflow-x-hidden gap-4">
           <div className="max-w-[92vw] 2xl:max-w-[1560px] mx-auto w-full bg-[#0a1e47]/90 border border-[#f2c75c]/45 rounded-3xl p-5 sm:px-8 flex flex-wrap items-center justify-between gap-4 shadow-2xl">
             <div className="flex items-center gap-4">
               <div className="px-4 py-2 rounded-2xl bg-rose-600 text-white font-black text-sm tracking-wider flex items-center gap-1.5 shadow-lg">
@@ -2480,8 +2480,8 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
           if (!entry) return null;
 
           return (
-            <section className="flex-1 zion-night-canvas relative flex flex-col items-center justify-center px-8 sm:px-14 lg:px-24 xl:px-[34dvh] pt-8 pb-12 overflow-hidden gap-5">
-              <div className="max-w-4xl 2xl:max-w-[1000px] w-full brand-royal-hero rounded-[3rem] p-10 sm:p-14 text-center relative overflow-hidden space-y-6 z-20 min-h-[380px] flex flex-col items-center justify-center">
+            <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col items-center px-6 sm:px-12 lg:px-20 xl:px-[28dvh] py-5 sm:py-8 overflow-y-auto overflow-x-hidden gap-4">
+              <div className="max-w-4xl 2xl:max-w-[1000px] w-full my-auto brand-royal-hero rounded-[2.5rem] sm:rounded-[3rem] p-7 sm:p-11 text-center relative overflow-hidden space-y-5 z-20 min-h-[300px] sm:min-h-[340px] flex flex-col items-center justify-center">
                 {isThisSpotAnimating && rescueAnim.phase === 'PULLING' && rescueAnim.incoming ? (
                   <div className="space-y-5 max-w-3xl w-full mx-auto relative z-20 py-2">
                     <div className="inline-flex items-center gap-2 px-7 py-2.5 rounded-full bg-amber-400 text-slate-950 font-black text-base sm:text-2xl shadow-2xl animate-bounce">
@@ -2636,7 +2636,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
       {/* FINAL CUE: OFFICIAL MOTTO GRAND ENDING SCREEN (폭죽 없음!)              */}
       {/* ===================================================================== */}
       {currentCue.type === 'GRAND_ENDING' && (
-        <section className="flex-1 zion-night-canvas relative flex items-center justify-center px-8 sm:px-14 lg:px-24 xl:px-[35dvh] pt-6 pb-16 xl:pb-24 overflow-hidden text-center">
+        <section className="flex-1 min-h-0 zion-night-canvas relative flex flex-col items-center px-6 sm:px-12 lg:px-20 xl:px-[28dvh] py-6 sm:py-10 overflow-y-auto overflow-x-hidden text-center">
           <div
             aria-hidden="true"
             className="absolute w-[110vmin] h-[110vmin] rounded-full pointer-events-none"
@@ -2646,29 +2646,29 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             }}
           />
 
-          <div className="max-w-4xl 2xl:max-w-[1020px] w-full relative z-20 space-y-6">
-            <div className="space-y-2.5">
-              <span className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-sm sm:text-xl font-black tracking-[0.2em] shadow-xl">
+          <div className="max-w-4xl 2xl:max-w-[1020px] w-full my-auto relative z-20 space-y-5">
+            <div className="space-y-2">
+              <span className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full brand-gold-badge text-xs sm:text-lg font-black tracking-[0.18em] shadow-xl">
                 <Sparkles className="w-5 h-5" />
                 HAPPY NEW YEAR · {yearLabel} 신천지 공식 표어
               </span>
-              <p className="text-lg sm:text-2xl text-blue-200 font-extrabold tracking-widest">
+              <p className="text-base sm:text-2xl text-blue-200 font-extrabold tracking-widest">
                 신천지예수교 거제교회 · 『하나 된 마음, 함께 날다』
               </p>
             </div>
 
-            <div className="brand-royal-hero rounded-[3.25rem] px-8 py-10 sm:px-14 sm:py-14 border-2 border-[#f2c75c] shadow-[0_30px_90px_rgba(0,0,0,0.65),0_0_70px_rgba(242,199,92,0.28)] space-y-5 mx-auto">
-              <span className="inline-block text-base sm:text-2xl font-black text-[#fde9a7] tracking-[0.18em]">
+            <div className="brand-royal-hero rounded-[2.5rem] sm:rounded-[3.25rem] px-7 py-8 sm:px-12 sm:py-11 border-2 border-[#f2c75c] shadow-[0_30px_90px_rgba(0,0,0,0.65),0_0_70px_rgba(242,199,92,0.28)] space-y-4 mx-auto">
+              <span className="inline-block text-sm sm:text-xl font-black text-[#fde9a7] tracking-[0.18em]">
                 ✦ {yearLabel} 신천지 약속의 표어 ✦
               </span>
 
-              <h1 className="font-jua text-[clamp(2.6rem,1.9rem+3.8vw,6rem)] leading-[1.15] text-gold-gradient drop-shadow-[0_8px_30px_rgba(253,233,167,0.45)] quote-balanced">
+              <h1 className="font-jua text-[clamp(2.4rem,1.7rem+3.4vw,5.2rem)] leading-[1.34] text-gold-gradient drop-shadow-[0_8px_30px_rgba(253,233,167,0.45)] quote-balanced">
                 “{formatKoreanText(officialAnswer || '사명완수의 해')}”
               </h1>
 
               <div className="w-28 h-1 mx-auto rounded-full bg-gradient-to-r from-transparent via-[#fde9a7] to-transparent opacity-80" />
 
-              <p className="text-lg sm:text-2xl text-blue-100/95 font-semibold leading-relaxed pt-1">
+              <p className="text-base sm:text-2xl text-blue-100/95 font-semibold leading-relaxed pt-1">
                 올 한 해 함께해주신 모든 거제교회 성도님 감사합니다.
                 <br />
                 새해 신천지 표어 아래 하나 된 마음으로 힘차게 함께 날아오릅시다! ✨

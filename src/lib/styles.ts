@@ -416,12 +416,12 @@ export function getAdaptiveMottoSizeClass(
 ): string {
   if (variant === 'projectorHero' || variant === 'projectorSpotlight') {
     if (charLength <= 11) {
-      return 'text-[clamp(2.25rem,1.5rem+2.8vw,4.5rem)] leading-[1.22]';
+      return 'text-[clamp(2.25rem,1.5rem+2.8vw,4.5rem)] leading-[1.34]';
     }
     if (charLength <= 20) {
-      return 'text-[clamp(1.9rem,1.25rem+2.3vw,3.75rem)] leading-[1.26]';
+      return 'text-[clamp(1.9rem,1.25rem+2.3vw,3.75rem)] leading-[1.36]';
     }
-    return 'text-[clamp(1.6rem,1.05rem+1.85vw,3.05rem)] leading-[1.3]';
+    return 'text-[clamp(1.6rem,1.05rem+1.85vw,3.05rem)] leading-[1.38]';
   }
 
   if (variant === 'podium') {

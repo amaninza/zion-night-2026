@@ -151,6 +151,10 @@ textarea {
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
+  padding-top: 0.2em;
+  padding-bottom: 0.1em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 
 .brand-gold-badge {
@@ -246,6 +250,7 @@ dialog::backdrop {
 /* Commercial-print-free Korean handwriting/display fonts for cards & quotes */
 .font-jua {
   font-family: 'Jua', 'Pretendard Variable', sans-serif;
+  line-height: 1.32;
 }
 .font-gaegu {
   font-family: 'Gaegu', 'Pretendard Variable', cursive;

@@ -89,7 +89,7 @@ export const TalentAwardIntroGraphic: React.FC<TalentAwardIntroGraphicProps> = (
             2026 ZION NIGHT · STAGE PERFORMANCE AWARDS
           </div>
           <h1
-            className="text-[clamp(2.2rem,1.5rem+3.2vw,4.8rem)] font-black text-white tracking-tight leading-[1.15]"
+            className="text-[clamp(2.2rem,1.5rem+3.2vw,4.8rem)] font-black text-white tracking-tight leading-[1.28]"
             style={{
               transform: `scale(${Math.min(1.06, 0.9 + sec * 0.06)})`,
             }}
@@ -111,7 +111,7 @@ export const TalentAwardIntroGraphic: React.FC<TalentAwardIntroGraphicProps> = (
               <Award className="w-5 h-5 text-[#fde9a7]" />
               총 {teamCount}개 부서의 뜨거운 열정과 하모니
             </span>
-            <h2 className="text-[clamp(1.9rem,1.25rem+2.5vw,4rem)] font-black text-white leading-[1.2]">
+            <h2 className="text-[clamp(1.9rem,1.25rem+2.5vw,4rem)] font-black text-white leading-[1.28]">
               <span className="whitespace-nowrap">웃음과 눈물, 감동으로{'\u00A0'}수놓은</span>
               <br />
               <span className="text-gold-gradient whitespace-nowrap">
@@ -151,7 +151,7 @@ export const TalentAwardIntroGraphic: React.FC<TalentAwardIntroGraphicProps> = (
             <span className="inline-block px-6 py-2 rounded-full brand-gold-badge text-base sm:text-xl font-black">
               🏆 GRAND PRIZE · {GRAND_AWARD_TITLE}
             </span>
-            <h2 className="text-[clamp(2rem,1.35rem+2.8vw,4.3rem)] font-black text-white leading-[1.18]">
+            <h2 className="text-[clamp(2rem,1.35rem+2.8vw,4.3rem)] font-black text-white leading-[1.28]">
               과연 영광의 <span className="text-gold-gradient">‘{GRAND_AWARD_TITLE}’</span> 트로피는
               <br />
               어느 부서에게 돌아갈까요?!
@@ -180,7 +180,7 @@ export const TalentAwardIntroGraphic: React.FC<TalentAwardIntroGraphicProps> = (
             <p className="text-sm sm:text-xl font-black tracking-[0.28em] text-[#fde9a7] uppercase">
               심사위원단 실시간 집계 100% 완료
             </p>
-            <h1 className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.16]">
+            <h1 className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.28]">
               시온의 밤 <span className="text-gold-gradient">공연 시상식을{'\u00A0'}시작합니다!</span>
             </h1>
           </div>
