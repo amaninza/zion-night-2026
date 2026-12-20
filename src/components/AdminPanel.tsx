@@ -91,8 +91,8 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [draftPastorCode, setDraftPastorCode] = useState(config.pastorPasscode || '1231');
   const [draftMcName, setDraftMcName] = useState(config.mcName || '사회자');
   const [draftMcCode, setDraftMcCode] = useState(config.mcPasscode || '2026');
-  const [draftAdminName, setDraftAdminName] = useState(config.adminName || '관리자');
-  const [draftAdminCode, setDraftAdminCode] = useState(config.adminPasscode || '4344');
+  const [draftAdminName, setDraftAdminName] = useState(config.adminName || '정지남');
+  const [draftAdminCode, setDraftAdminCode] = useState(config.adminPasscode || '9444');
   const [draftFirebaseUrl, setDraftFirebaseUrl] = useState(config.firebaseDbUrl || '');
   const [accountSavedMsg, setAccountSavedMsg] = useState<string | null>(null);
 
@@ -356,7 +356,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               const mName = draftMcName.trim() || '사회자';
               const mCode = /^\d{4}$/.test(draftMcCode) ? draftMcCode : '2026';
               const aName = draftAdminName.trim() || '관리자';
-              const aCode = /^\d{4}$/.test(draftAdminCode) ? draftAdminCode : '4344';
+              const aCode = /^\d{4}$/.test(draftAdminCode) ? draftAdminCode : '9444';
               const dbClean = draftFirebaseUrl.trim().replace(/\/+$/, '');
               setDraftPastorName(pName);
               setDraftPastorCode(pCode);

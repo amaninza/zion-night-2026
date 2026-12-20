@@ -134,7 +134,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
     {
       id: 'SCENARIO_7_CONTROL_DESK',
       num: '09',
-      phaseTag: '방송실 모니터 1 전용 (?window=control · 관리자 / 4344)',
+      phaseTag: '방송실 모니터 1 전용 (?window=control · 관리자 전용)',
       title: '듀얼모니터 통합 송출 조작창 (중복로그인 승인 · 다음 슬라이드 미리보기 · 디졸브 음소거)',
       desc: '송출 전용 새 창(?window=projector) 연동, 전 계정 중복 로그인 본인확인 승인(기존 접속 즉시 차단), 1.8초 BGM 디졸브 음소거, 심사 마감을 통합 제어합니다.',
       sampleAccount: '방송실 마스터 컨트롤 데스크 열기',

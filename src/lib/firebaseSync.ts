@@ -36,7 +36,7 @@ export async function pushParticipantToCloud(
 
 export async function clearAllParticipantsInCloud(
   dbUrl: string,
-  adminPasscode = '4344'
+  adminPasscode = '9444'
 ): Promise<void> {
   const base = normalizeFirebaseDbUrl(dbUrl);
   if (!base) return;

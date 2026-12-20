@@ -86,8 +86,8 @@ const DEFAULT_CONFIG: AppConfig = {
   phaseMode: 'OPEN',
   officialMottoYearLabel: '신 44년',
   officialMottoAnswer: '사명완수의 해',
-  adminName: '관리자',
-  adminPasscode: '4344',
+  adminName: '정지남',
+  adminPasscode: '9444',
   pastorName: '강사님',
   pastorPasscode: '1231',
   mcName: '사회자',
@@ -155,7 +155,18 @@ export function App() {
         urlFlags.isCleanJoinUrl || urlFlags.isDirectBriefingUrl
           ? 'OPEN'
           : base.phaseMode;
-      return { ...base, firebaseDbUrl: syncedUrl, phaseMode: safePhase };
+      // Auto-migrate legacy default admin ('관리자' / '4344') -> '정지남' / '9444'
+      const migratedAdminName =
+        !base.adminName || base.adminName === '관리자' ? '정지남' : base.adminName;
+      const migratedAdminCode =
+        !base.adminPasscode || base.adminPasscode === '4344' ? '9444' : base.adminPasscode;
+      return {
+        ...base,
+        adminName: migratedAdminName,
+        adminPasscode: migratedAdminCode,
+        firebaseDbUrl: syncedUrl,
+        phaseMode: safePhase,
+      };
     } catch {
       return {
         ...DEFAULT_CONFIG,
@@ -1177,7 +1188,7 @@ export function App() {
         setActiveJudge(judge);
         setRoleView('JUDGE');
       }}
-      adminName={config.adminName || '관리자'}
+      adminName={config.adminName || '정지남'}
       adminPasscode={config.adminPasscode}
       pastorName={config.pastorName || '강사님'}
       pastorPasscode={config.pastorPasscode}
@@ -1598,7 +1609,7 @@ export function App() {
             handleAcquireAccountLease({
               accountKey: makeAccountKey('ADMIN', 'MASTER'),
               roleType: 'ADMIN',
-              displayName: config.adminName || '관리자',
+              displayName: config.adminName || '정지남',
             });
             setRoleView('CONTROL');
             setScenarioScreen('APP');

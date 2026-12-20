@@ -159,7 +159,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   onSubmitDispute,
   onEnterRoleByShortcut,
   onEnterJudge,
-  adminName = '관리자',
+  adminName = '정지남',
   adminPasscode,
   pastorName = '강사님',
   pastorPasscode,
@@ -441,7 +441,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
       const cleanName = normalizeName(nameInput);
       const cleanLast4 = last4Input.trim();
-      const targetAdminName = normalizeName(adminName || '관리자');
+      const targetAdminName = normalizeName(adminName || '정지남');
       const targetPastorName = normalizeName(pastorName || '강사님');
       const targetMcName = normalizeName(mcName || '사회자');
 

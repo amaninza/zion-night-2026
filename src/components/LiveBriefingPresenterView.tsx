@@ -343,13 +343,13 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
             src={CHEONGRANGI_SRC}
             alt="청랑이"
             aria-hidden="true"
-            className="hidden xl:block pointer-events-none absolute -bottom-5 -left-2 h-76 w-auto opacity-95 z-10"
+            className="hidden lg:block pointer-events-none select-none absolute -bottom-4 left-2 xl:left-6 h-72 lg:h-88 xl:h-[29rem] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.45)] opacity-95 z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt="청순이"
             aria-hidden="true"
-            className="hidden xl:block pointer-events-none absolute -bottom-5 -right-2 h-76 w-auto opacity-95 z-10"
+            className="hidden lg:block pointer-events-none select-none absolute -bottom-4 right-2 xl:right-6 h-72 lg:h-88 xl:h-[29rem] w-auto drop-shadow-[0_18px_36px_rgba(0,0,0,0.45)] opacity-95 z-10"
           />
         </section>
       )}
@@ -422,13 +422,13 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
             src={CHEONGRANGI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden xl:block pointer-events-none absolute -bottom-5 -left-3 h-72 w-auto opacity-90 z-10"
+            className="hidden lg:block pointer-events-none select-none absolute -bottom-4 left-0 xl:left-4 h-68 lg:h-80 xl:h-[26rem] w-auto drop-shadow-[0_16px_32px_rgba(0,0,0,0.42)] opacity-95 z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden xl:block pointer-events-none absolute -bottom-5 -right-3 h-72 w-auto opacity-90 z-10"
+            className="hidden lg:block pointer-events-none select-none absolute -bottom-4 right-0 xl:right-4 h-68 lg:h-80 xl:h-[26rem] w-auto drop-shadow-[0_16px_32px_rgba(0,0,0,0.42)] opacity-95 z-10"
           />
         </section>
       )}
@@ -812,13 +812,13 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
             src={CHEONGRANGI_AWARD_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden xl:block pointer-events-none absolute -bottom-5 -left-2 h-68 w-auto z-10"
+            className="hidden lg:block pointer-events-none select-none absolute -bottom-4 left-0 xl:left-4 h-64 lg:h-76 xl:h-[25rem] w-auto drop-shadow-[0_16px_32px_rgba(0,0,0,0.42)] z-10"
           />
           <img
             src={CHEONGSUNI_SRC}
             alt=""
             aria-hidden="true"
-            className="hidden xl:block pointer-events-none absolute -bottom-5 -right-2 h-68 w-auto z-10"
+            className="hidden lg:block pointer-events-none select-none absolute -bottom-4 right-0 xl:right-4 h-64 lg:h-76 xl:h-[25rem] w-auto drop-shadow-[0_16px_32px_rgba(0,0,0,0.42)] z-10"
           />
         </section>
       )}
