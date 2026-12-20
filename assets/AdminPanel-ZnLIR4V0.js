@@ -1,4 +1,4 @@
-import{c as se,m as ue,o as te,p as ge,q as ye,s as he,r as u,t as we,u as $e,j as e,L as Ne,E as je,i as ve,f as ke,C as Me,S as Se,g as Fe}from"./index-DtEZr9LH.js";import{C as Ce,a as Te}from"./banner-mascot-assets-BjGJkedc.js";import{S as Ee}from"./star-CRC4ACNG.js";import"./vendor-qrcode-mn9J00Ke.js";/**
+import{c as se,l as ue,n as te,o as ge,p as ye,q as he,r as u,s as we,t as $e,j as e,L as Ne,E as je,h as ve,f as ke,C as Me,S as Se,R as Fe}from"./index-bP3xVWZm.js";import{C as Ce,a as Te}from"./banner-mascot-assets-BjGJkedc.js";import{S as Ee}from"./star-D_-PSfMG.js";import"./vendor-qrcode-mn9J00Ke.js";/**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
