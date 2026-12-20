@@ -266,6 +266,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   const bgmDissolveMuted = Boolean(remoteState.bgmDissolveMuted);
   const streamPaused = Boolean(remoteState.streamPaused);
   const backdropOverlayOn = Boolean(remoteState.backdropOverlayOn);
+  const audioDucked = Boolean(remoteState.audioDucked);
 
   // One-Shot Cue Audio Engine for Event Music Buttons (plays ONCE, 1.6s fade-out on manual stop, auto-reset on end!)
   const cueAudioEngineRef = useRef<OneShotFadeAudioEngine | null>(null);
@@ -297,6 +298,10 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   }, [bgmVolume, bgmDissolveMuted]);
 
   useEffect(() => {
+    cueAudioEngineRef.current?.setDucked(audioDucked, 1100);
+  }, [audioDucked]);
+
+  useEffect(() => {
     const seq = remoteState.audioActionSeq ?? 0;
     if (seq === lastAudioSeqRef.current) return;
     lastAudioSeqRef.current = seq;
@@ -311,9 +316,16 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     if (remoteState.audioAction === 'PLAY' && remoteState.activeAudioSlotId) {
       const meta = audioCatalog[remoteState.activeAudioSlotId];
       if (meta?.url) {
-        engine.playOneShot(remoteState.activeAudioSlotId, meta.url, bgmDissolveMuted ? 0 : bgmVolume).then((ok) => {
-          if (ok) setAudioUnlocked(true);
-        });
+        engine
+          .playOneShot(
+            remoteState.activeAudioSlotId,
+            meta.url,
+            bgmDissolveMuted ? 0 : bgmVolume,
+            audioDucked
+          )
+          .then((ok) => {
+            if (ok) setAudioUnlocked(true);
+          });
       }
     }
   }, [
@@ -323,6 +335,7 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
     audioCatalog,
     bgmVolume,
     bgmDissolveMuted,
+    audioDucked,
   ]);
 
   // ===========================================================================

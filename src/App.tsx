@@ -136,6 +136,7 @@ const DEFAULT_REMOTE_STATE: BroadcastRemoteState = {
   activeAudioSlotId: null,
   audioAction: 'IDLE',
   audioActionSeq: 0,
+  audioDucked: false,
   completedCueIds: [],
   talentVotingLocked: false,
   updatedAt: 0,
@@ -865,6 +866,26 @@ export function App() {
     }));
     if (activeCloudDbUrl) {
       sendRemoteCommand(activeCloudDbUrl, { cmd: 'TOGGLE_BACKDROP' }, config.adminPasscode).then(
+        (saved) => {
+          if (saved) {
+            lastRemoteServerAtRef.current = saved.updatedAt;
+            setRemoteState((prev) => ({ ...prev, ...saved }));
+          }
+        }
+      );
+    }
+  }, [activeCloudDbUrl, config.adminPasscode]);
+
+  const handleToggleUnderbed = useCallback(() => {
+    const now = Date.now();
+    lastRemoteServerAtRef.current = now;
+    setRemoteState((prev) => ({
+      ...prev,
+      audioDucked: !prev.audioDucked,
+      updatedAt: now,
+    }));
+    if (activeCloudDbUrl) {
+      sendRemoteCommand(activeCloudDbUrl, { cmd: 'TOGGLE_UNDERBED' }, config.adminPasscode).then(
         (saved) => {
           if (saved) {
             lastRemoteServerAtRef.current = saved.updatedAt;
@@ -1791,6 +1812,7 @@ export function App() {
               onSaveStaffRosterToCloud={handleSaveStaffRosterToCloud}
               onResetStaffPin={handleResetStaffPin}
               onToggleBackdrop={handleToggleBackdrop}
+              onToggleUnderbed={handleToggleUnderbed}
               onToggleCueAudio={handleToggleCueAudio}
               onToggleCueCheckpoint={handleToggleCueCheckpoint}
               onUploadCueAudio={handleUploadCueAudio}

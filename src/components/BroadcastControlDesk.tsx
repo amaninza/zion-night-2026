@@ -77,6 +77,7 @@ interface BroadcastControlDeskProps {
   onSaveStaffRosterToCloud?: () => Promise<void> | void;
   onResetStaffPin?: (accountKey: string, label: string) => Promise<void> | void;
   onToggleBackdrop?: () => void;
+  onToggleUnderbed?: () => void;
   onToggleCueAudio?: (slotId: string) => void;
   onToggleCueCheckpoint?: (cueId: string) => void;
   onUploadCueAudio?: (
@@ -122,6 +123,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   onSaveStaffRosterToCloud,
   onResetStaffPin,
   onToggleBackdrop,
+  onToggleUnderbed,
   onToggleCueAudio,
   onToggleCueCheckpoint,
   onUploadCueAudio,
@@ -165,9 +167,15 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
     });
   }, [onNotifyCueAudioEnded]);
 
+  const audioDucked = Boolean(remoteState.audioDucked);
+
   useEffect(() => {
     localEngineRef.current?.setVolume(remoteState.bgmDissolveMuted ? 0 : remoteState.bgmVolume ?? 0.85);
   }, [remoteState.bgmVolume, remoteState.bgmDissolveMuted]);
+
+  useEffect(() => {
+    localEngineRef.current?.setDucked(audioDucked, 1100);
+  }, [audioDucked]);
 
   useEffect(() => {
     if (!localAudioOutput) {
@@ -190,7 +198,8 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
         engine.playOneShot(
           remoteState.activeAudioSlotId,
           meta.url,
-          remoteState.bgmDissolveMuted ? 0 : remoteState.bgmVolume ?? 0.85
+          remoteState.bgmDissolveMuted ? 0 : remoteState.bgmVolume ?? 0.85,
+          audioDucked
         );
       }
     }
@@ -202,6 +211,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
     audioCatalog,
     remoteState.bgmVolume,
     remoteState.bgmDissolveMuted,
+    audioDucked,
   ]);
 
   const completedSet = useMemo(
@@ -573,6 +583,23 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                 {backdropOn
                   ? '🖼️ 시온의 밤 배경화면 송출 중 (누르면 페이드 해제)'
                   : '🖼️ 시온의 밤 배경화면 덮기 (페이드)'}
+              </button>
+
+              {/* SPEECH UNDERBED / DUCKING TOGGLE (SMOOTH 1.1s FADE DOWN TO 28% / BACK UP TO 100%) */}
+              <button
+                type="button"
+                aria-pressed={audioDucked}
+                onClick={() => onToggleUnderbed?.()}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer shadow-md ${
+                  audioDucked
+                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950 ring-2 ring-white animate-pulse'
+                    : 'bg-indigo-900/80 hover:bg-indigo-800 text-amber-200 border border-amber-300/45'
+                }`}
+              >
+                <Volume2 className="w-4 h-4" />
+                {audioDucked
+                  ? '🎙️ 언더베드 낮춤 중 (28% · 누르면 다시 살아남)'
+                  : '🔉 언더베드 (말할 때 배경음 낮추기)'}
               </button>
 
               <span className="text-xs font-bold text-slate-400 ml-1 mr-0.5">빠른 구간:</span>

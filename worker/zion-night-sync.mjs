@@ -41,6 +41,7 @@ const DEFAULT_REMOTE_STATE = {
   activeAudioSlotId: null,
   audioAction: "IDLE",
   audioActionSeq: 0,
+  audioDucked: false,
   completedCueIds: [],
   talentVotingLocked: false,
   updatedAt: 0,
@@ -510,6 +511,10 @@ export default {
           if (!Number.isNaN(v)) next.bgmVolume = Math.max(0, Math.min(1, v));
         } else if (cmd === "TOGGLE_MUTE") {
           next.bgmDissolveMuted = !cur.bgmDissolveMuted;
+        } else if (cmd === "TOGGLE_UNDERBED") {
+          next.audioDucked = !cur.audioDucked;
+        } else if (cmd === "SET_UNDERBED") {
+          next.audioDucked = Boolean(body.on);
         } else if (cmd === "LOCK_TALENT_VOTING") {
           next.talentVotingLocked = Boolean(body.locked ?? !cur.talentVotingLocked);
         } else {

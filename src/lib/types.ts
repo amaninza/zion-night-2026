@@ -255,6 +255,8 @@ export interface BroadcastRemoteState {
   activeAudioSlotId?: string | null;
   audioAction?: 'IDLE' | 'PLAY' | 'FADE_STOP';
   audioActionSeq?: number;
+  /** 말할 때 배경음 부드럽게 낮추기(언더베드 28%) ON/OFF */
+  audioDucked?: boolean;
   /** 완료 체크된 식순 ID 목록 */
   completedCueIds?: string[];
   /** 원격에서 장기자랑 심사 마감 동기화 */

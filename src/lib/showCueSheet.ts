@@ -219,24 +219,76 @@ export const EVENT_SHOW_CUE_ITEMS: EventShowCueItem[] = [
 ];
 
 /**
- * One-Shot Cue Audio Engine (NO looping! Smooth 1.6s fade-out on manual stop, auto-reset on end!)
+ * One-Shot Cue Audio Engine (NO looping! Smooth 1.6s fade-out on manual stop,
+ * smooth 1.1s underbed ducking fade down/up for speech, auto-reset on end!)
  */
 export class OneShotFadeAudioEngine {
   private audio: HTMLAudioElement | null = null;
   private currentSlotId: string | null = null;
   private fadeRafId: number | null = null;
   private targetVolume = 0.85;
+  private ducked = false;
+  private readonly duckRatio = 0.28; // Speech underbed level (~28% of base volume)
   private onEndedCallback: ((slotId: string) => void) | null = null;
 
   public setOnEnded(cb: (slotId: string) => void) {
     this.onEndedCallback = cb;
   }
 
+  private computeEffectiveVolume(): number {
+    return Math.max(0, Math.min(1, this.targetVolume * (this.ducked ? this.duckRatio : 1)));
+  }
+
   public setVolume(vol: number) {
     this.targetVolume = Math.max(0, Math.min(1, vol));
     if (this.audio && !this.fadeRafId) {
-      this.audio.volume = this.targetVolume;
+      this.audio.volume = this.computeEffectiveVolume();
     }
+  }
+
+  /** Smoothly fades currently playing music down to 28% (ducked=true) or back up to 100% (ducked=false). */
+  public setDucked(ducked: boolean, durationMs = 1100) {
+    if (this.ducked === ducked) return;
+    this.ducked = ducked;
+    const el = this.audio;
+    if (!el) return;
+    this.fadeToVolume(this.computeEffectiveVolume(), durationMs);
+  }
+
+  public fadeToVolume(destVol: number, durationMs = 1100): Promise<void> {
+    return new Promise((resolve) => {
+      this.cancelFade();
+      const el = this.audio;
+      if (!el) {
+        resolve();
+        return;
+      }
+      const clampedDest = Math.max(0, Math.min(1, destVol));
+      const startVol = el.volume;
+      const startTime = performance.now();
+
+      const step = (now: number) => {
+        const progress = Math.min(1, (now - startTime) / Math.max(100, durationMs));
+        // Smooth cubic ease-in-out curve for broadcast-quality volume transition
+        const eased =
+          progress < 0.5
+            ? 4 * progress * progress * progress
+            : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+        try {
+          el.volume = Math.max(0, Math.min(1, startVol + (clampedDest - startVol) * eased));
+        } catch {
+          // ignore
+        }
+        if (progress < 1) {
+          this.fadeRafId = requestAnimationFrame(step);
+        } else {
+          this.fadeRafId = null;
+          resolve();
+        }
+      };
+
+      this.fadeRafId = requestAnimationFrame(step);
+    });
   }
 
   public getCurrentSlotId(): string | null {
@@ -250,10 +302,13 @@ export class OneShotFadeAudioEngine {
     }
   }
 
-  /** Plays a URL exactly ONCE (`loop = false`). If another track is playing, fades it out quickly first. */
-  public async playOneShot(slotId: string, url: string, volume?: number): Promise<boolean> {
+  /** Plays a URL exactly ONCE (`loop = false`). Respects current underbed ducking state. */
+  public async playOneShot(slotId: string, url: string, volume?: number, ducked?: boolean): Promise<boolean> {
     if (typeof volume === 'number') {
       this.targetVolume = Math.max(0, Math.min(1, volume));
+    }
+    if (typeof ducked === 'boolean') {
+      this.ducked = ducked;
     }
     this.cancelFade();
     if (this.audio) {
@@ -270,7 +325,7 @@ export class OneShotFadeAudioEngine {
     const el = new Audio(url);
     el.crossOrigin = 'anonymous';
     el.loop = false; // STRICTLY ONE-SHOT (NEVER LOOP!)
-    el.volume = this.targetVolume;
+    el.volume = this.computeEffectiveVolume();
     this.audio = el;
     this.currentSlotId = slotId;
 
