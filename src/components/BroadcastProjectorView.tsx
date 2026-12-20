@@ -37,6 +37,7 @@ import {
   CHEONGSUNI_SRC,
 } from '../lib/mascots';
 import { broadcastSfx } from '../lib/soundEffects';
+import { OneShotFadeAudioEngine } from '../lib/showCueSheet';
 import {
   formatAuthorSignature,
   formatKoreanText,
@@ -53,6 +54,7 @@ import {
 } from '../lib/talentScoring';
 import type {
   BroadcastRemoteState,
+  CueAudioMeta,
   EventPhase,
   ParticipantRecord,
   RankedMottoEntry,
@@ -69,6 +71,8 @@ interface BroadcastProjectorViewProps {
   rankedEntries: RankedMottoEntry[];
   talentState: TalentState;
   remoteState: BroadcastRemoteState;
+  audioCatalog?: Record<string, CueAudioMeta>;
+  onNotifyCueAudioEnded?: (slotId: string) => void;
   onUpdateRemoteState: (patch: Partial<BroadcastRemoteState>) => void;
   joinUrl: string;
   cleanWindowMode?: boolean;
@@ -230,6 +234,8 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   rankedEntries,
   talentState,
   remoteState,
+  audioCatalog = {},
+  onNotifyCueAudioEnded,
   onUpdateRemoteState,
   joinUrl,
   cleanWindowMode = false,
@@ -259,6 +265,65 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
   const bgmVolume = remoteState.bgmVolume ?? 0.75;
   const bgmDissolveMuted = Boolean(remoteState.bgmDissolveMuted);
   const streamPaused = Boolean(remoteState.streamPaused);
+  const backdropOverlayOn = Boolean(remoteState.backdropOverlayOn);
+
+  // One-Shot Cue Audio Engine for Event Music Buttons (plays ONCE, 1.6s fade-out on manual stop, auto-reset on end!)
+  const cueAudioEngineRef = useRef<OneShotFadeAudioEngine | null>(null);
+  const lastAudioSeqRef = useRef<number>(remoteState.audioActionSeq ?? 0);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
+
+  useEffect(() => {
+    const engine = new OneShotFadeAudioEngine();
+    cueAudioEngineRef.current = engine;
+    const unlock = () => setAudioUnlocked(true);
+    window.addEventListener('pointerdown', unlock, { once: true });
+    window.addEventListener('keydown', unlock, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      engine.dispose();
+      cueAudioEngineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    cueAudioEngineRef.current?.setOnEnded((finishedSlot) => {
+      onNotifyCueAudioEnded?.(finishedSlot);
+    });
+  }, [onNotifyCueAudioEnded]);
+
+  useEffect(() => {
+    cueAudioEngineRef.current?.setVolume(bgmDissolveMuted ? 0 : bgmVolume);
+  }, [bgmVolume, bgmDissolveMuted]);
+
+  useEffect(() => {
+    const seq = remoteState.audioActionSeq ?? 0;
+    if (seq === lastAudioSeqRef.current) return;
+    lastAudioSeqRef.current = seq;
+    const engine = cueAudioEngineRef.current;
+    if (!engine) return;
+
+    if (remoteState.audioAction === 'FADE_STOP' || !remoteState.activeAudioSlotId) {
+      engine.fadeOutAndStop(1600);
+      return;
+    }
+
+    if (remoteState.audioAction === 'PLAY' && remoteState.activeAudioSlotId) {
+      const meta = audioCatalog[remoteState.activeAudioSlotId];
+      if (meta?.url) {
+        engine.playOneShot(remoteState.activeAudioSlotId, meta.url, bgmDissolveMuted ? 0 : bgmVolume).then((ok) => {
+          if (ok) setAudioUnlocked(true);
+        });
+      }
+    }
+  }, [
+    remoteState.audioActionSeq,
+    remoteState.audioAction,
+    remoteState.activeAudioSlotId,
+    audioCatalog,
+    bgmVolume,
+    bgmDissolveMuted,
+  ]);
 
   // ===========================================================================
   // TALENT SHOW AWARDS & MOTTO POOLS (100% synced with BroadcastControlDesk!)
@@ -2612,6 +2677,36 @@ export const BroadcastProjectorView: React.FC<BroadcastProjectorViewProps> = ({
             style={{ animationDelay: '1.2s' }}
           />
         </section>
+      )}
+
+      {/* ===================================================================== */}
+      {/* GLOBAL SMOOTH FADE BACKDROP COVER OVERLAY (시온의 밤 확정 키비주얼!)     */}
+      {/* Any active screen underneath stays untouched while smoothly covered!  */}
+      {/* ===================================================================== */}
+      <div
+        aria-hidden={!backdropOverlayOn}
+        className={`fixed inset-0 z-[55] pointer-events-none transition-opacity duration-700 ease-in-out ${
+          backdropOverlayOn ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        <img
+          src="./zion_night_backdrop_1080p.jpg"
+          alt="거제교회 시온의 밤 배경화면"
+          className="w-full h-full object-cover select-none"
+          draggable={false}
+        />
+      </div>
+
+      {/* One-time subtle audio unlock helper for broadcast PC before show starts */}
+      {!audioUnlocked && hudVisible && (
+        <button
+          type="button"
+          onClick={() => setAudioUnlocked(true)}
+          className="fixed bottom-4 left-4 z-[65] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-emerald-500/95 hover:bg-emerald-400 text-slate-950 text-xs font-black shadow-xl cursor-pointer"
+        >
+          <Volume2 className="w-4 h-4" />
+          방송실 스피커 오디오 활성화 (시작 전 1회 클릭)
+        </button>
       )}
     </div>
   );

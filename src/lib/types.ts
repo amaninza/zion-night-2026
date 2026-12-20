@@ -228,17 +228,37 @@ export interface TalentState {
 }
 
 // =============================================================================
-// DUAL-MONITOR BROADCAST REMOTE CONTROL STATE (컨트롤 창 <-> F11 송출 창 실시간 연동)
+// DUAL-MONITOR BROADCAST REMOTE CONTROL STATE (1번 모니터 <-> 2번 모니터 <-> 폰/피클 실시간 연동)
 // =============================================================================
+export interface CueAudioMeta {
+  slotId: string;
+  fileName: string;
+  mimeType: string;
+  byteSize: number;
+  chunkCount: number;
+  updatedAt: number;
+  url: string;
+}
+
 export interface BroadcastRemoteState {
   cueIndex: number;
   bgmVolume: number;           // 0 ~ 1
   bgmDissolveMuted: boolean;   // true -> 1.8초 스르륵 페이드아웃 음소거!
-  awardCutoffCount: number;    // 표어 본상 인원 (1위 예언자상 ~ N위, 기본 3)
-  empathyCutoffCount: number;  // 성도 공감 원픽상 인원 (기본 3)
+  awardCutoffCount: number;    // 표어 본상 인원 (1위 하늘과 통했상 ~ N위, 기본 3)
+  empathyCutoffCount: number;  // 성도 공감상 인원 (기본 3)
   streamPaused: boolean;
   actionSeq: number;
   actionType?: 'RESCUE_ABSENT' | 'RESET_ABSENT' | 'SIMULATE_LANTERN';
+  /** 시온의 밤 확정 배경화면 페이드 덮기 ON/OFF */
+  backdropOverlayOn?: boolean;
+  /** 현재 1회 재생 중인 식순 음악 슬롯 ID (끝나거나 페이드 중단 시 null) */
+  activeAudioSlotId?: string | null;
+  audioAction?: 'IDLE' | 'PLAY' | 'FADE_STOP';
+  audioActionSeq?: number;
+  /** 완료 체크된 식순 ID 목록 */
+  completedCueIds?: string[];
+  /** 원격에서 장기자랑 심사 마감 동기화 */
+  talentVotingLocked?: boolean;
   updatedAt: number;
 }
 

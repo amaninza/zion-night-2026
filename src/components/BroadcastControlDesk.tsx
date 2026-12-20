@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Award,
   Check,
@@ -8,6 +8,7 @@ import {
   ExternalLink,
   GraduationCap,
   Heart,
+  Image as ImageIcon,
   Lock,
   LogOut,
   Monitor,
@@ -19,9 +20,11 @@ import {
   RotateCcw,
   ShieldAlert,
   Sparkles,
+  Square,
   Trash2,
   Trophy,
   Unlock,
+  Upload,
   UserX,
   Volume2,
   VolumeX,
@@ -32,6 +35,10 @@ import {
   computeLiveMottoPools,
   DEFAULT_LANTERN_WALL_CUE_INDEX,
 } from '../lib/broadcastCues';
+import {
+  EVENT_SHOW_CUE_ITEMS,
+  OneShotFadeAudioEngine,
+} from '../lib/showCueSheet';
 import {
   computeTalentAwards,
   GRAND_AWARD_TITLE,
@@ -44,6 +51,7 @@ import {
   DEPARTMENTS,
   type AppConfig,
   type BroadcastRemoteState,
+  type CueAudioMeta,
   type Department,
   type DisputeRequest,
   type EventPhase,
@@ -63,10 +71,21 @@ interface BroadcastControlDeskProps {
   disputes: DisputeRequest[];
   talentState: TalentState;
   remoteState: BroadcastRemoteState;
+  audioCatalog?: Record<string, CueAudioMeta>;
   securityState: LoginSecurityState;
   staffPinSet?: Record<string, boolean>;
   onSaveStaffRosterToCloud?: () => Promise<void> | void;
   onResetStaffPin?: (accountKey: string, label: string) => Promise<void> | void;
+  onToggleBackdrop?: () => void;
+  onToggleCueAudio?: (slotId: string) => void;
+  onToggleCueCheckpoint?: (cueId: string) => void;
+  onUploadCueAudio?: (
+    slotId: string,
+    file: File,
+    onProgress: (pct: number) => void
+  ) => Promise<void>;
+  onDeleteCueAudio?: (slotId: string) => Promise<void>;
+  onNotifyCueAudioEnded?: (slotId: string) => void;
   onResolveLoginTakeover: (requestId: string, approve: boolean) => void;
   onClearAllLoginLeases: () => void;
   onUpdateConfig: (patch: Partial<AppConfig>) => void;
@@ -88,7 +107,7 @@ interface BroadcastControlDeskProps {
   onExit?: () => void;
 }
 
-type DeskTab = 'TALENT_JUDGE' | 'MOTTO_AWARD' | 'BANNER_ADMIN';
+type DeskTab = 'SHOW_CUE_DECK' | 'TALENT_JUDGE' | 'MOTTO_AWARD' | 'BANNER_ADMIN';
 
 export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   config,
@@ -98,9 +117,16 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   disputes,
   talentState,
   remoteState,
+  audioCatalog = {},
   staffPinSet = {},
   onSaveStaffRosterToCloud,
   onResetStaffPin,
+  onToggleBackdrop,
+  onToggleCueAudio,
+  onToggleCueCheckpoint,
+  onUploadCueAudio,
+  onDeleteCueAudio,
+  onNotifyCueAudioEnded,
   onUpdateConfig,
   onUpdateTalentState,
   onUpdateRemoteState,
@@ -113,10 +139,93 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   onOpenProjectorInline,
   onExit,
 }) => {
-  const [activeTab, setActiveTab] = useState<DeskTab>('TALENT_JUDGE');
+  const [activeTab, setActiveTab] = useState<DeskTab>('SHOW_CUE_DECK');
   const [mottoDraft, setMottoDraft] = useState(config.officialMottoAnswer);
   const [savingRoster, setSavingRoster] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<{ slotId: string; pct: number } | null>(null);
+  const [localAudioOutput, setLocalAudioOutput] = useState(false);
+  const [fadingSlotId, setFadingSlotId] = useState<string | null>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const localEngineRef = useRef<OneShotFadeAudioEngine | null>(null);
+  const lastLocalAudioSeqRef = useRef<number>(remoteState.audioActionSeq ?? 0);
+
+  // Optional local audio monitoring/output on this device (OFF by default on remote phones so broadcast PC plays!)
+  useEffect(() => {
+    const engine = new OneShotFadeAudioEngine();
+    localEngineRef.current = engine;
+    return () => {
+      engine.dispose();
+      localEngineRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    localEngineRef.current?.setOnEnded((finishedSlot) => {
+      onNotifyCueAudioEnded?.(finishedSlot);
+    });
+  }, [onNotifyCueAudioEnded]);
+
+  useEffect(() => {
+    localEngineRef.current?.setVolume(remoteState.bgmDissolveMuted ? 0 : remoteState.bgmVolume ?? 0.85);
+  }, [remoteState.bgmVolume, remoteState.bgmDissolveMuted]);
+
+  useEffect(() => {
+    if (!localAudioOutput) {
+      localEngineRef.current?.fadeOutAndStop(300);
+      return;
+    }
+    const seq = remoteState.audioActionSeq ?? 0;
+    if (seq === lastLocalAudioSeqRef.current) return;
+    lastLocalAudioSeqRef.current = seq;
+    const engine = localEngineRef.current;
+    if (!engine) return;
+
+    if (remoteState.audioAction === 'FADE_STOP' || !remoteState.activeAudioSlotId) {
+      engine.fadeOutAndStop(1600);
+      return;
+    }
+    if (remoteState.audioAction === 'PLAY' && remoteState.activeAudioSlotId) {
+      const meta = audioCatalog[remoteState.activeAudioSlotId];
+      if (meta?.url) {
+        engine.playOneShot(
+          remoteState.activeAudioSlotId,
+          meta.url,
+          remoteState.bgmDissolveMuted ? 0 : remoteState.bgmVolume ?? 0.85
+        );
+      }
+    }
+  }, [
+    localAudioOutput,
+    remoteState.audioActionSeq,
+    remoteState.audioAction,
+    remoteState.activeAudioSlotId,
+    audioCatalog,
+    remoteState.bgmVolume,
+    remoteState.bgmDissolveMuted,
+  ]);
+
+  const completedSet = useMemo(
+    () => new Set(remoteState.completedCueIds ?? []),
+    [remoteState.completedCueIds]
+  );
+  const backdropOn = Boolean(remoteState.backdropOverlayOn);
+  const activeAudioSlotId =
+    remoteState.audioAction === 'PLAY' ? (remoteState.activeAudioSlotId ?? null) : null;
+  const activeCueItemForAudio = useMemo(
+    () => EVENT_SHOW_CUE_ITEMS.find((c) => c.audioSlotId === activeAudioSlotId) ?? null,
+    [activeAudioSlotId]
+  );
+
+  const handleClickCueAudio = (slotId: string) => {
+    if (!onToggleCueAudio) return;
+    if (activeAudioSlotId === slotId) {
+      setFadingSlotId(slotId);
+      window.setTimeout(() => {
+        setFadingSlotId((cur) => (cur === slotId ? null : cur));
+      }, 1650);
+    }
+    onToggleCueAudio(slotId);
+  };
 
   const awardCutoffCount = remoteState.awardCutoffCount || 3;
   const empathyCutoffCount = remoteState.empathyCutoffCount || 3;
@@ -185,9 +294,10 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   };
 
   const deskTabs: { id: DeskTab; label: string }[] = [
-    { id: 'TALENT_JUDGE', label: '🎭 1. 장기자랑 심사 관제 & 마감' },
-    { id: 'MOTTO_AWARD', label: '🔮 2. 공식 표어 입력 & 수상·불참 제어' },
-    { id: 'BANNER_ADMIN', label: '🎨 3. 현수막 · 계정 · 데이터 관리' },
+    { id: 'SHOW_CUE_DECK', label: '🎛️ 1. 실시간 식순 · 음악 · 배경 리모컨' },
+    { id: 'TALENT_JUDGE', label: '🎭 2. 장기자랑 심사 & 계정·비번' },
+    { id: 'MOTTO_AWARD', label: '🔮 3. 공식 표어 입력 & 수상·불참' },
+    { id: 'BANNER_ADMIN', label: '🎨 4. 현수막 · 데이터 관리' },
   ];
 
   return (
@@ -448,7 +558,24 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
             <div className="flex items-center gap-1.5 flex-wrap">
-              <span className="text-xs font-bold text-slate-400 mr-1">빠른 구간 점프:</span>
+              {/* GLOBAL ZION NIGHT BACKDROP FADE-COVER BUTTON (ALWAYS 1-TAP ACCESSIBLE!) */}
+              <button
+                type="button"
+                aria-pressed={backdropOn}
+                onClick={() => onToggleBackdrop?.()}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer shadow-md ${
+                  backdropOn
+                    ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 ring-2 ring-[#fde9a7]'
+                    : 'bg-[#03317b] hover:bg-[#053f9e] text-[#fde9a7] border border-[#f2c75c]/60'
+                }`}
+              >
+                <ImageIcon className="w-4 h-4" />
+                {backdropOn
+                  ? '🖼️ 시온의 밤 배경화면 송출 중 (누르면 페이드 해제)'
+                  : '🖼️ 시온의 밤 배경화면 덮기 (페이드)'}
+              </button>
+
+              <span className="text-xs font-bold text-slate-400 ml-1 mr-0.5">빠른 구간:</span>
               <button
                 type="button"
                 onClick={() => onUpdateRemoteState({ cueIndex: 0 })}
@@ -577,6 +704,263 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
             })}
           </div>
         </div>
+
+        {/* ===================================================================
+            TAB 0: VERTICAL EVENT CUE-SHEET + ONE-SHOT FADE MUSIC + CHECKPOINTS
+            (Synced across 1번 모니터, 2번 모니터, 원격 폰, 피클 미니앱!)
+           =================================================================== */}
+        {activeTab === 'SHOW_CUE_DECK' && (
+          <div className="space-y-4">
+            {/* Top Remote Status Strip */}
+            <div className="bg-[#132347] border border-[#f2c75c]/45 rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-xl">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[11px] font-black">
+                    📡 방송실 ↔ 원격 폰 · 피클 실시간 연동 ON
+                  </span>
+                  <span className="text-xs font-extrabold text-[#fde9a7]">
+                    진행 체크포인트: {completedSet.size} / {EVENT_SHOW_CUE_ITEMS.length} 완료
+                  </span>
+                </div>
+                <p className="text-xs text-blue-100/85 font-semibold">
+                  음악은 <strong>무조건 1회 재생 후 자동 정지</strong>되며, 재생 중 버튼을 다시 누르면 <strong>부드럽게 페이드아웃</strong>되며 원래 색으로 돌아옵니다.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                {activeCueItemForAudio && (
+                  <button
+                    type="button"
+                    onClick={() => handleClickCueAudio(activeCueItemForAudio.audioSlotId)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs sm:text-sm font-black shadow-lg cursor-pointer animate-pulse"
+                  >
+                    <Square className="w-3.5 h-3.5 fill-current" />
+                    재생 중: {activeCueItemForAudio.audioLabel} (페이드 중단)
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setLocalAudioOutput((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                    localAudioOutput
+                      ? 'bg-amber-400 text-slate-950 border-amber-300'
+                      : 'bg-white/8 hover:bg-white/15 text-slate-200 border-white/15'
+                  }`}
+                >
+                  {localAudioOutput ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                  {localAudioOutput
+                    ? '이 기기 소리 출력 ON (직접 재생)'
+                    : '이 기기 소리 OFF (방송실 1번 창에서 출력)'}
+                </button>
+              </div>
+            </div>
+
+            {/* Vertical Ordered Event Cue Sheet Stack */}
+            <div className="space-y-2.5">
+              {EVENT_SHOW_CUE_ITEMS.map((item) => {
+                const checked = completedSet.has(item.id);
+                const audioMeta = audioCatalog[item.audioSlotId];
+                const isPlaying = activeAudioSlotId === item.audioSlotId;
+                const isFading = fadingSlotId === item.audioSlotId;
+                const isUploading = uploadingSlot?.slotId === item.audioSlotId;
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`rounded-2xl border p-3.5 sm:p-4 transition shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                      isPlaying
+                        ? 'bg-[#0f2c3f] border-emerald-400 ring-2 ring-emerald-400/50'
+                        : checked
+                        ? 'bg-[#0e172c]/70 border-white/10 opacity-65'
+                        : 'bg-[#122042] border-white/15 hover:border-[#f2c75c]/50'
+                    }`}
+                  >
+                    {/* Left: Checkpoint + Order + Cue Info */}
+                    <div className="flex items-start gap-3 min-w-0 flex-1">
+                      <button
+                        type="button"
+                        aria-label={`${item.title} 완료 체크`}
+                        aria-pressed={checked}
+                        onClick={() => onToggleCueCheckpoint?.(item.id)}
+                        className={`mt-0.5 w-7 h-7 rounded-xl border-2 flex items-center justify-center shrink-0 transition cursor-pointer ${
+                          checked
+                            ? 'bg-emerald-500 border-emerald-400 text-slate-950'
+                            : 'bg-white/5 border-white/25 hover:border-[#fde9a7] text-transparent'
+                        }`}
+                      >
+                        <Check className="w-4 h-4 stroke-[3]" />
+                      </button>
+
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-lg bg-[#03317b] text-[#fde9a7] text-[11px] font-black tabular-nums">
+                            {item.orderNo}
+                          </span>
+                          <span className="text-[11px] font-bold text-blue-200/80">
+                            {item.timeHint}
+                          </span>
+                          {item.lightBadge && (
+                            <span className="px-2 py-0.5 rounded-full bg-white/10 text-[#fde9a7] text-[11px] font-extrabold">
+                              {item.lightBadge}
+                            </span>
+                          )}
+                          {isPlaying && (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-400 text-slate-950 text-[10px] font-black animate-pulse">
+                              🔊 1회 재생 중
+                            </span>
+                          )}
+                        </div>
+                        <h3
+                          className={`text-sm sm:text-base font-black leading-snug ${
+                            checked ? 'line-through text-slate-400' : 'text-white'
+                          }`}
+                        >
+                          {item.title}
+                        </h3>
+                        <p className="text-xs text-blue-100/80 font-medium leading-snug">
+                          {item.subtitle}
+                        </p>
+                        <p className="text-[11px] text-amber-200/80 font-semibold">
+                          💡 {item.stageNotes}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Right: One-Shot Music Button + MP3 Upload + Stage Shortcut */}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0 pl-10 lg:pl-0">
+                      {/* Primary Music Play / Fade-Stop Button */}
+                      <button
+                        type="button"
+                        disabled={!audioMeta}
+                        onClick={() => handleClickCueAudio(item.audioSlotId)}
+                        className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer shadow-md disabled:cursor-not-allowed ${
+                          isPlaying
+                            ? 'bg-emerald-400 hover:bg-emerald-300 text-slate-950 ring-2 ring-emerald-200'
+                            : isFading
+                            ? 'bg-amber-400 text-slate-950'
+                            : audioMeta
+                            ? 'bg-[#1d4ed8] hover:bg-[#2563eb] text-white'
+                            : 'bg-white/5 text-slate-400 border border-dashed border-white/20'
+                        }`}
+                      >
+                        {isPlaying ? (
+                          <>
+                            <Square className="w-4 h-4 fill-current shrink-0" />
+                            <span>재생 중 · 눌러서 페이드 중단</span>
+                          </>
+                        ) : isFading ? (
+                          <>
+                            <Volume2 className="w-4 h-4 shrink-0" />
+                            <span>페이드아웃 중단 중...</span>
+                          </>
+                        ) : audioMeta ? (
+                          <>
+                            <Play className="w-4 h-4 fill-current shrink-0" />
+                            <span>{item.audioLabel} (1회 재생)</span>
+                          </>
+                        ) : (
+                          <>
+                            <Music className="w-4 h-4 shrink-0" />
+                            <span>{item.audioLabel} (미등록)</span>
+                          </>
+                        )}
+                      </button>
+
+                      {/* Upload / Replace / Delete MP3 to App Server */}
+                      {onUploadCueAudio && (
+                        <label
+                          className={`inline-flex items-center gap-1 px-3 py-2.5 rounded-xl text-xs font-extrabold cursor-pointer transition ${
+                            isUploading
+                              ? 'bg-amber-500 text-slate-950'
+                              : 'bg-white/10 hover:bg-white/20 text-blue-100 border border-white/15'
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            {isUploading
+                              ? `업로드 ${uploadingSlot.pct}%`
+                              : audioMeta
+                              ? '교체'
+                              : 'MP3 올리기'}
+                          </span>
+                          <input
+                            type="file"
+                            accept="audio/*,.mp3,.m4a,.wav"
+                            disabled={isUploading}
+                            className="hidden"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!f) return;
+                              setUploadingSlot({ slotId: item.audioSlotId, pct: 5 });
+                              try {
+                                await onUploadCueAudio(item.audioSlotId, f, (pct) =>
+                                  setUploadingSlot({ slotId: item.audioSlotId, pct })
+                                );
+                              } finally {
+                                setUploadingSlot(null);
+                              }
+                            }}
+                          />
+                        </label>
+                      )}
+
+                      {audioMeta && onDeleteCueAudio && (
+                        <button
+                          type="button"
+                          title={`등록된 파일 삭제: ${audioMeta.fileName}`}
+                          onClick={() => onDeleteCueAudio(item.audioSlotId)}
+                          className="p-2.5 rounded-xl bg-white/8 hover:bg-rose-600/80 text-slate-300 hover:text-white cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+
+                      {/* Optional Stage Screen / Lock Action */}
+                      {item.projectorJumpType && (
+                        <button
+                          type="button"
+                          onClick={() => jumpToCueType(item.projectorJumpType!)}
+                          className="px-3 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-300/40 text-[#fde9a7] text-xs font-black cursor-pointer"
+                        >
+                          화면 전환 ▶
+                        </button>
+                      )}
+
+                      {item.specialAction === 'LOCK_TALENT_VOTING' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onUpdateTalentState((prev) => ({
+                              ...prev,
+                              votingLocked: !prev.votingLocked,
+                            }))
+                          }
+                          className={`px-3.5 py-2.5 rounded-xl text-xs font-black cursor-pointer inline-flex items-center gap-1 ${
+                            talentState.votingLocked
+                              ? 'bg-emerald-500 text-slate-950'
+                              : 'bg-rose-600 hover:bg-rose-500 text-white'
+                          }`}
+                        >
+                          {talentState.votingLocked ? (
+                            <>
+                              <Lock className="w-3.5 h-3.5" /> 심사 마감됨
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="w-3.5 h-3.5" /> 심사 최종 마감
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* ===================================================================
             TAB 1: ZION NIGHT TALENT SHOW JUDGE CONTROL & VOTING LOCK

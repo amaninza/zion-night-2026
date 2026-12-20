@@ -1,5 +1,7 @@
 import type {
   ActiveLoginLease,
+  BroadcastRemoteState,
+  CueAudioMeta,
   DisputeRequest,
   JudgeAccount,
   JudgeScoreSheet,
@@ -768,6 +770,192 @@ export async function resolveDisputeInCloud(
           'X-Admin-Passcode': adminPasscode,
         },
         body: JSON.stringify({ resolved: true, alsoReset }),
+      },
+      7000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export interface CloudRemoteSnapshot {
+  remoteState: BroadcastRemoteState;
+  audioCatalog: Record<string, CueAudioMeta>;
+  openDisputes: DisputeRequest[];
+  serverTime: number;
+}
+
+export async function fetchRemoteControlState(
+  dbUrl: string
+): Promise<CloudRemoteSnapshot | null> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return null;
+  try {
+    const res = await fetchWithTimeout(`${base}/zion2026/remote.json`, { cache: 'no-store' }, 5000);
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data?.ok && data.remoteState) {
+      return {
+        remoteState: data.remoteState,
+        audioCatalog: data.audioCatalog || {},
+        openDisputes: Array.isArray(data.openDisputes) ? data.openDisputes : [],
+        serverTime: data.serverTime || Date.now(),
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export async function pushRemoteControlState(
+  dbUrl: string,
+  patch: Partial<BroadcastRemoteState>,
+  adminPasscode: string
+): Promise<BroadcastRemoteState | null> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return null;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/remote.json`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Passcode': adminPasscode,
+        },
+        body: JSON.stringify(patch),
+      },
+      6000
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.remoteState ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function sendRemoteCommand(
+  dbUrl: string,
+  payload: Record<string, unknown>,
+  adminPasscode: string
+): Promise<BroadcastRemoteState | null> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return null;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/remote/command.json`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Passcode': adminPasscode,
+        },
+        body: JSON.stringify(payload),
+      },
+      6000
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.remoteState ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const step = 0x8000;
+  for (let i = 0; i < bytes.length; i += step) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + step));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Uploads an audio file (MP3/M4A/WAV, up to 15MB) in 450KB chunks directly to Cloudflare D1
+ * so any device (Broadcast Room PC 1번/2번 모니터, Remote Phone, Pickle Mini-App) can play it!
+ */
+export async function uploadCueAudioToCloud(
+  dbUrl: string,
+  slotId: string,
+  file: File,
+  adminPasscode: string,
+  onProgress?: (pct: number) => void
+): Promise<{ ok: boolean; error?: string; url?: string }> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return { ok: false, error: '서버 주소가 없습니다.' };
+  if (file.size > 15 * 1024 * 1024) {
+    return { ok: false, error: '음원 파일은 최대 15MB 이하(MP3 권장)로 올려주세요.' };
+  }
+
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer());
+    const CHUNK_BYTES = 450 * 1024;
+    const chunkCount = Math.max(1, Math.ceil(buf.byteLength / CHUNK_BYTES));
+
+    for (let i = 0; i < chunkCount; i++) {
+      const slice = buf.subarray(i * CHUNK_BYTES, Math.min(buf.byteLength, (i + 1) * CHUNK_BYTES));
+      const dataB64 = uint8ToBase64(slice);
+      const res = await fetchWithTimeout(
+        `${base}/zion2026/audio/${encodeSafeKey(slotId)}/chunk/${i}`,
+        {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Admin-Passcode': adminPasscode,
+          },
+          body: JSON.stringify({ dataB64 }),
+        },
+        20000
+      );
+      if (!res.ok) {
+        return { ok: false, error: `업로드 실패 (청크 ${i + 1}/${chunkCount})` };
+      }
+      onProgress?.(Math.round(((i + 1) / (chunkCount + 1)) * 100));
+    }
+
+    const commitRes = await fetchWithTimeout(
+      `${base}/zion2026/audio/${encodeSafeKey(slotId)}/commit`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Passcode': adminPasscode,
+        },
+        body: JSON.stringify({
+          fileName: file.name,
+          mimeType: file.type || 'audio/mpeg',
+          byteSize: buf.byteLength,
+          chunkCount,
+        }),
+      },
+      10000
+    );
+    if (!commitRes.ok) return { ok: false, error: '음원 등록 확정 실패' };
+    const committed = await commitRes.json();
+    onProgress?.(100);
+    return { ok: true, url: committed.url };
+  } catch {
+    return { ok: false, error: '네트워크 오류로 업로드가 중단되었습니다.' };
+  }
+}
+
+export async function deleteCueAudioInCloud(
+  dbUrl: string,
+  slotId: string,
+  adminPasscode: string
+): Promise<boolean> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return false;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/audio/${encodeSafeKey(slotId)}`,
+      {
+        method: 'DELETE',
+        headers: { 'X-Admin-Passcode': adminPasscode },
       },
       7000
     );

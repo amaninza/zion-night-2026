@@ -19,22 +19,27 @@ import {
   acquireLeaseInCloud,
   clearAllParticipantsInCloud,
   type CloudSyncHealth,
+  deleteCueAudioInCloud,
   deleteParticipantInCloud,
+  fetchRemoteControlState,
   fetchStaffRosterFromCloud,
   getPendingWriteCount,
   normalizeFirebaseDbUrl,
   pushJudgeSheetToCloud,
   pushParticipantToCloud,
+  pushRemoteControlState,
   pushSecurityStateToCloud,
   releaseLeaseInCloud,
   resetStaffPinInCloud,
   resolveDisputeInCloud,
   retryCloudConnectionNow,
   saveStaffRosterToCloud,
+  sendRemoteCommand,
   submitDisputeToCloud,
   submitTakeoverInCloud,
   subscribeToCloudRoom,
   toggleMottoLikeInCloud,
+  uploadCueAudioToCloud,
 } from './lib/firebaseSync';
 
 // Code-split heavy admin / projector / briefing views so congregation phones (?join=1) load 4x faster!
@@ -75,6 +80,7 @@ import type {
   ActiveRoleView,
   AppConfig,
   BroadcastRemoteState,
+  CueAudioMeta,
   Department,
   DisputeRequest,
   EventPhase,
@@ -120,12 +126,18 @@ const DEFAULT_CONFIG: AppConfig = {
 
 const DEFAULT_REMOTE_STATE: BroadcastRemoteState = {
   cueIndex: DEFAULT_LANTERN_WALL_CUE_INDEX,
-  bgmVolume: 0.75,
+  bgmVolume: 0.85,
   bgmDissolveMuted: false,
   awardCutoffCount: 3,
   empathyCutoffCount: 3,
   streamPaused: false,
   actionSeq: 0,
+  backdropOverlayOn: false,
+  activeAudioSlotId: null,
+  audioAction: 'IDLE',
+  audioActionSeq: 0,
+  completedCueIds: [],
+  talentVotingLocked: false,
   updatedAt: 0,
 };
 
@@ -160,7 +172,8 @@ function getInitialUrlFlags(): {
   const isCleanJoinUrl = params.get('join') === '1';
   const isDirectBriefingUrl = params.get('briefing') === '1';
   const w = params.get('window');
-  const windowMode = w === 'projector' || w === 'control' ? w : null;
+  const windowMode =
+    w === 'projector' || w === 'control' || w === 'remote' ? (w === 'remote' ? 'control' : w) : null;
   const dbFromUrl = normalizeFirebaseDbUrl(params.get('db') ?? '');
   return { isRehearsalUrl, isCleanJoinUrl, isDirectBriefingUrl, windowMode, dbFromUrl };
 }
@@ -369,6 +382,8 @@ export function App() {
   const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
   const [staffPinSet, setStaffPinSet] = useState<Record<string, boolean>>({});
   const [staffRosterHashes, setStaffRosterHashes] = useState<string[]>([]);
+  const [audioCatalog, setAudioCatalog] = useState<Record<string, CueAudioMeta>>({});
+  const lastRemoteServerAtRef = useRef<number>(0);
 
   // Fast 2.5s polling for sanctuary projector / briefing / control desk;
   // quiet 18s while typing on login screen, gentle 10s after login (all served via Cloudflare Edge Cache!)
@@ -429,6 +444,39 @@ export function App() {
       { intervalMs: cloudPollIntervalMs }
     );
   }, [activeCloudDbUrl, cloudPollIntervalMs]);
+
+  // Real-time 1.2s Studio Remote Sync (1번 모니터 <-> 2번 모니터 <-> 원격 폰 <-> 피클 미니앱!)
+  useEffect(() => {
+    const isStudioRole = roleView === 'BROADCAST' || roleView === 'CONTROL';
+    if (!isStudioRole || !activeCloudDbUrl) return;
+    let stopped = false;
+
+    const pullRemote = async () => {
+      if (stopped) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const snap = await fetchRemoteControlState(activeCloudDbUrl);
+      if (stopped || !snap) return;
+      setAudioCatalog(snap.audioCatalog);
+      if (snap.remoteState.updatedAt > lastRemoteServerAtRef.current) {
+        lastRemoteServerAtRef.current = snap.remoteState.updatedAt;
+        setRemoteState((prev) => ({ ...prev, ...snap.remoteState }));
+        if (typeof snap.remoteState.talentVotingLocked === 'boolean') {
+          setTalentState((prev) =>
+            prev.votingLocked === snap.remoteState.talentVotingLocked
+              ? prev
+              : { ...prev, votingLocked: Boolean(snap.remoteState.talentVotingLocked) }
+          );
+        }
+      }
+    };
+
+    pullRemote();
+    const id = window.setInterval(pullRemote, 1200);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+    };
+  }, [roleView, activeCloudDbUrl]);
 
   // When Admin opens BroadcastControlDesk from any PC/phone, pull latest saved staff roster from Cloudflare D1!
   useEffect(() => {
@@ -762,24 +810,190 @@ export function App() {
     [participants, config.officialMottoAnswer]
   );
 
-  const handleUpdateRemoteState = useCallback((patch: Partial<BroadcastRemoteState>) => {
-    setRemoteState((prev) => ({
-      ...prev,
-      ...patch,
-      updatedAt: Date.now(),
-    }));
-  }, []);
+  const handleUpdateRemoteState = useCallback(
+    (patch: Partial<BroadcastRemoteState>) => {
+      const now = Date.now();
+      lastRemoteServerAtRef.current = now;
+      setRemoteState((prev) => ({
+        ...prev,
+        ...patch,
+        updatedAt: now,
+      }));
+      if (activeCloudDbUrl) {
+        pushRemoteControlState(activeCloudDbUrl, patch, config.adminPasscode).then((saved) => {
+          if (saved && saved.updatedAt >= lastRemoteServerAtRef.current) {
+            lastRemoteServerAtRef.current = saved.updatedAt;
+            setRemoteState((prev) => ({ ...prev, ...saved }));
+          }
+        });
+      }
+    },
+    [activeCloudDbUrl, config.adminPasscode]
+  );
 
   const handleTriggerRemoteAction = useCallback(
     (actionType: 'RESCUE_ABSENT' | 'RESET_ABSENT' | 'SIMULATE_LANTERN') => {
-      setRemoteState((prev) => ({
-        ...prev,
-        actionType,
-        actionSeq: (prev.actionSeq || 0) + 1,
-        updatedAt: Date.now(),
-      }));
+      const now = Date.now();
+      lastRemoteServerAtRef.current = now;
+      setRemoteState((prev) => {
+        const nextSeq = (prev.actionSeq || 0) + 1;
+        if (activeCloudDbUrl) {
+          pushRemoteControlState(
+            activeCloudDbUrl,
+            { actionType, actionSeq: nextSeq },
+            config.adminPasscode
+          );
+        }
+        return {
+          ...prev,
+          actionType,
+          actionSeq: nextSeq,
+          updatedAt: now,
+        };
+      });
     },
-    []
+    [activeCloudDbUrl, config.adminPasscode]
+  );
+
+  const handleToggleBackdrop = useCallback(() => {
+    const now = Date.now();
+    lastRemoteServerAtRef.current = now;
+    setRemoteState((prev) => ({
+      ...prev,
+      backdropOverlayOn: !prev.backdropOverlayOn,
+      updatedAt: now,
+    }));
+    if (activeCloudDbUrl) {
+      sendRemoteCommand(activeCloudDbUrl, { cmd: 'TOGGLE_BACKDROP' }, config.adminPasscode).then(
+        (saved) => {
+          if (saved) {
+            lastRemoteServerAtRef.current = saved.updatedAt;
+            setRemoteState((prev) => ({ ...prev, ...saved }));
+          }
+        }
+      );
+    }
+  }, [activeCloudDbUrl, config.adminPasscode]);
+
+  const handleToggleCueAudio = useCallback(
+    (slotId: string) => {
+      const now = Date.now();
+      lastRemoteServerAtRef.current = now;
+      setRemoteState((prev) => {
+        const isSamePlaying = prev.activeAudioSlotId === slotId && prev.audioAction === 'PLAY';
+        return {
+          ...prev,
+          activeAudioSlotId: isSamePlaying ? null : slotId,
+          audioAction: isSamePlaying ? 'FADE_STOP' : 'PLAY',
+          audioActionSeq: (prev.audioActionSeq || 0) + 1,
+          updatedAt: now,
+        };
+      });
+      if (activeCloudDbUrl) {
+        sendRemoteCommand(
+          activeCloudDbUrl,
+          { cmd: 'TOGGLE_AUDIO', slotId },
+          config.adminPasscode
+        ).then((saved) => {
+          if (saved) {
+            lastRemoteServerAtRef.current = saved.updatedAt;
+            setRemoteState((prev) => ({ ...prev, ...saved }));
+          }
+        });
+      }
+    },
+    [activeCloudDbUrl, config.adminPasscode]
+  );
+
+  const handleNotifyCueAudioEnded = useCallback(
+    (slotId: string) => {
+      const now = Date.now();
+      lastRemoteServerAtRef.current = now;
+      setRemoteState((prev) =>
+        prev.activeAudioSlotId === slotId
+          ? { ...prev, activeAudioSlotId: null, audioAction: 'IDLE', updatedAt: now }
+          : prev
+      );
+      if (activeCloudDbUrl) {
+        sendRemoteCommand(
+          activeCloudDbUrl,
+          { cmd: 'AUDIO_ENDED', slotId },
+          config.adminPasscode
+        ).then((saved) => {
+          if (saved) {
+            lastRemoteServerAtRef.current = saved.updatedAt;
+            setRemoteState((prev) => ({ ...prev, ...saved }));
+          }
+        });
+      }
+    },
+    [activeCloudDbUrl, config.adminPasscode]
+  );
+
+  const handleToggleCueCheckpoint = useCallback(
+    (cueId: string) => {
+      const now = Date.now();
+      lastRemoteServerAtRef.current = now;
+      setRemoteState((prev) => {
+        const set = new Set(prev.completedCueIds ?? []);
+        if (set.has(cueId)) set.delete(cueId);
+        else set.add(cueId);
+        return { ...prev, completedCueIds: Array.from(set), updatedAt: now };
+      });
+      if (activeCloudDbUrl) {
+        sendRemoteCommand(
+          activeCloudDbUrl,
+          { cmd: 'TOGGLE_CHECKPOINT', cueId },
+          config.adminPasscode
+        ).then((saved) => {
+          if (saved) {
+            lastRemoteServerAtRef.current = saved.updatedAt;
+            setRemoteState((prev) => ({ ...prev, ...saved }));
+          }
+        });
+      }
+    },
+    [activeCloudDbUrl, config.adminPasscode]
+  );
+
+  const handleUploadCueAudio = useCallback(
+    async (slotId: string, file: File, onProgress: (pct: number) => void) => {
+      if (!activeCloudDbUrl) {
+        showToast('서버 연동 주소가 설정되어 있지 않습니다.');
+        return;
+      }
+      const res = await uploadCueAudioToCloud(
+        activeCloudDbUrl,
+        slotId,
+        file,
+        config.adminPasscode,
+        onProgress
+      );
+      if (res.ok) {
+        const refreshed = await fetchRemoteControlState(activeCloudDbUrl);
+        if (refreshed) setAudioCatalog(refreshed.audioCatalog);
+        showToast(`음원 [${file.name}]이 앱 서버에 업로드되어 모든 기기에서 재생 가능합니다!`);
+      } else {
+        showToast(res.error || '음원 업로드에 실패했습니다.');
+      }
+    },
+    [activeCloudDbUrl, config.adminPasscode, showToast]
+  );
+
+  const handleDeleteCueAudio = useCallback(
+    async (slotId: string) => {
+      if (!activeCloudDbUrl) return;
+      const ok = await deleteCueAudioInCloud(activeCloudDbUrl, slotId, config.adminPasscode);
+      if (ok) {
+        setAudioCatalog((prev) => {
+          const next = { ...prev };
+          delete next[slotId];
+          return next;
+        });
+        showToast('해당 식순 음원이 서버에서 삭제되었습니다.');
+      }
+    },
+    [activeCloudDbUrl, config.adminPasscode, showToast]
   );
 
   const handleSetJudgeScore = useCallback(
@@ -1350,6 +1564,8 @@ export function App() {
           rankedEntries={rankedEntries}
           talentState={talentState}
           remoteState={remoteState}
+          audioCatalog={audioCatalog}
+          onNotifyCueAudioEnded={handleNotifyCueAudioEnded}
           onUpdateRemoteState={handleUpdateRemoteState}
           joinUrl={memberJoinQrUrl}
           cleanWindowMode
@@ -1549,6 +1765,8 @@ export function App() {
               rankedEntries={rankedEntries}
               talentState={talentState}
               remoteState={remoteState}
+              audioCatalog={audioCatalog}
+              onNotifyCueAudioEnded={handleNotifyCueAudioEnded}
               onUpdateRemoteState={handleUpdateRemoteState}
               joinUrl={memberJoinQrUrl}
               isSampleMode={config.mode === 'SAMPLE'}
@@ -1567,14 +1785,29 @@ export function App() {
               disputes={disputes}
               talentState={talentState}
               remoteState={remoteState}
+              audioCatalog={audioCatalog}
               securityState={securityState}
               staffPinSet={staffPinSet}
               onSaveStaffRosterToCloud={handleSaveStaffRosterToCloud}
               onResetStaffPin={handleResetStaffPin}
+              onToggleBackdrop={handleToggleBackdrop}
+              onToggleCueAudio={handleToggleCueAudio}
+              onToggleCueCheckpoint={handleToggleCueCheckpoint}
+              onUploadCueAudio={handleUploadCueAudio}
+              onDeleteCueAudio={handleDeleteCueAudio}
+              onNotifyCueAudioEnded={handleNotifyCueAudioEnded}
               onResolveLoginTakeover={handleResolveLoginTakeover}
               onClearAllLoginLeases={handleClearAllLoginLeases}
               onUpdateConfig={(patch) => setConfig((prev) => ({ ...prev, ...patch }))}
-              onUpdateTalentState={setTalentState}
+              onUpdateTalentState={(updater) =>
+                setTalentState((prev) => {
+                  const next = updater(prev);
+                  if (next.votingLocked !== prev.votingLocked) {
+                    handleUpdateRemoteState({ talentVotingLocked: next.votingLocked });
+                  }
+                  return next;
+                })
+              }
               onUpdateRemoteState={handleUpdateRemoteState}
               onTriggerRemoteAction={handleTriggerRemoteAction}
               onTogglePastorField={handleTogglePastorField}
