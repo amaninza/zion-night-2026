@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "zion-night-sync",
+  "main": "worker/zion-night-sync.mjs",
+  "compatibility_date": "2026-12-20",
+  "cache": {
+    "enabled": true
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/zion2026.json",
+      "/api/zion2026.json",
+      "/zion2026/*"
+    ]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "zion-night-2026",
+      "database_id": "c77dcf14-bbe1-4450-8204-c683a81daf55"
+    }
+  ]
+}

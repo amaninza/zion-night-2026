@@ -7,5 +7,17 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     target: 'esnext',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/qrcode')) {
+            return 'vendor-qrcode';
+          }
+          if (id.includes('mascotsDataUri')) {
+            return 'banner-mascot-assets';
+          }
+        },
+      },
+    },
   },
 });

@@ -13,10 +13,13 @@
   font-family:
     'Pretendard Variable',
     Pretendard,
+    'Apple SD Gothic Neo',
+    'Malgun Gothic',
     -apple-system,
     BlinkMacSystemFont,
     system-ui,
     sans-serif;
+  font-size-adjust: from-font;
   letter-spacing: -0.02em;
   color: #0f1d38;
   background-color: #f4f7fc;

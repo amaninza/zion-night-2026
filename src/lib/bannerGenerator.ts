@@ -1,4 +1,4 @@
-import { CHEONGRANGI_DATA_URI, CHEONGSUNI_DATA_URI } from './mascots';
+import { CHEONGRANGI_DATA_URI, CHEONGSUNI_DATA_URI } from './mascotsDataUri';
 import {
   DEPARTMENT_BADGE_STYLES,
   formatKoreanText,

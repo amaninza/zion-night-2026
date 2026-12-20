@@ -16,11 +16,15 @@ import { PasscodeModal } from './components/PasscodeModal';
 import type { BriefingStageStep } from './components/LiveBriefingPresenterView';
 import { DEFAULT_LANTERN_WALL_CUE_INDEX } from './lib/broadcastCues';
 import {
+  acquireLeaseInCloud,
   clearAllParticipantsInCloud,
+  deleteParticipantInCloud,
   normalizeFirebaseDbUrl,
   pushJudgeSheetToCloud,
   pushParticipantToCloud,
   pushSecurityStateToCloud,
+  releaseLeaseInCloud,
+  submitTakeoverInCloud,
   subscribeToCloudRoom,
   toggleMottoLikeInCloud,
 } from './lib/firebaseSync';
@@ -354,7 +358,10 @@ export function App() {
     return 'MEMBER';
   });
 
-  // Fast 3s polling for sanctuary projector / briefing / control desk; gentle 10s + jitter + visibility-pause for 300+ congregation phones!
+  const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
+
+  // Fast 2.5s polling for sanctuary projector / briefing / control desk;
+  // quiet 18s while typing on login screen, gentle 10s after login (all served via Cloudflare Edge Cache!)
   const cloudPollIntervalMs =
     roleView === 'LIVE_BRIEFING' ||
     roleView === 'BROADCAST' ||
@@ -362,8 +369,10 @@ export function App() {
     roleView === 'PASTOR' ||
     roleView === 'MC' ||
     roleView === 'ADMIN'
-      ? 3000
-      : 10000;
+      ? 2500
+      : currentUser
+        ? 10000
+        : 18000;
 
   useEffect(() => {
     if (!activeCloudDbUrl) return;
@@ -522,7 +531,6 @@ export function App() {
   const [briefingStep, setBriefingStep] = useState<BriefingStageStep>('STEP_0_TITLE_COVER');
   const [activeJudge, setActiveJudge] = useState<JudgeAccount | null>(() => null);
   const [footerGuardArmed, setFooterGuardArmed] = useState<'PASTOR' | 'MC' | 'ADMIN' | null>(null);
-  const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
   const [loginPrefill, setLoginPrefill] = useState<{
     department: Department;
     name: string;
@@ -576,7 +584,10 @@ export function App() {
           ...params,
           sessionToken: mySessionToken,
         });
-        if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, next);
+        const myLease = next.activeLeases[params.accountKey];
+        if (activeCloudDbUrl && myLease) {
+          acquireLeaseInCloud(activeCloudDbUrl, myLease);
+        }
         return next;
       });
     },
@@ -588,11 +599,10 @@ export function App() {
       if (myActiveAccountKey) {
         const keyToRelease = myActiveAccountKey;
         setMyActiveAccountKey(null);
-        setSecurityState((prev) => {
-          const next = releaseAccountLease(prev, keyToRelease, mySessionToken);
-          if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, next);
-          return next;
-        });
+        setSecurityState((prev) => releaseAccountLease(prev, keyToRelease, mySessionToken));
+        if (activeCloudDbUrl) {
+          releaseLeaseInCloud(activeCloudDbUrl, keyToRelease, mySessionToken);
+        }
       }
       setCurrentUser(null);
       setActiveJudge(null);
@@ -611,11 +621,13 @@ export function App() {
       phoneLast4Masked: string;
     }) => {
       setSecurityState((prev) => {
-        const { nextState } = submitLoginTakeoverRequest(prev, {
+        const { nextState, request } = submitLoginTakeoverRequest(prev, {
           ...params,
           requesterToken: mySessionToken,
         });
-        if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, nextState);
+        if (activeCloudDbUrl) {
+          submitTakeoverInCloud(activeCloudDbUrl, request);
+        }
         return nextState;
       });
       showToast('관리자에게 본인 확인 승인 요청을 보냈습니다.');
@@ -1094,7 +1106,7 @@ export function App() {
             ...patch,
           },
         };
-        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated);
+        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated, config.adminPasscode);
         return updated;
       })
     );
@@ -1115,7 +1127,7 @@ export function App() {
             [field]: !p.motto[field],
           },
         };
-        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated);
+        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated, config.adminPasscode);
         return updated;
       })
     );
@@ -1132,7 +1144,7 @@ export function App() {
             absentOnStage: absent,
           },
         };
-        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated);
+        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated, config.adminPasscode);
         return updated;
       })
     );
@@ -1149,7 +1161,7 @@ export function App() {
             absentOnStage: false,
           },
         };
-        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated);
+        if (activeCloudDbUrl) pushParticipantToCloud(activeCloudDbUrl, updated, config.adminPasscode);
         return updated;
       })
     );
@@ -1160,13 +1172,20 @@ export function App() {
     setParticipants((prev) => prev.filter((p) => p.id !== participantId));
     if (currentUser?.id === participantId) setCurrentUser(null);
     if (deviceLockedUserId === participantId) setDeviceLockedUserId(null);
+    if (activeCloudDbUrl) {
+      deleteParticipantInCloud(activeCloudDbUrl, participantId, config.adminPasscode);
+    }
     showToast('해당 성도님의 제출 기록이 초기화되어 다시 입력할 수 있습니다.');
   };
 
   // Clean Congregation Join URL for QR Codes (?join=1 skips DemoScenarioLauncher and hides developer bars!)
+  // Automatically routes sanctuary QR scans through Cloudflare's Seoul (ICN) Edge CDN to avoid GitHub Pages IP throttling.
   const memberJoinQrUrl = useMemo(() => {
     if (typeof window === 'undefined') return '';
-    const u = new URL(window.location.href);
+    const useEdgeOrigin =
+      window.location.hostname.endsWith('github.io') &&
+      activeCloudDbUrl === DEFAULT_CLOUD_SYNC_URL;
+    const u = new URL(useEdgeOrigin ? `${DEFAULT_CLOUD_SYNC_URL}/` : window.location.href);
     u.search = '';
     u.searchParams.set('join', '1');
     if (activeCloudDbUrl && activeCloudDbUrl !== DEFAULT_CLOUD_SYNC_URL) {
