@@ -1915,6 +1915,7 @@ export function App() {
             <McStageView
               mcName={config.mcName || '사회자'}
               talentState={talentState}
+              completedCueIds={remoteState.completedCueIds}
               onExitRole={() => handleReleaseMyLeaseAndLogout('MEMBER')}
             />
           ) : roleView === 'PASTOR' ? (
