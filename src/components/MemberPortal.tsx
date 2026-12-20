@@ -11,7 +11,6 @@ import {
   Eye,
   FileCheck2,
   Gift,
-  Hand,
   Heart,
   HelpCircle,
   Lock,
@@ -25,7 +24,13 @@ import {
   Users,
   Wifi,
 } from 'lucide-react';
-import type { CloudSyncHealth } from '../lib/firebaseSync';
+import {
+  computeStaffLookupHash,
+  lookupStaffAccountInCloud,
+  setupStaffPinInCloud,
+  verifyStaffPinInCloud,
+  type CloudSyncHealth,
+} from '../lib/firebaseSync';
 import {
   CHEONGRANGI_AWARD_SRC,
   CHEONGRANGI_SRC,
@@ -33,11 +38,7 @@ import {
   CHEONGSUNI_SRC,
 } from '../lib/mascots';
 import { hasYearPrefix, makeParticipantId, normalizeName, stripYearPrefix } from '../lib/scoring';
-import {
-  findConflictingLease,
-  makeAccountKey,
-  ROLE_LABEL_KO,
-} from '../lib/sessionGuard';
+import { ROLE_LABEL_KO } from '../lib/sessionGuard';
 import {
   DEPARTMENT_BADGE_STYLES,
   formatAuthorSignature,
@@ -67,14 +68,14 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { MottoFeedBoard } from './MottoFeedBoard';
 import { StickerCloudCanvas } from './StickerCloudCanvas';
 
-interface PendingLoginTarget {
+interface StaffPinChallenge {
+  roleType: 'ADMIN' | 'PASTOR' | 'MC' | 'JUDGE';
   accountKey: string;
-  roleType: AccountRoleType;
   displayName: string;
-  department?: Department;
+  inputName: string;
   phoneLast4: string;
-  judge?: JudgeAccount;
-  memberRecord?: ParticipantRecord;
+  judge?: JudgeAccount | null;
+  pinConfigured: boolean;
 }
 
 interface MemberPortalProps {
@@ -85,6 +86,8 @@ interface MemberPortalProps {
   currentUser: ParticipantRecord | null;
   deviceLockedUserId: string | null;
   isSampleMode: boolean;
+  cloudDbUrl?: string;
+  staffRosterHashes?: string[];
   mySessionToken: string;
   securityState: LoginSecurityState;
   revokedNotice?: string | null;
@@ -160,12 +163,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   currentUser,
   deviceLockedUserId,
   isSampleMode,
-  mySessionToken,
-  securityState,
-  revokedNotice,
+  cloudDbUrl = '',
+  staffRosterHashes = [],
   onDismissRevokedNotice,
-  onAcquireAccountLease,
-  onRequestLoginTakeover,
   loginPrefill,
   onLoginSuccess,
   onLogout,
@@ -193,9 +193,11 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [blockedReason, setBlockedReason] = useState<
     'NOT_REGISTERED_BEFORE_DEADLINE' | 'DEVICE_LOCKED' | null
   >(null);
-  const [pendingConflictTarget, setPendingConflictTarget] = useState<PendingLoginTarget | null>(
-    null
-  );
+  const [staffPinChallenge, setStaffPinChallenge] = useState<StaffPinChallenge | null>(null);
+  const [staffPinInput, setStaffPinInput] = useState('');
+  const [staffPinConfirm, setStaffPinConfirm] = useState('');
+  const [staffPinError, setStaffPinError] = useState<string | null>(null);
+  const [staffPinBusy, setStaffPinBusy] = useState(false);
   const [disputeSent, setDisputeSent] = useState(false);
 
   useEffect(() => {
@@ -206,37 +208,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       setAgreedNotice(true);
       setLoginError(null);
       setBlockedReason(null);
-      setPendingConflictTarget(null);
+      setStaffPinChallenge(null);
     }
   }, [loginPrefill]);
-
-  // Auto-enter as soon as Admin approves our pending duplicate-login takeover request!
-  useEffect(() => {
-    if (!pendingConflictTarget) return;
-    const lease = securityState.activeLeases[pendingConflictTarget.accountKey];
-    if (lease && lease.sessionToken === mySessionToken) {
-      const target = pendingConflictTarget;
-      setPendingConflictTarget(null);
-      if (target.roleType === 'ADMIN') {
-        onEnterRoleByShortcut('CONTROL');
-      } else if (target.roleType === 'PASTOR') {
-        onEnterRoleByShortcut('PASTOR');
-      } else if (target.roleType === 'MC') {
-        onEnterRoleByShortcut('MC');
-      } else if (target.roleType === 'JUDGE' && target.judge) {
-        onEnterJudge(target.judge);
-      } else if (target.roleType === 'MEMBER' && target.memberRecord) {
-        onLoginSuccess(target.memberRecord);
-      }
-    }
-  }, [
-    pendingConflictTarget,
-    securityState.activeLeases,
-    mySessionToken,
-    onEnterRoleByShortcut,
-    onEnterJudge,
-    onLoginSuccess,
-  ]);
 
   const [openView, setOpenView] = useState<OpenSubView>('HUB');
   const [closedTab, setClosedTab] = useState<ClosedTab>('MOTTO_FEED');
@@ -500,42 +474,104 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   }
 
   // ---------------------------------------------------------------------------
-  // ENTRY GATE (06:00 정각 오픈 선택창 + 전 계정 중복 로그인 차단 및 관리자 승인 요청!)
+  // ENTRY GATE (성도는 어떤 기기든 자유 재접속 · 운영진/심사위원은 전용 4자리 PIN 인증!)
   // ---------------------------------------------------------------------------
   if (!currentUser) {
-    const attemptGuardedLogin = (target: PendingLoginTarget) => {
-      const conflict = findConflictingLease(securityState, target.accountKey, mySessionToken);
-      if (conflict) {
-        setPendingConflictTarget(target);
-        return;
-      }
-
-      setPendingConflictTarget(null);
-      onAcquireAccountLease({
-        accountKey: target.accountKey,
-        roleType: target.roleType,
-        displayName: target.displayName,
-        department: target.department,
-      });
-
-      if (target.roleType === 'ADMIN') {
+    const enterVerifiedStaffRole = (
+      roleType: 'ADMIN' | 'PASTOR' | 'MC' | 'JUDGE',
+      judge?: JudgeAccount | null
+    ) => {
+      setStaffPinChallenge(null);
+      setStaffPinInput('');
+      setStaffPinConfirm('');
+      setStaffPinError(null);
+      if (roleType === 'ADMIN') {
         onEnterRoleByShortcut('CONTROL');
-      } else if (target.roleType === 'PASTOR') {
+      } else if (roleType === 'PASTOR') {
         onEnterRoleByShortcut('PASTOR');
-      } else if (target.roleType === 'MC') {
+      } else if (roleType === 'MC') {
         onEnterRoleByShortcut('MC');
-      } else if (target.roleType === 'JUDGE' && target.judge) {
-        onEnterJudge(target.judge);
-      } else if (target.roleType === 'MEMBER' && target.memberRecord) {
-        onLoginSuccess(target.memberRecord);
+      } else if (roleType === 'JUDGE' && judge) {
+        onEnterJudge(judge);
       }
     };
 
-    const handleEntrySubmit = (e: React.FormEvent) => {
+    const handleStaffPinSubmit = async (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!staffPinChallenge || staffPinBusy) return;
+      setStaffPinError(null);
+
+      const pin = staffPinInput.trim();
+      if (!/^\d{4}$/.test(pin)) {
+        setStaffPinError('비밀번호는 숫자 4자리로 정확히 입력해 주세요.');
+        return;
+      }
+
+      if (!staffPinChallenge.pinConfigured) {
+        if (pin !== staffPinConfirm.trim()) {
+          setStaffPinError('비밀번호 확인 4자리가 서로 일치하지 않습니다.');
+          return;
+        }
+        setStaffPinBusy(true);
+        try {
+          if (cloudDbUrl) {
+            const res = await setupStaffPinInCloud(
+              cloudDbUrl,
+              staffPinChallenge.inputName,
+              staffPinChallenge.phoneLast4,
+              pin
+            );
+            if (!res.ok) {
+              setStaffPinError(res.error || '비밀번호 설정에 실패했습니다. 다시 시도해 주세요.');
+              return;
+            }
+            enterVerifiedStaffRole(
+              res.roleType ?? staffPinChallenge.roleType,
+              res.judge ?? staffPinChallenge.judge
+            );
+          } else {
+            enterVerifiedStaffRole(staffPinChallenge.roleType, staffPinChallenge.judge);
+          }
+        } finally {
+          setStaffPinBusy(false);
+        }
+        return;
+      }
+
+      setStaffPinBusy(true);
+      try {
+        if (cloudDbUrl) {
+          const res = await verifyStaffPinInCloud(
+            cloudDbUrl,
+            staffPinChallenge.inputName,
+            staffPinChallenge.phoneLast4,
+            pin
+          );
+          if (!res.ok) {
+            if (res.needsSetup) {
+              setStaffPinChallenge((prev) => (prev ? { ...prev, pinConfigured: false } : null));
+            }
+            setStaffPinError(res.error || '비밀번호 4자리가 일치하지 않습니다.');
+            return;
+          }
+          enterVerifiedStaffRole(
+            res.roleType ?? staffPinChallenge.roleType,
+            res.judge ?? staffPinChallenge.judge
+          );
+        } else {
+          enterVerifiedStaffRole(staffPinChallenge.roleType, staffPinChallenge.judge);
+        }
+      } finally {
+        setStaffPinBusy(false);
+      }
+    };
+
+    const handleEntrySubmit = async (e: React.FormEvent) => {
       e.preventDefault();
       setLoginError(null);
       setBlockedReason(null);
-      setPendingConflictTarget(null);
+      setStaffPinChallenge(null);
+      setStaffPinError(null);
       onDismissRevokedNotice?.();
 
       const cleanName = normalizeName(nameInput);
@@ -544,67 +580,82 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       const targetPastorName = normalizeName(pastorName || '강사님');
       const targetMcName = normalizeName(mcName || '사회자');
 
-      // 1~4) Staff / Judge Role Shortcuts (ALWAYS disabled during Live Congregation Briefing!)
-      if (!disableRoleShortcuts) {
-        // 1) Admin / Broadcast Control Desk Account
-        if (
+      // 1~4) Registered Staff / Judge Account Check -> 4-Digit Personal PIN Setup or Verify!
+      // (ALWAYS disabled during Live Congregation Briefing!)
+      if (!disableRoleShortcuts && cleanName.length >= 2 && /^\d{4}$/.test(cleanLast4)) {
+        // Fast local match check (0ms for 300+ regular members -> ZERO extra network calls!)
+        const localAdminMatch =
           (cleanName === '관리자' || (targetAdminName.length >= 2 && cleanName === targetAdminName)) &&
-          (cleanLast4 === adminPasscode || cleanLast4 === '0000')
-        ) {
-          attemptGuardedLogin({
-            accountKey: makeAccountKey('ADMIN', 'MASTER'),
-            roleType: 'ADMIN',
-            displayName: cleanName,
-            phoneLast4: cleanLast4,
-          });
-          return;
-        }
-
-        // 2) Pastor Exclusive Account
-        if (
+          cleanLast4 === adminPasscode;
+        const localPastorMatch =
           (cleanName === '강사님' || (targetPastorName.length >= 2 && cleanName === targetPastorName)) &&
-          cleanLast4 === pastorPasscode
-        ) {
-          attemptGuardedLogin({
-            accountKey: makeAccountKey('PASTOR', 'MASTER'),
-            roleType: 'PASTOR',
-            displayName: cleanName,
-            phoneLast4: cleanLast4,
-          });
-          return;
-        }
-
-        // 3) MC ('사회자') Exclusive Account
-        if (
+          cleanLast4 === pastorPasscode;
+        const localMcMatch =
           (cleanName === '사회자' || (targetMcName.length >= 2 && cleanName === targetMcName)) &&
-          cleanLast4 === (mcPasscode || '2026')
-        ) {
-          attemptGuardedLogin({
-            accountKey: makeAccountKey('MC', 'MASTER'),
-            roleType: 'MC',
-            displayName: cleanName,
-            phoneLast4: cleanLast4,
-          });
-          return;
-        }
-
-        // 4) Talent Show Judge Account
-        const matchedJudge = judges.find(
+          cleanLast4 === (mcPasscode || '2026');
+        const localJudgeMatch = judges.find(
           (j) => normalizeName(j.name) === cleanName && j.phoneLast4.trim() === cleanLast4
         );
-        if (matchedJudge) {
-          attemptGuardedLogin({
-            accountKey: makeAccountKey('JUDGE', matchedJudge.id),
-            roleType: 'JUDGE',
-            displayName: matchedJudge.name,
-            phoneLast4: cleanLast4,
-            judge: matchedJudge,
-          });
-          return;
+
+        let hashMatchedCloudRoster = false;
+        if (cloudDbUrl && staffRosterHashes.length > 0) {
+          const digest = await computeStaffLookupHash(cleanName, cleanLast4);
+          if (digest && staffRosterHashes.includes(digest)) {
+            hashMatchedCloudRoster = true;
+          }
+        }
+
+        if (
+          hashMatchedCloudRoster ||
+          localAdminMatch ||
+          localPastorMatch ||
+          localMcMatch ||
+          localJudgeMatch
+        ) {
+          if (cloudDbUrl) {
+            setStaffPinBusy(true);
+            try {
+              const lookup = await lookupStaffAccountInCloud(cloudDbUrl, cleanName, cleanLast4);
+              if (lookup?.matched && lookup.roleType && lookup.accountKey) {
+                setStaffPinInput('');
+                setStaffPinConfirm('');
+                setStaffPinError(null);
+                setStaffPinChallenge({
+                  roleType: lookup.roleType,
+                  accountKey: lookup.accountKey,
+                  displayName: lookup.displayName || cleanName,
+                  inputName: cleanName,
+                  phoneLast4: cleanLast4,
+                  judge: lookup.judge ?? localJudgeMatch ?? null,
+                  pinConfigured: Boolean(lookup.pinConfigured),
+                });
+                return;
+              }
+            } finally {
+              setStaffPinBusy(false);
+            }
+          }
+          // Offline / local fallback
+          if (localAdminMatch) {
+            enterVerifiedStaffRole('ADMIN');
+            return;
+          }
+          if (localPastorMatch) {
+            enterVerifiedStaffRole('PASTOR');
+            return;
+          }
+          if (localMcMatch) {
+            enterVerifiedStaffRole('MC');
+            return;
+          }
+          if (localJudgeMatch) {
+            enterVerifiedStaffRole('JUDGE', localJudgeMatch);
+            return;
+          }
         }
       }
 
-      // 5) Regular Congregation Member Account
+      // 5) Regular Congregation Member Account (FREE multi-device reentry! No session lockout!)
       if (cleanName.length < 2) {
         setLoginError('성함을 두 글자 이상 정확히 입력해 주세요. (예: 홍길동, 홍길동A)');
         return;
@@ -623,26 +674,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           setBlockedReason('NOT_REGISTERED_BEFORE_DEADLINE');
           return;
         }
-        attemptGuardedLogin({
-          accountKey: makeAccountKey('MEMBER', pid),
-          roleType: 'MEMBER',
-          displayName: existing.name,
-          department: existing.department,
-          phoneLast4: cleanLast4,
-          memberRecord: existing,
-        });
+        onLoginSuccess(existing);
         return;
       }
 
+      // Already registered/written -> immediately enter from ANY PC, phone, or browser!
       if (existing) {
-        attemptGuardedLogin({
-          accountKey: makeAccountKey('MEMBER', pid),
-          roleType: 'MEMBER',
-          displayName: existing.name,
-          department: existing.department,
-          phoneLast4: cleanLast4,
-          memberRecord: existing,
-        });
+        onLoginSuccess(existing);
         return;
       }
 
@@ -666,24 +704,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         phoneLast4: cleanLast4,
         createdAt: new Date().toISOString(),
       };
-      attemptGuardedLogin({
-        accountKey: makeAccountKey('MEMBER', pid),
-        roleType: 'MEMBER',
-        displayName: freshRecord.name,
-        department: freshRecord.department,
-        phoneLast4: cleanLast4,
-        memberRecord: freshRecord,
-      });
+      onLoginSuccess(freshRecord);
     };
-
-    const myPendingTakeover = pendingConflictTarget
-      ? securityState.takeoverRequests.find(
-          (r) =>
-            r.accountKey === pendingConflictTarget.accountKey &&
-            r.requesterToken === mySessionToken &&
-            (r.status === 'PENDING' || r.status === 'REJECTED')
-        )
-      : undefined;
 
     return (
       <div className="max-w-xl lg:max-w-5xl mx-auto py-3 sm:py-5 px-4">
@@ -764,66 +786,112 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           <div className="lg:col-span-7 space-y-4">
         {renderSyncRetryAlert()}
 
-        {/* Notice when this session was kicked out by Admin identity verification approval */}
-        {revokedNotice && (
-          <div
-            role="alert"
-            className="bg-rose-50 border-2 border-rose-300 rounded-3xl p-5 text-rose-950 space-y-1.5 shadow-md"
+        {/* Staff / Judge 4-Digit Personal PIN Setup or Verify Card (works from ANY PC or phone!) */}
+        {staffPinChallenge && (
+          <form
+            onSubmit={handleStaffPinSubmit}
+            className="bg-[#081a3d] text-white border-2 border-[#f2c75c] rounded-3xl p-5 sm:p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center gap-2 font-black text-base text-rose-800">
-              <ShieldAlert className="w-5 h-5 shrink-0" />
-              관리자 본인 확인 승인에 따라 로그인이 차단되었습니다
-            </div>
-            <p className="text-xs sm:text-sm leading-relaxed text-rose-900 font-semibold">
-              {revokedNotice}
-            </p>
-          </div>
-        )}
-
-        {/* Duplicate Active Login Guard + Admin Verification Request Card */}
-        {pendingConflictTarget && (
-          <div
-            role="alert"
-            className="bg-amber-50 border-2 border-amber-400 rounded-3xl p-5 text-amber-950 space-y-3 shadow-md"
-          >
-            <div className="flex items-center gap-2 font-black text-base text-amber-900">
-              <Lock className="w-5 h-5 shrink-0 text-amber-700" />
-              이미 로그인되어 있는 {ROLE_LABEL_KO[pendingConflictTarget.roleType]} 계정입니다
-            </div>
-            <p className="text-xs sm:text-sm leading-relaxed text-amber-900/90 font-semibold">
-              입력하신 <strong>[{pendingConflictTarget.displayName}]</strong> 계정으로 현재 다른 곳에서 로그인되어 있습니다. 본인이 맞으시다면 아래 버튼을 눌러 <strong>관리자에게 본인 확인 승인</strong>을 요청해 주세요. 관리자가 승인하는 즉시 기존 로그인은 자동 차단되고 본 화면으로 입장됩니다. (기기 정보는 일절 수집하지 않습니다)
-            </p>
-
-            {myPendingTakeover?.status === 'PENDING' ? (
-              <div className="p-3.5 rounded-2xl bg-white border border-amber-300 flex items-center gap-2.5 text-xs sm:text-sm font-black text-[#03317b]">
-                <Clock className="w-4 h-4 animate-spin shrink-0 text-amber-600" />
-                <span>
-                  관리자에게 본인 확인 요청이 전송되었습니다! 방송실·관리자가 [승인]을 누르면 자동으로 바로 입장됩니다.
+            <div className="flex items-start justify-between gap-2">
+              <div className="space-y-1">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full brand-gold-badge text-xs font-black">
+                  <Lock className="w-3.5 h-3.5" />
+                  {ROLE_LABEL_KO[staffPinChallenge.roleType]} 전용 계정 · {staffPinChallenge.displayName}
                 </span>
+                <h3 className="text-lg sm:text-xl font-black text-white pt-1">
+                  {staffPinChallenge.pinConfigured
+                    ? '전용 비밀번호 4자리를 입력해 주세요'
+                    : '최초 1회: 전용 비밀번호 4자리를 설정해 주세요'}
+                </h3>
               </div>
-            ) : myPendingTakeover?.status === 'REJECTED' ? (
-              <div className="p-3.5 rounded-2xl bg-rose-100 border border-rose-300 text-xs sm:text-sm font-black text-rose-900">
-                관리자 확인 결과 접속 전환 요청이 반려되었습니다. 방송실 또는 안내석에 문의해 주세요.
-              </div>
-            ) : (
               <button
                 type="button"
-                onClick={() =>
-                  onRequestLoginTakeover({
-                    accountKey: pendingConflictTarget.accountKey,
-                    roleType: pendingConflictTarget.roleType,
-                    displayName: pendingConflictTarget.displayName,
-                    department: pendingConflictTarget.department,
-                    phoneLast4Masked: `**${pendingConflictTarget.phoneLast4.slice(-2)}`,
-                  })
-                }
-                className="w-full py-3.5 px-4 rounded-2xl bg-amber-600 hover:bg-amber-500 text-white font-black text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                onClick={() => {
+                  setStaffPinChallenge(null);
+                  setStaffPinError(null);
+                }}
+                className="px-3 py-1 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-blue-100 cursor-pointer"
               >
-                <Hand className="w-4 h-4" />
-                관리자에게 본인 확인 및 기존 로그인 차단 요청하기
+                취소
               </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
+              {staffPinChallenge.pinConfigured
+                ? '설정해 두신 4자리 비밀번호를 입력하시면 어떤 컴퓨터나 휴대폰에서도 바로 입장하실 수 있습니다.'
+                : '관리자가 등록한 계정입니다. 본인이 사용할 숫자 4자리 비밀번호를 한 번 설정해 두시면 앞으로 어떤 기기에서든 자유롭게 접속할 수 있습니다.'}
+            </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-extrabold text-[#fde9a7] mb-1.5">
+                  {staffPinChallenge.pinConfigured ? '전용 비밀번호 4자리' : '새 비밀번호 숫자 4자리'}
+                </label>
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  pattern="\d{4}"
+                  maxLength={4}
+                  autoFocus
+                  required
+                  value={staffPinInput}
+                  onChange={(e) => {
+                    setStaffPinInput(e.target.value.replace(/\D/g, '').slice(0, 4));
+                    if (staffPinError) setStaffPinError(null);
+                  }}
+                  placeholder="••••"
+                  className="w-full px-4 py-3.5 rounded-2xl bg-white text-[#0b1933] text-center text-2xl font-black tracking-[0.4em]"
+                />
+              </div>
+
+              {!staffPinChallenge.pinConfigured && (
+                <div>
+                  <label className="block text-xs font-extrabold text-[#fde9a7] mb-1.5">
+                    비밀번호 4자리 재확인
+                  </label>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    pattern="\d{4}"
+                    maxLength={4}
+                    required
+                    value={staffPinConfirm}
+                    onChange={(e) => {
+                      setStaffPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4));
+                      if (staffPinError) setStaffPinError(null);
+                    }}
+                    placeholder="••••"
+                    className="w-full px-4 py-3.5 rounded-2xl bg-white text-[#0b1933] text-center text-2xl font-black tracking-[0.4em]"
+                  />
+                </div>
+              )}
+            </div>
+
+            {staffPinError && (
+              <p
+                role="alert"
+                className="text-xs sm:text-sm font-bold text-rose-200 bg-rose-950/80 border border-rose-400/50 rounded-2xl px-4 py-2.5 flex items-center gap-2"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {staffPinError}
+              </p>
             )}
-          </div>
+
+            <button
+              type="submit"
+              disabled={staffPinBusy}
+              className="w-full py-3.5 px-5 rounded-2xl brand-gold-btn font-black text-base flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <span>
+                {staffPinBusy
+                  ? '확인 중...'
+                  : staffPinChallenge.pinConfigured
+                  ? `${ROLE_LABEL_KO[staffPinChallenge.roleType]} 화면 입장하기`
+                  : '비밀번호 4자리 설정 후 바로 입장하기'}
+              </span>
+              <ArrowRight className="w-5 h-5" />
+            </button>
+          </form>
         )}
 
         {/* Blocked Alerts */}
@@ -925,7 +993,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 onChange={(e) => {
                   setNameInput(e.target.value);
                   if (loginError) setLoginError(null);
-                  if (pendingConflictTarget) setPendingConflictTarget(null);
+                  if (staffPinChallenge) setStaffPinChallenge(null);
                 }}
                 placeholder="홍길동 / 홍길동A"
                 autoComplete="name"
@@ -954,7 +1022,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   const digits = e.target.value.replace(/\D/g, '').slice(0, 4);
                   setLast4Input(digits);
                   if (loginError) setLoginError(null);
-                  if (pendingConflictTarget) setPendingConflictTarget(null);
+                  if (staffPinChallenge) setStaffPinChallenge(null);
                 }}
                 placeholder="5678"
                 autoCorrect="off"
@@ -1009,7 +1077,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </summary>
             <ul className="mt-2.5 pt-2.5 border-t border-slate-200/70 space-y-1.5 leading-relaxed list-disc pl-4">
               <li>한마디 등불과 예상 표어 중 <strong>원하시는 1개만 작성하셔도</strong> 되고, <strong>작성 전 먼저 구경·공감만</strong> 하셔도 됩니다.</li>
-              <li>동일 계정으로 이미 로그인된 상태에서 타인이 중복 접속을 시도할 경우 차단되며, 본인 확인 시 관리자 승인으로 기존 접속을 차단할 수 있습니다.</li>
+              <li>작성 완료 후에는 사무실 PC·휴대폰 등 <strong>어떤 기기에서든 이름과 뒷자리 4자리로 자유롭게 재접속</strong>하여 내 글과 다른 성도님들의 한마디·표어를 보실 수 있습니다. (혹시 본인이 작성하지 않았는데 이미 작성되어 있다면 안에서 바로 <strong>관리자에게 확인 요청</strong>을 보낼 수 있습니다.)</li>
               <li>표어 채점 순위(🔮 {MOTTO_PROPHET_TITLE})는 현장 기대감을 위해 송구영신예배 본당 스크린에서만 최초 공개됩니다.</li>
               <li className="text-rose-700 font-bold">
                 표어 시상은 송구영신예배 현장에 계신 본인만 수상 가능합니다. (불참 시 차순위 성도님께 자동 승계)
@@ -1365,17 +1433,19 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   department: liveRecord.department,
                   name: liveRecord.name,
                   phoneLast4: liveRecord.phoneLast4,
-                  reason: '본인이 작성한 적 없음을 신고 (재입력 초기화 요청)',
+                  reason: '본인이 작성한 적 없는데 이미 작성되어 있습니다 (관리자 확인 및 초기화 요청)',
                 });
                 setDisputeSent(true);
               }}
-              className="inline-flex items-center gap-1 text-xs font-bold text-slate-400 hover:text-rose-600 cursor-pointer shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-extrabold text-rose-700 cursor-pointer shrink-0 transition"
             >
               <HelpCircle className="w-3.5 h-3.5" />
-              제가 쓴 게 아니에요
+              제가 쓴 게 아니에요 (관리자 확인 요청)
             </button>
           ) : (
-            <span className="text-xs font-bold text-[#03317b]">✓ 관리자 확인 접수됨</span>
+            <span className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#eef4ff] border border-[#03317b]/20 text-xs font-extrabold text-[#03317b]">
+              ✓ 관리자에게 확인 메시지가 전송되었습니다
+            </span>
           )}
         </div>
       )}

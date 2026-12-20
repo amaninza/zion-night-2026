@@ -32,7 +32,6 @@ import {
   computeLiveMottoPools,
   DEFAULT_LANTERN_WALL_CUE_INDEX,
 } from '../lib/broadcastCues';
-import { ROLE_LABEL_KO } from '../lib/sessionGuard';
 import {
   computeTalentAwards,
   GRAND_AWARD_TITLE,
@@ -65,6 +64,9 @@ interface BroadcastControlDeskProps {
   talentState: TalentState;
   remoteState: BroadcastRemoteState;
   securityState: LoginSecurityState;
+  staffPinSet?: Record<string, boolean>;
+  onSaveStaffRosterToCloud?: () => Promise<void> | void;
+  onResetStaffPin?: (accountKey: string, label: string) => Promise<void> | void;
   onResolveLoginTakeover: (requestId: string, approve: boolean) => void;
   onClearAllLoginLeases: () => void;
   onUpdateConfig: (patch: Partial<AppConfig>) => void;
@@ -96,9 +98,9 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
   disputes,
   talentState,
   remoteState,
-  securityState,
-  onResolveLoginTakeover,
-  onClearAllLoginLeases,
+  staffPinSet = {},
+  onSaveStaffRosterToCloud,
+  onResetStaffPin,
   onUpdateConfig,
   onUpdateTalentState,
   onUpdateRemoteState,
@@ -113,16 +115,16 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<DeskTab>('TALENT_JUDGE');
   const [mottoDraft, setMottoDraft] = useState(config.officialMottoAnswer);
+  const [savingRoster, setSavingRoster] = useState(false);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const awardCutoffCount = remoteState.awardCutoffCount || 3;
   const empathyCutoffCount = remoteState.empathyCutoffCount || 3;
 
-  const pendingTakeovers = useMemo(
-    () => securityState.takeoverRequests.filter((r) => r.status === 'PENDING'),
-    [securityState.takeoverRequests]
+  const openDisputes = useMemo(
+    () => disputes.filter((d) => !d.resolved),
+    [disputes]
   );
-  const activeLeaseCount = Object.keys(securityState.activeLeases).length;
 
   const talentAwards = useMemo(() => computeTalentAwards(talentState), [talentState]);
   const activeTeams = useMemo(
@@ -251,9 +253,9 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-6">
         {/* ===================================================================
-            URGENT DUPLICATE LOGIN VERIFICATION REQUEST BANNER (전 계정 공통!)
+            URGENT MEMBER DISPUTE BANNER ("내가 쓰지 않았는데 이미 써져 있어요!")
            =================================================================== */}
-        {pendingTakeovers.length > 0 && (
+        {openDisputes.length > 0 && (
           <section
             role="alert"
             className="bg-amber-950/90 border-2 border-amber-400 rounded-3xl p-5 space-y-3 shadow-2xl"
@@ -262,55 +264,48 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
               <div className="flex items-center gap-2 text-amber-200 font-black text-base sm:text-lg">
                 <ShieldAlert className="w-6 h-6 text-amber-400 shrink-0 animate-bounce" />
                 <span>
-                  🚨 중복 로그인 본인 확인 승인 요청 ({pendingTakeovers.length}건)
+                  🚨 성도 미작성 · 대리입력 확인 요청 ({openDisputes.length}건)
                 </span>
               </div>
               <span className="text-xs text-amber-200/85 font-semibold">
-                승인 클릭 시 기존 로그인해 있던 화면은 즉시 차단(강제 로그아웃)되고 본인에게 접속이 전환됩니다!
+                본인 확인 후 [기록 초기화]를 누르시면 해당 성도님이 새로 작성하실 수 있습니다.
               </span>
             </div>
 
             <div className="space-y-2">
-              {pendingTakeovers.map((req) => (
+              {openDisputes.map((d) => (
                 <div
-                  key={req.id}
+                  key={d.id}
                   className="bg-[#0b152d] border border-amber-400/45 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3"
                 >
                   <div className="space-y-0.5">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-xs font-black">
-                        {ROLE_LABEL_KO[req.roleType]} 계정
+                        {d.department}
                       </span>
-                      {req.department && (
-                        <span className="text-xs font-extrabold text-blue-200">
-                          [{req.department}]
-                        </span>
-                      )}
                       <strong className="text-base font-black text-white">
-                        {req.displayName} (뒷자리 {req.phoneLast4Masked})
+                        {d.name} (뒷자리 {d.phoneLast4})
                       </strong>
                     </div>
-                    <p className="text-xs text-slate-300 font-semibold">
-                      본인 확인 후 승인하시면 기존 접속자의 로그인을 즉시 막고 신규 접속을 허용합니다.
-                    </p>
+                    <p className="text-xs text-slate-300 font-semibold">{d.reason}</p>
                   </div>
 
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => onResolveLoginTakeover(req.id, true)}
+                      onClick={() => onResolveDispute(d.id, true)}
                       className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-md"
                     >
                       <Check className="w-4 h-4" />
-                      본인 확인 승인 (기존 접속자 즉시 차단)
+                      기존 작성 초기화 (재입력 허용)
                     </button>
                     <button
                       type="button"
-                      onClick={() => onResolveLoginTakeover(req.id, false)}
-                      className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
+                      onClick={() => onResolveDispute(d.id, false)}
+                      className="inline-flex items-center gap-1 px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-white font-extrabold text-xs sm:text-sm cursor-pointer"
                     >
                       <X className="w-4 h-4" />
-                      반려
+                      확인 완료(유지)
                     </button>
                   </div>
                 </div>
@@ -501,16 +496,6 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {activeLeaseCount > 0 && (
-                <button
-                  type="button"
-                  onClick={onClearAllLoginLeases}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/15 text-xs font-bold text-slate-300 cursor-pointer"
-                >
-                  접속중 계정 잠금 전체해제 ({activeLeaseCount})
-                </button>
-              )}
-
               {currentCue.type === 'LANTERN_WALL' && (
                 <>
                   <button
@@ -794,10 +779,123 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                 </div>
 
                 <div className="space-y-2.5">
+                  {/* Core Staff Accounts (Admin, Pastor, MC) + 4-Digit Personal PIN Reset */}
+                  <div className="p-3.5 rounded-2xl bg-[#eef4ff] border border-[#03317b]/20 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-xs font-black text-[#03317b]">
+                        🔐 관리자 · 강사님 · 사회자 등록 및 4자리 비번 관리
+                      </span>
+                      {onSaveStaffRosterToCloud && (
+                        <button
+                          type="button"
+                          disabled={savingRoster}
+                          onClick={async () => {
+                            setSavingRoster(true);
+                            try {
+                              await onSaveStaffRosterToCloud();
+                            } finally {
+                              setSavingRoster(false);
+                            }
+                          }}
+                          className="px-3 py-1 rounded-xl bg-[#03317b] hover:bg-[#053f9e] text-[#fde9a7] text-[11px] font-black cursor-pointer disabled:opacity-60"
+                        >
+                          {savingRoster ? '저장 중...' : '명단 서버 저장 (전 기기 반영)'}
+                        </button>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-slate-600 font-semibold leading-snug">
+                      등록된 성함·뒷자리 4자리로 최초 접속 시 본인이 <strong>전용 비밀번호 4자리</strong>를 설정하며, 이후 어떤 컴퓨터·휴대폰에서도 비밀번호로 자유롭게 접속할 수 있습니다.
+                    </p>
+                    <div className="space-y-1.5">
+                      {(
+                        [
+                          {
+                            accountKey: 'ADMIN:MASTER',
+                            roleLabel: '관리자',
+                            name: config.adminName || '정지남',
+                            phoneLast4: config.adminPasscode,
+                            onName: (v: string) => onUpdateConfig({ adminName: v }),
+                            onPhone: (v: string) => onUpdateConfig({ adminPasscode: v }),
+                          },
+                          {
+                            accountKey: 'PASTOR:MASTER',
+                            roleLabel: '강사님',
+                            name: config.pastorName || '강사님',
+                            phoneLast4: config.pastorPasscode,
+                            onName: (v: string) => onUpdateConfig({ pastorName: v }),
+                            onPhone: (v: string) => onUpdateConfig({ pastorPasscode: v }),
+                          },
+                          {
+                            accountKey: 'MC:MASTER',
+                            roleLabel: '사회자',
+                            name: config.mcName || '사회자',
+                            phoneLast4: config.mcPasscode || '2026',
+                            onName: (v: string) => onUpdateConfig({ mcName: v }),
+                            onPhone: (v: string) => onUpdateConfig({ mcPasscode: v }),
+                          },
+                        ] as const
+                      ).map((staff) => {
+                        const pinSet = Boolean(staffPinSet[staff.accountKey]);
+                        return (
+                          <div
+                            key={staff.accountKey}
+                            className="p-2 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2"
+                          >
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-2 py-0.5 rounded-lg bg-[#03317b] text-[#fde9a7] text-[10px] font-black shrink-0">
+                                {staff.roleLabel}
+                              </span>
+                              <input
+                                type="text"
+                                aria-label={`${staff.roleLabel} 성함`}
+                                value={staff.name}
+                                onChange={(e) => staff.onName(e.target.value)}
+                                className="w-20 px-2 py-1 rounded-lg bg-slate-50 border border-slate-300 text-xs font-black text-[#0b1933]"
+                              />
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={4}
+                                aria-label={`${staff.roleLabel} 등록번호 4자리`}
+                                value={staff.phoneLast4}
+                                onChange={(e) =>
+                                  staff.onPhone(e.target.value.replace(/\D/g, '').slice(0, 4))
+                                }
+                                className="w-14 px-2 py-1 rounded-lg bg-slate-50 border border-slate-300 text-xs font-black tracking-widest text-[#03317b]"
+                              />
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                                  pinSet
+                                    ? 'bg-emerald-100 text-emerald-800'
+                                    : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                {pinSet ? '🔒 비번 설정됨' : '🔓 최초 접속 시 설정'}
+                              </span>
+                              {pinSet && onResetStaffPin && (
+                                <button
+                                  type="button"
+                                  onClick={() => onResetStaffPin(staff.accountKey, staff.roleLabel)}
+                                  className="px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-black cursor-pointer"
+                                >
+                                  비번 초기화
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
                   {talentState.judges.map((j) => {
                     const sheet = talentState.scores[j.id];
                     const done = isJudgeSheetComplete(sheet, activeTeams, activeCategories);
                     const confirmed = Boolean(sheet?.confirmed);
+                    const judgeKey = `JUDGE:${j.id}`;
+                    const pinSet = Boolean(staffPinSet[judgeKey]);
                     return (
                       <div
                         key={j.id}
@@ -839,6 +937,24 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                             }
                             className="w-16 px-2 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-black tracking-widest text-[#03317b]"
                           />
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-black shrink-0 ${
+                              pinSet
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-slate-200/80 text-slate-600'
+                            }`}
+                          >
+                            {pinSet ? '🔒 비번' : '🔓 미설정'}
+                          </span>
+                          {pinSet && onResetStaffPin && (
+                            <button
+                              type="button"
+                              onClick={() => onResetStaffPin(judgeKey, j.name)}
+                              className="px-2 py-0.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-black cursor-pointer shrink-0"
+                            >
+                              초기화
+                            </button>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-1.5 shrink-0">

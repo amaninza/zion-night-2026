@@ -13,6 +13,28 @@ const BASE_CORS = {
   "Access-Control-Max-Age": "86400",
 };
 
+const DEFAULT_STAFF_ROSTER = {
+  adminName: "정지남",
+  adminPhoneLast4: "9444",
+  pastorName: "강사님",
+  pastorPhoneLast4: "1231",
+  mcName: "사회자",
+  mcPhoneLast4: "2026",
+  judges: [
+    { id: "judge-1", name: "심사위원1", phoneLast4: "1001", roleLabel: "심사위원장" },
+    { id: "judge-2", name: "심사위원2", phoneLast4: "1002", roleLabel: "심사위원" },
+    { id: "judge-3", name: "심사위원3", phoneLast4: "1003", roleLabel: "심사위원" },
+    { id: "judge-4", name: "심사위원4", phoneLast4: "1004", roleLabel: "심사위원" },
+  ],
+};
+
+function normalizeKoreanName(raw) {
+  return String(raw || "")
+    .trim()
+    .replace(/\s+/g, "")
+    .toUpperCase();
+}
+
 function computeEtag(str) {
   let h = 2166136261;
   for (let i = 0; i < str.length; i++) {
@@ -20,6 +42,22 @@ function computeEtag(str) {
     h = Math.imul(h, 16777619);
   }
   return '"' + str.length + "-" + (h >>> 0).toString(36) + '"';
+}
+
+async function sha256Hex(text) {
+  const bytes = new TextEncoder().encode(text);
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function timingSafeStrEqual(aStr, bStr) {
+  const enc = new TextEncoder();
+  const a = enc.encode(String(aStr || ""));
+  const b = enc.encode(String(bStr || ""));
+  if (a.byteLength !== b.byteLength || a.byteLength === 0) return false;
+  return crypto.subtle.timingSafeEqual(a, b);
 }
 
 function invalidateIsolateCache() {
@@ -48,21 +86,105 @@ function jsonRes(obj, status = 200, extraHeaders = {}) {
 
 function isAuthorizedAdmin(request, env) {
   const provided = request.headers.get("X-Admin-Passcode") || "";
-  const expected = (env && env.ADMIN_PASSCODE) ? String(env.ADMIN_PASSCODE) : "";
+  const expected = env && env.ADMIN_PASSCODE ? String(env.ADMIN_PASSCODE) : "";
   if (!provided || !expected) return false;
-  const enc = new TextEncoder();
-  const a = enc.encode(provided);
-  const b = enc.encode(expected);
-  if (a.byteLength !== b.byteLength) return false;
-  return crypto.subtle.timingSafeEqual(a, b);
+  return timingSafeStrEqual(provided, expected);
+}
+
+async function loadStaffRoster(env) {
+  const row = await env.DB.prepare("SELECT data FROM kv_state WHERE k = 'staff_roster'").first();
+  if (row && row.data) {
+    try {
+      const parsed = JSON.parse(row.data);
+      return {
+        ...DEFAULT_STAFF_ROSTER,
+        ...parsed,
+        judges: Array.isArray(parsed.judges) ? parsed.judges : DEFAULT_STAFF_ROSTER.judges,
+      };
+    } catch {}
+  }
+  return DEFAULT_STAFF_ROSTER;
+}
+
+async function computeRosterHashes(roster) {
+  const pairs = [];
+  const addPair = (name, phoneLast4) => {
+    const n = normalizeKoreanName(name);
+    const p = String(phoneLast4 || "").trim();
+    if (n.length >= 2 && /^\d{4}$/.test(p)) {
+      pairs.push(`zion2026:${n}:${p}`);
+    }
+  };
+  addPair(roster.adminName || "정지남", roster.adminPhoneLast4 || "9444");
+  addPair("관리자", roster.adminPhoneLast4 || "9444");
+  addPair(roster.pastorName || "강사님", roster.pastorPhoneLast4 || "1231");
+  addPair("강사님", roster.pastorPhoneLast4 || "1231");
+  addPair(roster.mcName || "사회자", roster.mcPhoneLast4 || "2026");
+  addPair("사회자", roster.mcPhoneLast4 || "2026");
+  for (const j of roster.judges || []) {
+    addPair(j.name, j.phoneLast4);
+  }
+  const unique = Array.from(new Set(pairs));
+  return Promise.all(unique.map((s) => sha256Hex(s)));
+}
+
+function matchStaffAccount(roster, nameInput, phoneLast4Input) {
+  const cleanName = normalizeKoreanName(nameInput);
+  const cleanLast4 = String(phoneLast4Input || "").trim();
+  if (cleanName.length < 2 || !/^\d{4}$/.test(cleanLast4)) return null;
+
+  const adminName = normalizeKoreanName(roster.adminName || "정지남");
+  const adminPhone = String(roster.adminPhoneLast4 || "9444").trim();
+  if ((cleanName === "관리자" || cleanName === adminName) && cleanLast4 === adminPhone) {
+    return {
+      roleType: "ADMIN",
+      accountKey: "ADMIN:MASTER",
+      displayName: roster.adminName || "정지남",
+    };
+  }
+
+  const pastorName = normalizeKoreanName(roster.pastorName || "강사님");
+  const pastorPhone = String(roster.pastorPhoneLast4 || "1231").trim();
+  if ((cleanName === "강사님" || cleanName === pastorName) && cleanLast4 === pastorPhone) {
+    return {
+      roleType: "PASTOR",
+      accountKey: "PASTOR:MASTER",
+      displayName: roster.pastorName || "강사님",
+    };
+  }
+
+  const mcName = normalizeKoreanName(roster.mcName || "사회자");
+  const mcPhone = String(roster.mcPhoneLast4 || "2026").trim();
+  if ((cleanName === "사회자" || cleanName === mcName) && cleanLast4 === mcPhone) {
+    return {
+      roleType: "MC",
+      accountKey: "MC:MASTER",
+      displayName: roster.mcName || "사회자",
+    };
+  }
+
+  for (const j of roster.judges || []) {
+    if (normalizeKoreanName(j.name) === cleanName && String(j.phoneLast4 || "").trim() === cleanLast4) {
+      return {
+        roleType: "JUDGE",
+        accountKey: `JUDGE:${j.id}`,
+        displayName: j.name,
+        judge: j,
+      };
+    }
+  }
+  return null;
 }
 
 async function loadSnapshotFromD1(env) {
-  const [pRes, jRes, lRes, tRes] = await env.DB.batch([
+  const [pRes, jRes, lRes, tRes, pinRes, dispRes, rosterRow] = await env.DB.batch([
     env.DB.prepare("SELECT id, data FROM participants ORDER BY updated_at DESC"),
     env.DB.prepare("SELECT id, data FROM judge_scores"),
     env.DB.prepare("SELECT account_key, data FROM security_leases"),
     env.DB.prepare("SELECT id, data FROM takeover_requests ORDER BY updated_at DESC LIMIT 100"),
+    env.DB.prepare("SELECT account_key FROM staff_pins"),
+    env.DB.prepare("SELECT id, data FROM disputes ORDER BY updated_at DESC LIMIT 100"),
+    env.DB.prepare("SELECT data FROM kv_state WHERE k = 'staff_roster'"),
   ]);
 
   const participants = {};
@@ -93,10 +215,38 @@ async function loadSnapshotFromD1(env) {
     } catch {}
   }
 
+  const staffPinSet = {};
+  for (const r of pinRes.results || []) {
+    if (r.account_key) staffPinSet[r.account_key] = true;
+  }
+
+  const disputes = [];
+  for (const r of dispRes.results || []) {
+    try {
+      disputes.push(JSON.parse(r.data));
+    } catch {}
+  }
+
+  let roster = DEFAULT_STAFF_ROSTER;
+  if (rosterRow.results && rosterRow.results[0] && rosterRow.results[0].data) {
+    try {
+      const parsed = JSON.parse(rosterRow.results[0].data);
+      roster = {
+        ...DEFAULT_STAFF_ROSTER,
+        ...parsed,
+        judges: Array.isArray(parsed.judges) ? parsed.judges : DEFAULT_STAFF_ROSTER.judges,
+      };
+    } catch {}
+  }
+  const staffRosterHashes = await computeRosterHashes(roster);
+
   const json = JSON.stringify({
     participants,
     judgeScores,
     security: { activeLeases, takeoverRequests },
+    disputes,
+    staffPinSet,
+    staffRosterHashes,
   });
   const etag = computeEtag(json);
   const snap = { json, etag, at: Date.now() };
@@ -125,7 +275,6 @@ function mergeParticipantRecords(existing, incoming, isAdmin) {
     createdAt: existing.createdAt || incoming.createdAt,
   };
 
-  // Preserve message & admin curations against out-of-order packets
   if (existing.message && !incoming.message) {
     merged.message = existing.message;
   } else if (existing.message && incoming.message && !isAdmin) {
@@ -138,7 +287,6 @@ function mergeParticipantRecords(existing, incoming, isAdmin) {
     };
   }
 
-  // Preserve motto, live heart count, and pastor award flags against out-of-order packets
   if (existing.motto && !incoming.motto) {
     merged.motto = existing.motto;
   } else if (existing.motto && incoming.motto) {
@@ -209,6 +357,228 @@ export default {
         });
       }
 
+      // 1-B) Staff & Judge Roster Lookup + 4-Digit PIN Setup / Verify (multi-device friendly!)
+      if (path === "/zion2026/staff/roster.json" && request.method === "GET") {
+        if (!isAuthorizedAdmin(request, env)) return jsonRes({ error: "Unauthorized" }, 403);
+        const roster = await loadStaffRoster(env);
+        const pinRows = await env.DB.prepare("SELECT account_key FROM staff_pins").all();
+        const staffPinSet = {};
+        for (const r of pinRows.results || []) {
+          if (r.account_key) staffPinSet[r.account_key] = true;
+        }
+        return jsonRes({ ok: true, roster, staffPinSet });
+      }
+
+      if (path === "/zion2026/staff/roster.json" && request.method === "PUT") {
+        if (!isAuthorizedAdmin(request, env)) return jsonRes({ error: "Unauthorized" }, 403);
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body !== "object") return jsonRes({ error: "Invalid roster" }, 400);
+        const nextRoster = {
+          adminName: String(body.adminName || "정지남").trim() || "정지남",
+          adminPhoneLast4: String(body.adminPhoneLast4 || "9444").replace(/\D/g, "").slice(0, 4) || "9444",
+          pastorName: String(body.pastorName || "강사님").trim() || "강사님",
+          pastorPhoneLast4: String(body.pastorPhoneLast4 || "1231").replace(/\D/g, "").slice(0, 4) || "1231",
+          mcName: String(body.mcName || "사회자").trim() || "사회자",
+          mcPhoneLast4: String(body.mcPhoneLast4 || "2026").replace(/\D/g, "").slice(0, 4) || "2026",
+          judges: Array.isArray(body.judges)
+            ? body.judges.map((j) => ({
+                id: String(j.id),
+                name: String(j.name || "").trim(),
+                phoneLast4: String(j.phoneLast4 || "").replace(/\D/g, "").slice(0, 4),
+                roleLabel: String(j.roleLabel || "심사위원"),
+              }))
+            : DEFAULT_STAFF_ROSTER.judges,
+        };
+        await env.DB.prepare(
+          "INSERT INTO kv_state (k, data, updated_at) VALUES ('staff_roster', ?, ?) ON CONFLICT(k) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
+        )
+          .bind(JSON.stringify(nextRoster), Date.now())
+          .run();
+        invalidateIsolateCache();
+        purgeEdgeSnapshot(ctx);
+        return jsonRes({ ok: true, roster: nextRoster });
+      }
+
+      if (path === "/zion2026/staff/lookup.json" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const roster = await loadStaffRoster(env);
+        const matched = matchStaffAccount(roster, body.name, body.phoneLast4);
+        if (!matched) {
+          return jsonRes({ matched: false });
+        }
+        const pinRow = await env.DB.prepare(
+          "SELECT account_key FROM staff_pins WHERE account_key = ?"
+        )
+          .bind(matched.accountKey)
+          .first();
+        return jsonRes({
+          matched: true,
+          roleType: matched.roleType,
+          accountKey: matched.accountKey,
+          displayName: matched.displayName,
+          judge: matched.judge || null,
+          pinConfigured: Boolean(pinRow && pinRow.account_key),
+        });
+      }
+
+      if (path === "/zion2026/staff/pin/setup.json" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const pin = String(body.pin || "").trim();
+        if (!/^\d{4}$/.test(pin)) {
+          return jsonRes({ ok: false, error: "비밀번호는 숫자 4자리로 입력해 주세요." }, 400);
+        }
+        const roster = await loadStaffRoster(env);
+        const matched = matchStaffAccount(roster, body.name, body.phoneLast4);
+        if (!matched) {
+          return jsonRes({ ok: false, error: "등록된 운영자·심사위원 정보가 아닙니다." }, 403);
+        }
+        const existingPin = await env.DB.prepare(
+          "SELECT account_key FROM staff_pins WHERE account_key = ?"
+        )
+          .bind(matched.accountKey)
+          .first();
+        if (existingPin && existingPin.account_key) {
+          return jsonRes(
+            { ok: false, error: "이미 전용 비밀번호가 설정되어 있습니다. 기존 비밀번호 4자리를 입력해 주세요." },
+            409
+          );
+        }
+        const pinHash = await sha256Hex(`zion2026_pin:${matched.accountKey}:${pin}`);
+        await env.DB.prepare(
+          "INSERT INTO staff_pins (account_key, pin_hash, role_type, display_name, updated_at) VALUES (?, ?, ?, ?, ?)"
+        )
+          .bind(matched.accountKey, pinHash, matched.roleType, matched.displayName, Date.now())
+          .run();
+        invalidateIsolateCache();
+        purgeEdgeSnapshot(ctx);
+        return jsonRes({
+          ok: true,
+          roleType: matched.roleType,
+          accountKey: matched.accountKey,
+          displayName: matched.displayName,
+          judge: matched.judge || null,
+        });
+      }
+
+      if (path === "/zion2026/staff/pin/verify.json" && request.method === "POST") {
+        const body = await request.json().catch(() => ({}));
+        const pin = String(body.pin || "").trim();
+        if (!/^\d{4}$/.test(pin)) {
+          return jsonRes({ ok: false, error: "비밀번호 숫자 4자리를 입력해 주세요." }, 400);
+        }
+        const roster = await loadStaffRoster(env);
+        const matched = matchStaffAccount(roster, body.name, body.phoneLast4);
+        if (!matched) {
+          return jsonRes({ ok: false, error: "등록된 운영자·심사위원 정보가 아닙니다." }, 403);
+        }
+        const existingPin = await env.DB.prepare(
+          "SELECT pin_hash FROM staff_pins WHERE account_key = ?"
+        )
+          .bind(matched.accountKey)
+          .first();
+        if (!existingPin || !existingPin.pin_hash) {
+          return jsonRes({ ok: false, needsSetup: true, error: "최초 비밀번호 4자리를 먼저 설정해 주세요." }, 404);
+        }
+        const expectedHash = await sha256Hex(`zion2026_pin:${matched.accountKey}:${pin}`);
+        if (!timingSafeStrEqual(expectedHash, existingPin.pin_hash)) {
+          return jsonRes({ ok: false, error: "비밀번호 4자리가 일치하지 않습니다. 다시 확인해 주세요." }, 401);
+        }
+        return jsonRes({
+          ok: true,
+          roleType: matched.roleType,
+          accountKey: matched.accountKey,
+          displayName: matched.displayName,
+          judge: matched.judge || null,
+        });
+      }
+
+      const mStaffPin = path.match(/^\/zion2026\/staff\/pin\/(.+)\.json$/);
+      if (mStaffPin && request.method === "DELETE") {
+        if (!isAuthorizedAdmin(request, env)) return jsonRes({ error: "Unauthorized" }, 403);
+        const accountKey = decodeURIComponent(mStaffPin[1]);
+        await env.DB.prepare("DELETE FROM staff_pins WHERE account_key = ?")
+          .bind(accountKey)
+          .run();
+        invalidateIsolateCache();
+        purgeEdgeSnapshot(ctx);
+        return jsonRes({ ok: true, reset: accountKey });
+      }
+
+      if (mStaffPin && request.method === "PUT") {
+        if (!isAuthorizedAdmin(request, env)) return jsonRes({ error: "Unauthorized" }, 403);
+        const accountKey = decodeURIComponent(mStaffPin[1]);
+        const body = await request.json().catch(() => ({}));
+        const pin = String(body.pin || "").trim();
+        if (!/^\d{4}$/.test(pin)) {
+          return jsonRes({ error: "비밀번호는 숫자 4자리여야 합니다." }, 400);
+        }
+        const pinHash = await sha256Hex(`zion2026_pin:${accountKey}:${pin}`);
+        await env.DB.prepare(
+          "INSERT INTO staff_pins (account_key, pin_hash, role_type, display_name, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(account_key) DO UPDATE SET pin_hash = excluded.pin_hash, updated_at = excluded.updated_at"
+        )
+          .bind(
+            accountKey,
+            pinHash,
+            String(body.roleType || "STAFF"),
+            String(body.displayName || accountKey),
+            Date.now()
+          )
+          .run();
+        invalidateIsolateCache();
+        purgeEdgeSnapshot(ctx);
+        return jsonRes({ ok: true, accountKey });
+      }
+
+      // 1-C) Member "I didn't write this" Dispute Messages (POST & Admin Resolve PUT)
+      if (path === "/zion2026/disputes.json" && request.method === "POST") {
+        const text = await request.text();
+        if (text.length > MAX_LEASE_BYTES) return jsonRes({ error: "Payload too large" }, 413);
+        const obj = JSON.parse(text);
+        if (!obj || typeof obj.id !== "string" || typeof obj.targetParticipantId !== "string") {
+          return jsonRes({ error: "Invalid dispute payload" }, 400);
+        }
+        await env.DB.prepare(
+          "INSERT INTO disputes (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
+        )
+          .bind(obj.id, JSON.stringify({ ...obj, resolved: false }), Date.now())
+          .run();
+        invalidateIsolateCache();
+        purgeEdgeSnapshot(ctx);
+        return jsonRes({ ok: true, id: obj.id });
+      }
+
+      const mDispute = path.match(/^\/zion2026\/disputes\/(.+)\.json$/);
+      if (mDispute && request.method === "PUT") {
+        if (!isAuthorizedAdmin(request, env)) return jsonRes({ error: "Unauthorized" }, 403);
+        const id = decodeURIComponent(mDispute[1]);
+        const body = await request.json().catch(() => ({}));
+        const existingRow = await env.DB.prepare("SELECT data FROM disputes WHERE id = ?")
+          .bind(id)
+          .first();
+        if (existingRow && existingRow.data) {
+          const parsed = JSON.parse(existingRow.data);
+          parsed.resolved = Boolean(body.resolved ?? true);
+          const stmts = [
+            env.DB.prepare("UPDATE disputes SET data = ?, updated_at = ? WHERE id = ?").bind(
+              JSON.stringify(parsed),
+              Date.now(),
+              id
+            ),
+          ];
+          if (body.alsoReset && parsed.targetParticipantId) {
+            stmts.push(
+              env.DB.prepare("DELETE FROM participants WHERE id = ?").bind(
+                parsed.targetParticipantId
+              )
+            );
+          }
+          await env.DB.batch(stmts);
+        }
+        invalidateIsolateCache();
+        purgeEdgeSnapshot(ctx);
+        return jsonRes({ ok: true, id });
+      }
+
       // 2) Atomic Motto Empathy Toggle (POST /zion2026/participants/:id/like.json)
       const mLike = path.match(/^\/zion2026\/participants\/(.+)\/like\.json$/);
       if (mLike && request.method === "POST") {
@@ -229,87 +599,18 @@ export default {
         return jsonRes({ ok: true, id: key, likes: rec.motto.likes });
       }
 
-      // 3) Lightweight Single-Account Lease Acquire / Release (/zion2026/security/leases/:key.json)
+      // 3) Legacy Single-Account Lease endpoints (kept for backward compatibility; no longer blocks users)
       const mLease = path.match(/^\/zion2026\/security\/leases\/(.+)\.json$/);
       if (mLease && request.method === "PUT") {
-        const accountKey = decodeURIComponent(mLease[1]);
-        const text = await request.text();
-        if (text.length > MAX_LEASE_BYTES) return jsonRes({ error: "Payload too large" }, 413);
-        const lease = JSON.parse(text);
-        if (!lease || typeof lease.sessionToken !== "string") {
-          return jsonRes({ error: "Invalid lease" }, 400);
-        }
-        const existingRow = await env.DB.prepare(
-          "SELECT data FROM security_leases WHERE account_key = ?"
-        )
-          .bind(accountKey)
-          .first();
-        if (existingRow && existingRow.data && !isAuthorizedAdmin(request, env)) {
-          try {
-            const existingLease = JSON.parse(existingRow.data);
-            if (
-              existingLease &&
-              existingLease.sessionToken &&
-              existingLease.sessionToken !== lease.sessionToken
-            ) {
-              return jsonRes(
-                { ok: false, conflict: true, existingLease },
-                409
-              );
-            }
-          } catch {}
-        }
-        const normalizedLease = { ...lease, accountKey };
-        await env.DB.prepare(
-          "INSERT INTO security_leases (account_key, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(account_key) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
-        )
-          .bind(accountKey, JSON.stringify(normalizedLease), Date.now())
-          .run();
-        invalidateIsolateCache();
-        return jsonRes({ ok: true, accountKey });
+        return jsonRes({ ok: true, accountKey: decodeURIComponent(mLease[1]) });
       }
-
       if (mLease && request.method === "DELETE") {
-        const accountKey = decodeURIComponent(mLease[1]);
-        const token = url.searchParams.get("token") || "";
-        const isAdmin = isAuthorizedAdmin(request, env);
-        if (!isAdmin) {
-          const existingRow = await env.DB.prepare(
-            "SELECT data FROM security_leases WHERE account_key = ?"
-          )
-            .bind(accountKey)
-            .first();
-          if (existingRow && existingRow.data) {
-            try {
-              const existingLease = JSON.parse(existingRow.data);
-              if (existingLease?.sessionToken && existingLease.sessionToken !== token) {
-                return jsonRes({ error: "Session mismatch" }, 403);
-              }
-            } catch {}
-          }
-        }
-        await env.DB.prepare("DELETE FROM security_leases WHERE account_key = ?")
-          .bind(accountKey)
-          .run();
-        invalidateIsolateCache();
-        return jsonRes({ ok: true, released: accountKey });
+        return jsonRes({ ok: true, released: decodeURIComponent(mLease[1]) });
       }
 
-      // 4) Lightweight Single Takeover Request (POST /zion2026/security/takeovers.json)
+      // 4) Legacy Takeover Request endpoint
       if (path === "/zion2026/security/takeovers.json" && request.method === "POST") {
-        const text = await request.text();
-        if (text.length > MAX_LEASE_BYTES) return jsonRes({ error: "Payload too large" }, 413);
-        const reqObj = JSON.parse(text);
-        if (!reqObj || typeof reqObj.id !== "string" || typeof reqObj.accountKey !== "string") {
-          return jsonRes({ error: "Invalid takeover request" }, 400);
-        }
-        await env.DB.prepare(
-          "INSERT INTO takeover_requests (id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT(id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
-        )
-          .bind(reqObj.id, JSON.stringify(reqObj), Date.now())
-          .run();
-        invalidateIsolateCache();
-        return jsonRes({ ok: true, id: reqObj.id });
+        return jsonRes({ ok: true });
       }
 
       // 5) Upsert Single Participant with Lossless Field Merge (PUT /zion2026/participants/:id.json)
@@ -348,22 +649,20 @@ export default {
       if (mPart && request.method === "DELETE") {
         if (!isAuthorizedAdmin(request, env)) return jsonRes({ error: "Unauthorized" }, 403);
         const key = decodeURIComponent(mPart[1]);
-        await env.DB.batch([
-          env.DB.prepare("DELETE FROM participants WHERE id = ?").bind(key),
-          env.DB.prepare("DELETE FROM security_leases WHERE account_key = ?").bind(`MEMBER:${key}`),
-        ]);
+        await env.DB.prepare("DELETE FROM participants WHERE id = ?").bind(key).run();
         invalidateIsolateCache();
         purgeEdgeSnapshot(ctx);
         return jsonRes({ ok: true, deleted: key });
       }
 
-      // 7) Admin Wipe All Participants + Security Leases (DELETE /zion2026/participants.json)
+      // 7) Admin Wipe All Participants + Disputes (DELETE /zion2026/participants.json)
       if (path === "/zion2026/participants.json" && request.method === "DELETE") {
         if (!isAuthorizedAdmin(request, env)) return jsonRes({ error: "Unauthorized" }, 403);
         await env.DB.batch([
           env.DB.prepare("DELETE FROM participants"),
           env.DB.prepare("DELETE FROM security_leases"),
           env.DB.prepare("DELETE FROM takeover_requests"),
+          env.DB.prepare("DELETE FROM disputes"),
           env.DB.prepare("DELETE FROM kv_state WHERE k = 'security'"),
         ]);
         invalidateIsolateCache();
@@ -389,67 +688,16 @@ export default {
         return jsonRes({ ok: true, id: key });
       }
 
-      // 9) Bulk Security State Update (Admin full state replace / Legacy client upsert)
+      // 9) Bulk Security State Update (kept for legacy compatibility)
       if (path === "/zion2026/security.json" && request.method === "PUT") {
-        const text = await request.text();
-        if (text.length > 262144) return jsonRes({ error: "Payload too large" }, 413);
-        const incoming = JSON.parse(text);
-        const now = Date.now();
-        const isAdmin = isAuthorizedAdmin(request, env);
-
-        if (isAdmin) {
-          const stmts = [
+        if (isAuthorizedAdmin(request, env)) {
+          await env.DB.batch([
             env.DB.prepare("DELETE FROM security_leases"),
             env.DB.prepare("DELETE FROM takeover_requests"),
-            env.DB.prepare("DELETE FROM kv_state WHERE k = 'security'"),
-          ];
-          for (const [k, v] of Object.entries(incoming.activeLeases || {})) {
-            stmts.push(
-              env.DB.prepare(
-                "INSERT INTO security_leases (account_key, data, updated_at) VALUES (?, ?, ?)"
-              ).bind(k, JSON.stringify(v), now)
-            );
-          }
-          for (const r of (incoming.takeoverRequests || []).slice(0, 100)) {
-            if (r && r.id) {
-              stmts.push(
-                env.DB.prepare(
-                  "INSERT INTO takeover_requests (id, data, updated_at) VALUES (?, ?, ?)"
-                ).bind(r.id, JSON.stringify(r), now)
-              );
-            }
-          }
-          // Chunk D1 batch to <= 80 statements per call
-          for (let i = 0; i < stmts.length; i += 80) {
-            await env.DB.batch(stmts.slice(i, i + 80));
-          }
+          ]);
           invalidateIsolateCache();
           purgeEdgeSnapshot(ctx);
-          return jsonRes({ ok: true, adminReplaced: true });
         }
-
-        // Legacy non-admin fallback: insert only new leases/takeovers without overwriting existing ones
-        const stmts = [];
-        for (const [k, v] of Object.entries(incoming.activeLeases || {})) {
-          stmts.push(
-            env.DB.prepare(
-              "INSERT OR IGNORE INTO security_leases (account_key, data, updated_at) VALUES (?, ?, ?)"
-            ).bind(k, JSON.stringify(v), now)
-          );
-        }
-        for (const r of (incoming.takeoverRequests || []).slice(0, 20)) {
-          if (r && r.id) {
-            stmts.push(
-              env.DB.prepare(
-                "INSERT OR IGNORE INTO takeover_requests (id, data, updated_at) VALUES (?, ?, ?)"
-              ).bind(r.id, JSON.stringify(r), now)
-            );
-          }
-        }
-        for (let i = 0; i < stmts.length; i += 80) {
-          await env.DB.batch(stmts.slice(i, i + 80));
-        }
-        invalidateIsolateCache();
         return jsonRes({ ok: true });
       }
 

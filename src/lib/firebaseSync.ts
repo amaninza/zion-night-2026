@@ -1,5 +1,7 @@
 import type {
   ActiveLoginLease,
+  DisputeRequest,
+  JudgeAccount,
   JudgeScoreSheet,
   LoginSecurityState,
   LoginTakeoverRequest,
@@ -504,10 +506,284 @@ export async function pushSecurityStateToCloud(
   }
 }
 
+export interface StaffRosterPayload {
+  adminName: string;
+  adminPhoneLast4: string;
+  pastorName: string;
+  pastorPhoneLast4: string;
+  mcName: string;
+  mcPhoneLast4: string;
+  judges: JudgeAccount[];
+}
+
+export interface StaffLookupResult {
+  matched: boolean;
+  roleType?: 'ADMIN' | 'PASTOR' | 'MC' | 'JUDGE';
+  accountKey?: string;
+  displayName?: string;
+  judge?: JudgeAccount | null;
+  pinConfigured?: boolean;
+}
+
+export interface StaffPinActionResult {
+  ok: boolean;
+  error?: string;
+  needsSetup?: boolean;
+  roleType?: 'ADMIN' | 'PASTOR' | 'MC' | 'JUDGE';
+  accountKey?: string;
+  displayName?: string;
+  judge?: JudgeAccount | null;
+}
+
+export async function computeStaffLookupHash(name: string, phoneLast4: string): Promise<string | null> {
+  if (typeof crypto === 'undefined' || !crypto.subtle) return null;
+  const cleanName = String(name || '').trim().replace(/\s+/g, '').toUpperCase();
+  const cleanLast4 = String(phoneLast4 || '').trim();
+  if (cleanName.length < 2 || !/^\d{4}$/.test(cleanLast4)) return null;
+  try {
+    const bytes = new TextEncoder().encode(`zion2026:${cleanName}:${cleanLast4}`);
+    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    return Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  } catch {
+    return null;
+  }
+}
+
+export async function lookupStaffAccountInCloud(
+  dbUrl: string,
+  name: string,
+  phoneLast4: string
+): Promise<StaffLookupResult | null> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return null;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/staff/lookup.json`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phoneLast4 }),
+      },
+      6000
+    );
+    if (!res.ok) return null;
+    return (await res.json()) as StaffLookupResult;
+  } catch {
+    return null;
+  }
+}
+
+export async function setupStaffPinInCloud(
+  dbUrl: string,
+  name: string,
+  phoneLast4: string,
+  pin: string
+): Promise<StaffPinActionResult> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return { ok: false, error: '서버 주소가 설정되지 않았습니다.' };
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/staff/pin/setup.json`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phoneLast4, pin }),
+      },
+      7000
+    );
+    const data = (await res.json().catch(() => ({}))) as StaffPinActionResult;
+    return { ...data, ok: Boolean(res.ok && data.ok) };
+  } catch {
+    return { ok: false, error: '네트워크 연결이 불안정합니다. 잠시 후 다시 시도해 주세요.' };
+  }
+}
+
+export async function verifyStaffPinInCloud(
+  dbUrl: string,
+  name: string,
+  phoneLast4: string,
+  pin: string
+): Promise<StaffPinActionResult> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return { ok: false, error: '서버 주소가 설정되지 않았습니다.' };
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/staff/pin/verify.json`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, phoneLast4, pin }),
+      },
+      7000
+    );
+    const data = (await res.json().catch(() => ({}))) as StaffPinActionResult;
+    return { ...data, ok: Boolean(res.ok && data.ok) };
+  } catch {
+    return { ok: false, error: '네트워크 연결이 불안정합니다. 잠시 후 다시 시도해 주세요.' };
+  }
+}
+
+export async function fetchStaffRosterFromCloud(
+  dbUrl: string,
+  adminPasscode: string
+): Promise<{ roster: StaffRosterPayload; staffPinSet: Record<string, boolean> } | null> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return null;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/staff/roster.json`,
+      {
+        method: 'GET',
+        headers: { 'X-Admin-Passcode': adminPasscode },
+      },
+      7000
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data?.ok && data.roster) {
+      return { roster: data.roster, staffPinSet: data.staffPinSet || {} };
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export async function saveStaffRosterToCloud(
+  dbUrl: string,
+  roster: StaffRosterPayload,
+  adminPasscode: string
+): Promise<boolean> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return false;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/staff/roster.json`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Passcode': adminPasscode,
+        },
+        body: JSON.stringify(roster),
+      },
+      7000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function resetStaffPinInCloud(
+  dbUrl: string,
+  accountKey: string,
+  adminPasscode: string
+): Promise<boolean> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return false;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/staff/pin/${encodeSafeKey(accountKey)}.json`,
+      {
+        method: 'DELETE',
+        headers: { 'X-Admin-Passcode': adminPasscode },
+      },
+      7000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function setStaffPinAdminInCloud(
+  dbUrl: string,
+  accountKey: string,
+  pin: string,
+  roleType: string,
+  displayName: string,
+  adminPasscode: string
+): Promise<boolean> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return false;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/staff/pin/${encodeSafeKey(accountKey)}.json`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Passcode': adminPasscode,
+        },
+        body: JSON.stringify({ pin, roleType, displayName }),
+      },
+      7000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function submitDisputeToCloud(
+  dbUrl: string,
+  dispute: DisputeRequest
+): Promise<boolean> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return false;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/disputes.json`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(dispute),
+      },
+      7000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function resolveDisputeInCloud(
+  dbUrl: string,
+  disputeId: string,
+  alsoReset: boolean,
+  adminPasscode: string
+): Promise<boolean> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return false;
+  try {
+    const res = await fetchWithTimeout(
+      `${base}/zion2026/disputes/${encodeSafeKey(disputeId)}.json`,
+      {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Admin-Passcode': adminPasscode,
+        },
+        body: JSON.stringify({ resolved: true, alsoReset }),
+      },
+      7000
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export interface CloudSnapshotPayload {
   participantsMap?: Record<string, ParticipantRecord> | null;
   judgeScoresMap?: Record<string, JudgeScoreSheet> | null;
   security?: LoginSecurityState | null;
+  disputes?: DisputeRequest[] | null;
+  staffPinSet?: Record<string, boolean> | null;
+  staffRosterHashes?: string[] | null;
 }
 
 export interface CloudSubscribeOptions {
@@ -573,6 +849,9 @@ export function subscribeToCloudRoom(
         participantsMap: mergePendingOverlay(data?.participants ?? null),
         judgeScoresMap: data?.judgeScores ?? null,
         security: data?.security ?? null,
+        disputes: Array.isArray(data?.disputes) ? data.disputes : null,
+        staffPinSet: data?.staffPinSet && typeof data.staffPinSet === 'object' ? data.staffPinSet : null,
+        staffRosterHashes: Array.isArray(data?.staffRosterHashes) ? data.staffRosterHashes : null,
       });
     } catch {
       errorStreak = Math.min(4, errorStreak + 1);

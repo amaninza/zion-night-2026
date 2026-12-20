@@ -20,13 +20,18 @@ import {
   clearAllParticipantsInCloud,
   type CloudSyncHealth,
   deleteParticipantInCloud,
+  fetchStaffRosterFromCloud,
   getPendingWriteCount,
   normalizeFirebaseDbUrl,
   pushJudgeSheetToCloud,
   pushParticipantToCloud,
   pushSecurityStateToCloud,
   releaseLeaseInCloud,
+  resetStaffPinInCloud,
+  resolveDisputeInCloud,
   retryCloudConnectionNow,
+  saveStaffRosterToCloud,
+  submitDisputeToCloud,
   submitTakeoverInCloud,
   subscribeToCloudRoom,
   toggleMottoLikeInCloud,
@@ -362,6 +367,8 @@ export function App() {
   });
 
   const [currentUser, setCurrentUser] = useState<ParticipantRecord | null>(null);
+  const [staffPinSet, setStaffPinSet] = useState<Record<string, boolean>>({});
+  const [staffRosterHashes, setStaffRosterHashes] = useState<string[]>([]);
 
   // Fast 2.5s polling for sanctuary projector / briefing / control desk;
   // quiet 18s while typing on login screen, gentle 10s after login (all served via Cloudflare Edge Cache!)
@@ -409,10 +416,40 @@ export function App() {
               : [],
           });
         }
+        if (Array.isArray(snap.disputes)) {
+          setDisputes(snap.disputes);
+        }
+        if (snap.staffPinSet && typeof snap.staffPinSet === 'object') {
+          setStaffPinSet(snap.staffPinSet);
+        }
+        if (Array.isArray(snap.staffRosterHashes)) {
+          setStaffRosterHashes(snap.staffRosterHashes);
+        }
       },
       { intervalMs: cloudPollIntervalMs }
     );
   }, [activeCloudDbUrl, cloudPollIntervalMs]);
+
+  // When Admin opens BroadcastControlDesk from any PC/phone, pull latest saved staff roster from Cloudflare D1!
+  useEffect(() => {
+    if (roleView !== 'CONTROL' || !activeCloudDbUrl) return;
+    fetchStaffRosterFromCloud(activeCloudDbUrl, config.adminPasscode).then((res) => {
+      if (!res) return;
+      setStaffPinSet(res.staffPinSet);
+      setConfig((prev) => ({
+        ...prev,
+        adminName: res.roster.adminName || prev.adminName,
+        adminPasscode: res.roster.adminPhoneLast4 || prev.adminPasscode,
+        pastorName: res.roster.pastorName || prev.pastorName,
+        pastorPasscode: res.roster.pastorPhoneLast4 || prev.pastorPasscode,
+        mcName: res.roster.mcName || prev.mcName,
+        mcPasscode: res.roster.mcPhoneLast4 || prev.mcPasscode,
+      }));
+      if (Array.isArray(res.roster.judges) && res.roster.judges.length > 0) {
+        setTalentState((prev) => ({ ...prev, judges: res.roster.judges }));
+      }
+    });
+  }, [roleView, activeCloudDbUrl, config.adminPasscode]);
 
   // Persist changes locally + broadcast to paired windows
   useEffect(() => {
@@ -579,29 +616,45 @@ export function App() {
     }
   }, [activeCloudDbUrl, showToast]);
 
-  // Real-time Kick-Out Watcher: If Admin approves another session's takeover for `myActiveAccountKey`,
-  // immediately block & log out this session!
-  useEffect(() => {
-    if (!myActiveAccountKey) return;
-    const lease = securityState.activeLeases[myActiveAccountKey];
-    if (lease && lease.sessionToken !== mySessionToken) {
-      setMyActiveAccountKey(null);
-      setCurrentUser(null);
-      setActiveJudge(null);
-      if (
-        roleView === 'PASTOR' ||
-        roleView === 'MC' ||
-        roleView === 'JUDGE' ||
-        roleView === 'ADMIN' ||
-        (roleView === 'CONTROL' && urlFlags.windowMode !== 'control')
-      ) {
-        setRoleView('MEMBER');
-      }
-      setRevokedNotice(
-        `[${lease.displayName}] 계정에 대한 관리자 본인 확인 승인이 완료되어 기존 화면의 접속이 차단되었습니다.`
-      );
+  const handleSaveStaffRosterToCloud = useCallback(async () => {
+    if (!activeCloudDbUrl) return;
+    const ok = await saveStaffRosterToCloud(
+      activeCloudDbUrl,
+      {
+        adminName: config.adminName || '정지남',
+        adminPhoneLast4: config.adminPasscode,
+        pastorName: config.pastorName || '강사님',
+        pastorPhoneLast4: config.pastorPasscode,
+        mcName: config.mcName || '사회자',
+        mcPhoneLast4: config.mcPasscode || '2026',
+        judges: talentState.judges,
+      },
+      config.adminPasscode
+    );
+    if (ok) {
+      showToast('관리자·강사님·사회자·심사위원 명단이 서버에 저장되어 모든 기기에 즉시 반영되었습니다!');
+    } else {
+      showToast('명단 저장에 실패했습니다. 네트워크 상태를 확인해 주세요.');
     }
-  }, [myActiveAccountKey, securityState.activeLeases, mySessionToken, roleView, urlFlags.windowMode]);
+  }, [activeCloudDbUrl, config, talentState.judges, showToast]);
+
+  const handleResetStaffPin = useCallback(
+    async (accountKey: string, label: string) => {
+      if (!activeCloudDbUrl) return;
+      const ok = await resetStaffPinInCloud(activeCloudDbUrl, accountKey, config.adminPasscode);
+      if (ok) {
+        setStaffPinSet((prev) => {
+          const next = { ...prev };
+          delete next[accountKey];
+          return next;
+        });
+        showToast(`[${label}] 전용 비밀번호가 초기화되었습니다. 다음 로그인 시 새 4자리 비밀번호를 설정할 수 있습니다.`);
+      } else {
+        showToast('비밀번호 초기화에 실패했습니다.');
+      }
+    },
+    [activeCloudDbUrl, config.adminPasscode, showToast]
+  );
 
   const handleAcquireAccountLease = useCallback(
     (params: {
@@ -1236,6 +1289,8 @@ export function App() {
       currentUser={currentUser}
       deviceLockedUserId={deviceLockedUserId}
       isSampleMode={config.mode === 'SAMPLE' && !urlFlags.isCleanJoinUrl}
+      cloudDbUrl={activeCloudDbUrl}
+      staffRosterHashes={staffRosterHashes}
       mySessionToken={mySessionToken}
       securityState={securityState}
       revokedNotice={revokedNotice}
@@ -1249,15 +1304,17 @@ export function App() {
       onSaveMotto={handleSaveMotto}
       onToggleLikeMotto={handleToggleLikeMotto}
       onSubmitDispute={(payload) => {
-        setDisputes((prev) => [
-          {
-            id: `disp-${Date.now()}`,
-            ...payload,
-            requestedAt: new Date().toISOString(),
-            resolved: false,
-          },
-          ...prev,
-        ]);
+        const newDispute: DisputeRequest = {
+          id: `disp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          ...payload,
+          requestedAt: new Date().toISOString(),
+          resolved: false,
+        };
+        setDisputes((prev) => [newDispute, ...prev]);
+        if (activeCloudDbUrl) {
+          submitDisputeToCloud(activeCloudDbUrl, newDispute);
+        }
+        showToast('관리자에게 확인 요청 메시지가 전송되었습니다.');
       }}
       onEnterRoleByShortcut={(role) => setRoleView(role)}
       onEnterJudge={(judge) => {
@@ -1358,9 +1415,7 @@ export function App() {
     urlFlags.windowMode === 'control' ||
     (scenarioScreen === 'APP' && roleView === 'BROADCAST');
 
-  const pendingTakeoverCount = securityState.takeoverRequests.filter(
-    (r) => r.status === 'PENDING'
-  ).length;
+  const pendingTakeoverCount = disputes.filter((d) => !d.resolved).length;
 
   return (
     <div className="min-h-[100dvh] flex flex-col justify-between">
@@ -1513,6 +1568,9 @@ export function App() {
               talentState={talentState}
               remoteState={remoteState}
               securityState={securityState}
+              staffPinSet={staffPinSet}
+              onSaveStaffRosterToCloud={handleSaveStaffRosterToCloud}
+              onResetStaffPin={handleResetStaffPin}
               onResolveLoginTakeover={handleResolveLoginTakeover}
               onClearAllLoginLeases={handleClearAllLoginLeases}
               onUpdateConfig={(patch) => setConfig((prev) => ({ ...prev, ...patch }))}
@@ -1527,8 +1585,13 @@ export function App() {
                 setDisputes((prev) =>
                   prev.map((d) => (d.id === disputeId ? { ...d, resolved: true } : d))
                 );
+                if (activeCloudDbUrl) {
+                  resolveDisputeInCloud(activeCloudDbUrl, disputeId, alsoReset, config.adminPasscode);
+                }
                 if (alsoReset && target) {
                   handleResetParticipantRecord(target.targetParticipantId);
+                } else {
+                  showToast('확인 요청을 처리 완료했습니다.');
                 }
               }}
               onOpenLiveBriefing={() => handleSelectScenario('SCENARIO_LIVE_BRIEFING')}
@@ -1585,6 +1648,9 @@ export function App() {
                 setDisputes((prev) =>
                   prev.map((d) => (d.id === disputeId ? { ...d, resolved: true } : d))
                 );
+                if (activeCloudDbUrl) {
+                  resolveDisputeInCloud(activeCloudDbUrl, disputeId, alsoReset, config.adminPasscode);
+                }
                 if (alsoReset && target) {
                   handleResetParticipantRecord(target.targetParticipantId);
                 }
