@@ -79,11 +79,27 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [confirmCleanOpen, setConfirmCleanOpen] = useState(false);
 
+  // Auto-fit projector zoom for large sanctuary screens (1080p/QHD/4K) — adjustable live via A- / A+
+  const [screenZoom, setScreenZoom] = useState<number>(() => {
+    if (typeof window === 'undefined') return 125;
+    if (window.innerWidth >= 2200) return 155;
+    if (window.innerWidth >= 1600) return 135;
+    if (window.innerWidth >= 1280) return 125;
+    if (window.innerWidth >= 1024) return 110;
+    return 100;
+  });
+
+  // MemberPortal (Step 3) is designed for phones, so give it an extra +10% projector boost on desktop!
+  const activeSlideZoom =
+    step === 'STEP_2_REAL_MEMBER_INPUT'
+      ? Math.min(200, screenZoom + (screenZoom >= 110 ? 10 : 0))
+      : screenZoom;
+
   const timers = useEventTimers(true);
 
   useEffect(() => {
     QRCode.toDataURL(joinQrUrl, {
-      width: 420,
+      width: 560,
       margin: 2,
       color: { dark: '#03317b', light: '#ffffff' },
     })
@@ -198,15 +214,15 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           </button>
         </div>
       ) : (
-        <header className="sticky top-0 z-50 bg-[#01183d] text-white border-b border-[#e5b446]/45 px-3 py-2.5 shadow-lg">
-          <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <header className="sticky top-0 z-50 bg-[#01183d] text-white border-b border-[#e5b446]/45 px-4 py-2.5 shadow-lg">
+          <div className="max-w-[96rem] mx-auto flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 flex-wrap">
               <button
                 type="button"
                 onClick={onExitToLauncher}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-blue-100 cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold text-blue-100 cursor-pointer"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-4 h-4" />
                 시나리오 홈
               </button>
 
@@ -218,7 +234,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
                     type="button"
                     aria-pressed={active}
                     onClick={() => onChangeStep(sb.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition cursor-pointer ${
+                    className={`px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-black transition cursor-pointer ${
                       active
                         ? 'brand-gold-btn'
                         : 'bg-white/10 hover:bg-white/20 text-blue-100'
@@ -230,9 +246,9 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
               })}
             </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
               <span
-                className={`px-2.5 py-1 rounded-full text-[11px] font-black ${
+                className={`px-3 py-1 rounded-full text-xs font-black ${
                   isCloudConnected
                     ? 'bg-emerald-400 text-slate-950'
                     : 'bg-white/12 text-amber-200 border border-amber-300/30'
@@ -241,18 +257,47 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
                 {isCloudConnected ? '🟢 전 성도 휴대폰 실시간 연동 ON' : '💻 로컬 노트북 시연 모드'}
               </span>
 
+              {/* Projector Screen Zoom Controls */}
+              <div
+                className="inline-flex items-center gap-1 bg-white/10 border border-white/15 rounded-xl px-1.5 py-1"
+                title="대형 스크린 글자·화면 크기 실시간 조절"
+              >
+                <button
+                  type="button"
+                  onClick={() => setScreenZoom((z) => Math.max(90, z - 10))}
+                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/25 text-xs sm:text-sm font-black text-white cursor-pointer"
+                >
+                  A-
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScreenZoom(135)}
+                  title="기본 대형 스크린 크기(135%)로 복원"
+                  className="px-2 py-0.5 text-xs sm:text-sm font-black text-[#fde9a7] tabular-nums cursor-pointer"
+                >
+                  🔍 {activeSlideZoom}%
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScreenZoom((z) => Math.min(190, z + 10))}
+                  className="px-2 py-0.5 rounded-lg bg-white/10 hover:bg-white/25 text-xs sm:text-sm font-black text-white cursor-pointer"
+                >
+                  A+
+                </button>
+              </div>
+
               {!confirmCleanOpen ? (
                 <button
                   type="button"
                   onClick={() => setConfirmCleanOpen(true)}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-xs font-black text-white cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 text-xs sm:text-sm font-black text-white cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   발표 전 0건 클린 리셋
                 </button>
               ) : (
                 <div className="inline-flex items-center gap-1 bg-rose-950 border border-rose-400 rounded-xl px-2 py-1">
-                  <span className="text-[11px] font-black text-rose-200 px-1">
+                  <span className="text-xs font-black text-rose-200 px-1">
                     전체 0건 비울까요?
                   </span>
                   <button
@@ -278,9 +323,9 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
               <button
                 type="button"
                 onClick={toggleFullscreen}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-[#fde9a7] cursor-pointer"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs sm:text-sm font-bold text-[#fde9a7] cursor-pointer"
               >
-                {isFullscreen ? <Minimize className="w-3.5 h-3.5" /> : <Maximize className="w-3.5 h-3.5" />}
+                {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
                 전체화면
               </button>
 
@@ -301,8 +346,11 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 0: TITLE COVER (시온의 밤 전 성도 이벤트 참여방법 안내)
          ===================================================================== */}
       {step === 'STEP_0_TITLE_COVER' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-10 overflow-x-hidden overflow-y-auto">
-          <div className="max-w-5xl w-full mx-auto text-center space-y-7 relative z-20">
+        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-8 overflow-x-hidden overflow-y-auto">
+          <div
+            style={{ zoom: activeSlideZoom / 100 }}
+            className="max-w-5xl w-full mx-auto text-center space-y-6 relative z-20"
+          >
             <span className="inline-flex items-center gap-2 px-5 py-2 rounded-full brand-gold-badge text-sm sm:text-base font-black shadow-lg">
               <Sparkles className="w-4 h-4" />
               신 43년(2026) 거제교회 시온의 밤 · 『하나 된 마음, 함께 날다』
@@ -368,8 +416,11 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 1: PRE-OPEN WAITING SCREEN + GIANT QR CODE
          ===================================================================== */}
       {step === 'STEP_1_WAITING_QR' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-8 overflow-x-hidden overflow-y-auto">
-          <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-20">
+        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-12 py-6 overflow-x-hidden overflow-y-auto">
+          <div
+            style={{ zoom: activeSlideZoom / 100 }}
+            className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-20"
+          >
             <div className="lg:col-span-7 space-y-5 text-center lg:text-left">
               <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full brand-gold-badge text-xs sm:text-base font-black">
                 <Clock className="w-4 h-4" />
@@ -407,7 +458,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
             </div>
 
             <div className="lg:col-span-5 flex justify-center">
-              <div className="bg-white text-[#0b1933] rounded-[2.5rem] p-7 sm:p-8 shadow-2xl border-4 border-[#f2c75c] text-center space-y-4 max-w-sm w-full">
+              <div className="bg-white text-[#0b1933] rounded-[2.5rem] p-6 sm:p-7 shadow-2xl border-4 border-[#f2c75c] text-center space-y-3.5 max-w-md w-full">
                 <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#eef3fb] text-[#03317b] font-black text-sm">
                   <QrCode className="w-4 h-4" />
                   지금 스마트폰 카메라로 찍어보세요!
@@ -416,7 +467,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
                   <img
                     src={qrDataUrl}
                     alt="현장 따라하기 접속 QR코드"
-                    className="w-60 sm:w-68 h-auto mx-auto rounded-2xl"
+                    className="w-64 sm:w-72 h-auto mx-auto rounded-2xl"
                   />
                 )}
                 <p className="text-xs sm:text-sm font-extrabold text-slate-600 leading-snug">
@@ -449,29 +500,33 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
       {step === 'STEP_2_REAL_MEMBER_INPUT' && (
         <div className="flex-1 flex flex-col">
           <div className="bg-[#eef4ff] border-b border-[#03317b]/15 px-4 py-2.5">
-            <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-extrabold text-[#03317b]">
+            <div className="max-w-[92rem] mx-auto flex flex-wrap items-center justify-between gap-2 text-xs sm:text-base font-extrabold text-[#03317b]">
               <span>
                 🎤 시연 순서: ① 이름·전화 뒷 4자리 입력 → ② 한마디 작성·실시간 등불 확인 → ③ [표어 작성] 버튼 이동·입력 → ④ 서로 표어 보기 &amp; 공감(♥)
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => onChangeStep('STEP_3_LANTERN_PROJECTOR')}
-                  className="px-3 py-1 rounded-full bg-[#03317b] text-[#fde9a7] text-xs font-black hover:bg-[#053f9e] cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-[#03317b] text-[#fde9a7] text-xs sm:text-sm font-black hover:bg-[#053f9e] cursor-pointer"
                 >
                   등불 전체화면 보기 ▶
                 </button>
                 <button
                   type="button"
                   onClick={() => onChangeStep('STEP_4_MOTTO_PROJECTOR')}
-                  className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black hover:bg-rose-500 cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-full bg-rose-600 text-white text-xs sm:text-sm font-black hover:bg-rose-500 cursor-pointer"
                 >
                   표어·공감 전체화면 ▶
                 </button>
               </div>
             </div>
           </div>
-          <div className="flex-1">{realMemberPortalNode}</div>
+          <div className="flex-1 flex flex-col justify-center py-2">
+            <div style={{ zoom: activeSlideZoom / 100 }} className="w-full">
+              {realMemberPortalNode}
+            </div>
+          </div>
         </div>
       )}
 
@@ -479,8 +534,11 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 3: LIVE INCOMING LANTERN WALL (성도님들 한마디 실시간 생성 화면!)
          ===================================================================== */}
       {step === 'STEP_3_LANTERN_PROJECTOR' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex flex-col justify-between px-6 sm:px-10 py-7 overflow-x-hidden overflow-y-auto">
-          <div className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-4 relative z-20">
+        <section className="flex-1 zion-night-canvas text-white relative flex flex-col justify-between px-6 sm:px-10 py-6 overflow-x-hidden overflow-y-auto">
+          <div
+            style={{ zoom: activeSlideZoom / 100 }}
+            className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-4 relative z-20"
+          >
             <div>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge text-xs sm:text-sm font-black">
                 <Sparkles className="w-3.5 h-3.5" />
@@ -508,7 +566,10 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
             </div>
           </div>
 
-          <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center py-6 relative z-20">
+          <div
+            style={{ zoom: activeSlideZoom / 100 }}
+            className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center py-4 relative z-20"
+          >
             {visibleMessages.length === 0 ? (
               <div className="max-w-2xl mx-auto text-center bg-[#011638]/75 backdrop-blur-md border-2 border-dashed border-[#fde9a7]/45 rounded-[2.5rem] p-10 sm:p-14 space-y-4">
                 <div className="flex items-center justify-center gap-6">
@@ -603,8 +664,11 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 4: LIVE INCOMING MOTTO & EMPATHY WALL (성함·점수 비공개 · 실시간 표어 보드!)
          ===================================================================== */}
       {step === 'STEP_4_MOTTO_PROJECTOR' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex flex-col justify-between px-6 sm:px-10 py-7 overflow-x-hidden overflow-y-auto">
-          <div className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-4 relative z-20">
+        <section className="flex-1 zion-night-canvas text-white relative flex flex-col justify-between px-6 sm:px-10 py-6 overflow-x-hidden overflow-y-auto">
+          <div
+            style={{ zoom: activeSlideZoom / 100 }}
+            className="max-w-7xl mx-auto w-full flex flex-wrap items-center justify-between gap-4 relative z-20"
+          >
             <div>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full brand-gold-badge text-xs sm:text-sm font-black">
                 <Users className="w-3.5 h-3.5" />
@@ -632,7 +696,10 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
             </div>
           </div>
 
-          <div className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center py-6 relative z-20">
+          <div
+            style={{ zoom: activeSlideZoom / 100 }}
+            className="max-w-7xl mx-auto w-full flex-1 flex flex-col justify-center py-4 relative z-20"
+          >
             {visibleMottos.length === 0 ? (
               <div className="max-w-2xl mx-auto text-center bg-[#011638]/75 backdrop-blur-md border-2 border-dashed border-[#fde9a7]/45 rounded-[2.5rem] p-10 sm:p-14 space-y-4">
                 <img src={CHEONGRANGI_AWARD_SRC} alt="" className="h-32 w-auto mx-auto" />
@@ -730,8 +797,11 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           STAGE 5: SCORING CRITERIA & MAIN EVENT SCHEDULE CLOSING SLIDE
          ===================================================================== */}
       {step === 'STEP_5_CRITERIA_CLOSING' && (
-        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-14 py-8 overflow-x-hidden overflow-y-auto">
-          <div className="max-w-6xl w-full mx-auto space-y-6 relative z-20">
+        <section className="flex-1 zion-night-canvas text-white relative flex items-center justify-center px-6 sm:px-12 py-6 overflow-x-hidden overflow-y-auto">
+          <div
+            style={{ zoom: activeSlideZoom / 100 }}
+            className="max-w-6xl w-full mx-auto space-y-5 relative z-20"
+          >
             <div className="text-center space-y-2">
               <span className="inline-flex items-center gap-2 px-5 py-1.5 rounded-full brand-gold-badge text-xs sm:text-base font-black">
                 <CheckCircle2 className="w-4 h-4" />
@@ -834,12 +904,12 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
       )}
 
       {/* Remote-Desktop Friendly Floating Up/Down Scroll + Next/Prev Step Controls */}
-      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-1.5 bg-[#011638]/92 backdrop-blur-md border border-[#fde9a7]/45 rounded-full p-1.5 shadow-2xl">
+      <div className="fixed bottom-5 right-5 z-40 flex items-center gap-2 bg-[#011638]/94 backdrop-blur-md border-2 border-[#fde9a7]/50 rounded-full p-2 shadow-2xl">
         <button
           type="button"
           onClick={() => scrollPageBy(-420)}
           title="화면 위로 스크롤"
-          className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 text-xs font-black cursor-pointer"
+          className="px-3.5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 text-sm font-black cursor-pointer"
         >
           ▲ 위
         </button>
@@ -847,7 +917,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           type="button"
           onClick={() => scrollPageBy(420)}
           title="화면 아래로 스크롤"
-          className="px-3 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[#fde9a7] text-xs font-black cursor-pointer"
+          className="px-3.5 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-[#fde9a7] text-sm font-black cursor-pointer"
         >
           ▼ 아래
         </button>
@@ -855,7 +925,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           <button
             type="button"
             onClick={() => onChangeStep(prevStep.id)}
-            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 text-xs sm:text-sm font-black cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-blue-100 text-sm font-black cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             이전
@@ -865,7 +935,7 @@ export const LiveBriefingPresenterView: React.FC<LiveBriefingPresenterViewProps>
           <button
             type="button"
             onClick={() => onChangeStep(nextStep.id)}
-            className="inline-flex items-center gap-1 px-4 py-2 rounded-full brand-gold-btn text-xs sm:text-sm font-black shadow-md cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full brand-gold-btn text-sm sm:text-base font-black shadow-md cursor-pointer"
           >
             다음 : {nextStep.label.replace(/^[①-⑥]\s*/, '')}
             <ArrowRight className="w-4 h-4" />
