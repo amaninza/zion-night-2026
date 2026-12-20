@@ -131,6 +131,8 @@ interface MemberPortalProps {
   pastorPasscode: string;
   mcName?: string;
   mcPasscode?: string;
+  /** When true (e.g. Live Briefing presenter demo), NEVER jump to Admin/Pastor/MC/Judge screens! */
+  disableRoleShortcuts?: boolean;
 }
 
 type OpenSubView = 'HUB' | 'WRITE_MESSAGE' | 'CANVAS' | 'WRITE_MOTTO' | 'MOTTO_FEED';
@@ -165,6 +167,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   pastorPasscode,
   mcName = '사회자',
   mcPasscode = '2026',
+  disableRoleShortcuts = false,
 }) => {
   const [dept, setDept] = useState<Department>(loginPrefill?.department ?? '장년회');
   const [nameInput, setNameInput] = useState(loginPrefill?.name ?? '');
@@ -445,61 +448,64 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       const targetPastorName = normalizeName(pastorName || '강사님');
       const targetMcName = normalizeName(mcName || '사회자');
 
-      // 1) Admin / Broadcast Control Desk Account
-      if (
-        (cleanName === '관리자' || (targetAdminName.length >= 2 && cleanName === targetAdminName)) &&
-        (cleanLast4 === adminPasscode || cleanLast4 === '0000')
-      ) {
-        attemptGuardedLogin({
-          accountKey: makeAccountKey('ADMIN', 'MASTER'),
-          roleType: 'ADMIN',
-          displayName: cleanName,
-          phoneLast4: cleanLast4,
-        });
-        return;
-      }
+      // 1~4) Staff / Judge Role Shortcuts (ALWAYS disabled during Live Congregation Briefing!)
+      if (!disableRoleShortcuts) {
+        // 1) Admin / Broadcast Control Desk Account
+        if (
+          (cleanName === '관리자' || (targetAdminName.length >= 2 && cleanName === targetAdminName)) &&
+          (cleanLast4 === adminPasscode || cleanLast4 === '0000')
+        ) {
+          attemptGuardedLogin({
+            accountKey: makeAccountKey('ADMIN', 'MASTER'),
+            roleType: 'ADMIN',
+            displayName: cleanName,
+            phoneLast4: cleanLast4,
+          });
+          return;
+        }
 
-      // 2) Pastor Exclusive Account
-      if (
-        (cleanName === '강사님' || (targetPastorName.length >= 2 && cleanName === targetPastorName)) &&
-        cleanLast4 === pastorPasscode
-      ) {
-        attemptGuardedLogin({
-          accountKey: makeAccountKey('PASTOR', 'MASTER'),
-          roleType: 'PASTOR',
-          displayName: cleanName,
-          phoneLast4: cleanLast4,
-        });
-        return;
-      }
+        // 2) Pastor Exclusive Account
+        if (
+          (cleanName === '강사님' || (targetPastorName.length >= 2 && cleanName === targetPastorName)) &&
+          cleanLast4 === pastorPasscode
+        ) {
+          attemptGuardedLogin({
+            accountKey: makeAccountKey('PASTOR', 'MASTER'),
+            roleType: 'PASTOR',
+            displayName: cleanName,
+            phoneLast4: cleanLast4,
+          });
+          return;
+        }
 
-      // 3) MC ('사회자') Exclusive Account
-      if (
-        (cleanName === '사회자' || (targetMcName.length >= 2 && cleanName === targetMcName)) &&
-        cleanLast4 === (mcPasscode || '2026')
-      ) {
-        attemptGuardedLogin({
-          accountKey: makeAccountKey('MC', 'MASTER'),
-          roleType: 'MC',
-          displayName: cleanName,
-          phoneLast4: cleanLast4,
-        });
-        return;
-      }
+        // 3) MC ('사회자') Exclusive Account
+        if (
+          (cleanName === '사회자' || (targetMcName.length >= 2 && cleanName === targetMcName)) &&
+          cleanLast4 === (mcPasscode || '2026')
+        ) {
+          attemptGuardedLogin({
+            accountKey: makeAccountKey('MC', 'MASTER'),
+            roleType: 'MC',
+            displayName: cleanName,
+            phoneLast4: cleanLast4,
+          });
+          return;
+        }
 
-      // 4) Talent Show Judge Account
-      const matchedJudge = judges.find(
-        (j) => normalizeName(j.name) === cleanName && j.phoneLast4.trim() === cleanLast4
-      );
-      if (matchedJudge) {
-        attemptGuardedLogin({
-          accountKey: makeAccountKey('JUDGE', matchedJudge.id),
-          roleType: 'JUDGE',
-          displayName: matchedJudge.name,
-          phoneLast4: cleanLast4,
-          judge: matchedJudge,
-        });
-        return;
+        // 4) Talent Show Judge Account
+        const matchedJudge = judges.find(
+          (j) => normalizeName(j.name) === cleanName && j.phoneLast4.trim() === cleanLast4
+        );
+        if (matchedJudge) {
+          attemptGuardedLogin({
+            accountKey: makeAccountKey('JUDGE', matchedJudge.id),
+            roleType: 'JUDGE',
+            displayName: matchedJudge.name,
+            phoneLast4: cleanLast4,
+            judge: matchedJudge,
+          });
+          return;
+        }
       }
 
       // 5) Regular Congregation Member Account

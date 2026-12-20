@@ -9,20 +9,26 @@ import type {
 const ANON_SESSION_TOKEN_KEY = 'zion_night_anon_session_token_v1';
 
 /**
- * Returns an anonymous random session token scoped to this browser tab (`sessionStorage`).
- * Collects ZERO device/hardware/IP/User-Agent information while cleanly distinguishing
- * two separate logins to the same account!
+ * Returns an anonymous random session token persisted in `localStorage` on this browser.
+ * Collects ZERO device/hardware/IP/User-Agent information, prevents self-lockout when a member
+ * closes KakaoTalk/Safari and reopens the QR link on the same phone, while still blocking a
+ * second different device from taking over the same account without Admin approval!
  */
 export function getMyAnonymousSessionToken(): string {
   if (typeof window === 'undefined') return 'server-token';
   try {
-    const existing = window.sessionStorage.getItem(ANON_SESSION_TOKEN_KEY);
-    if (existing) return existing;
+    const existing =
+      window.localStorage.getItem(ANON_SESSION_TOKEN_KEY) ||
+      window.sessionStorage.getItem(ANON_SESSION_TOKEN_KEY);
+    if (existing) {
+      window.localStorage.setItem(ANON_SESSION_TOKEN_KEY, existing);
+      return existing;
+    }
     const generated =
       typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? `sess_${crypto.randomUUID()}`
         : `sess_${Math.random().toString(36).slice(2)}_${Date.now()}`;
-    window.sessionStorage.setItem(ANON_SESSION_TOKEN_KEY, generated);
+    window.localStorage.setItem(ANON_SESSION_TOKEN_KEY, generated);
     return generated;
   } catch {
     return `sess_mem_${Date.now()}`;

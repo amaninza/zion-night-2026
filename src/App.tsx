@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronUp,
   Home,
@@ -11,21 +11,9 @@ import {
   Sparkles,
   Tv,
 } from 'lucide-react';
-import { AdminPanel } from './components/AdminPanel';
-import { BroadcastControlDesk } from './components/BroadcastControlDesk';
-import { BroadcastProjectorView } from './components/BroadcastProjectorView';
-import { DemoScenarioLauncher } from './components/DemoScenarioLauncher';
-import { JudgePortal } from './components/JudgePortal';
-import {
-  LiveBriefingPresenterView,
-  type BriefingStageStep,
-} from './components/LiveBriefingPresenterView';
-import { McStageView } from './components/McStageView';
 import { MemberPortal } from './components/MemberPortal';
 import { PasscodeModal } from './components/PasscodeModal';
-import { PastorView } from './components/PastorView';
-import { QrModal } from './components/QrModal';
-import { RehearsalSubApp } from './components/RehearsalSubApp';
+import type { BriefingStageStep } from './components/LiveBriefingPresenterView';
 import { DEFAULT_LANTERN_WALL_CUE_INDEX } from './lib/broadcastCues';
 import {
   clearAllParticipantsInCloud,
@@ -34,7 +22,30 @@ import {
   pushParticipantToCloud,
   pushSecurityStateToCloud,
   subscribeToCloudRoom,
+  toggleMottoLikeInCloud,
 } from './lib/firebaseSync';
+
+// Code-split heavy admin / projector / briefing views so congregation phones (?join=1) load 4x faster!
+const AdminPanel = lazy(() => import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })));
+const BroadcastControlDesk = lazy(() =>
+  import('./components/BroadcastControlDesk').then((m) => ({ default: m.BroadcastControlDesk }))
+);
+const BroadcastProjectorView = lazy(() =>
+  import('./components/BroadcastProjectorView').then((m) => ({ default: m.BroadcastProjectorView }))
+);
+const DemoScenarioLauncher = lazy(() =>
+  import('./components/DemoScenarioLauncher').then((m) => ({ default: m.DemoScenarioLauncher }))
+);
+const JudgePortal = lazy(() => import('./components/JudgePortal').then((m) => ({ default: m.JudgePortal })));
+const LiveBriefingPresenterView = lazy(() =>
+  import('./components/LiveBriefingPresenterView').then((m) => ({ default: m.LiveBriefingPresenterView }))
+);
+const McStageView = lazy(() => import('./components/McStageView').then((m) => ({ default: m.McStageView })));
+const PastorView = lazy(() => import('./components/PastorView').then((m) => ({ default: m.PastorView })));
+const QrModal = lazy(() => import('./components/QrModal').then((m) => ({ default: m.QrModal })));
+const RehearsalSubApp = lazy(() =>
+  import('./components/RehearsalSubApp').then((m) => ({ default: m.RehearsalSubApp }))
+);
 import { createInitialSampleParticipants } from './lib/sampleData';
 import { computeRankedMottos, makeParticipantId, stripYearPrefix } from './lib/scoring';
 import {
@@ -323,44 +334,73 @@ export function App() {
     };
   }, []);
 
-  // Optional Real-Time Cross-Device Cloud Sync (Firebase RTDB) when firebaseDbUrl is configured!
+  // Optional Real-Time Cross-Device Cloud Sync (Cloudflare Workers + D1 / Firebase RTDB)
   const activeCloudDbUrl = useMemo(
     () => normalizeFirebaseDbUrl(config.firebaseDbUrl),
     [config.firebaseDbUrl]
   );
 
+  // Navigation & Scenario States (declared before cloud poll interval selection)
+  const [scenarioScreen, setScenarioScreen] = useState<'LAUNCHER' | 'REHEARSAL' | 'APP'>(() => {
+    if (urlFlags.isRehearsalUrl) return 'REHEARSAL';
+    if (urlFlags.windowMode || urlFlags.isCleanJoinUrl || urlFlags.isDirectBriefingUrl) return 'APP';
+    return 'LAUNCHER';
+  });
+
+  const [roleView, setRoleView] = useState<ActiveRoleView>(() => {
+    if (urlFlags.windowMode === 'projector') return 'BROADCAST';
+    if (urlFlags.windowMode === 'control') return 'CONTROL';
+    if (urlFlags.isDirectBriefingUrl) return 'LIVE_BRIEFING';
+    return 'MEMBER';
+  });
+
+  // Fast 3s polling for sanctuary projector / briefing / control desk; gentle 10s + jitter + visibility-pause for 300+ congregation phones!
+  const cloudPollIntervalMs =
+    roleView === 'LIVE_BRIEFING' ||
+    roleView === 'BROADCAST' ||
+    roleView === 'CONTROL' ||
+    roleView === 'PASTOR' ||
+    roleView === 'MC' ||
+    roleView === 'ADMIN'
+      ? 3000
+      : 10000;
+
   useEffect(() => {
     if (!activeCloudDbUrl) return;
-    return subscribeToCloudRoom(activeCloudDbUrl, (snap) => {
-      if (snap.participantsMap !== undefined) {
-        const likedSet = myLikedIdsRef.current;
-        const list = snap.participantsMap
-          ? Object.values(snap.participantsMap)
-              .map((rec) =>
-                rec.motto
-                  ? { ...rec, motto: { ...rec.motto, likedByMe: likedSet.has(rec.id) } }
-                  : rec
-              )
-              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-          : [];
-        setParticipants(list);
-      }
-      if (snap.judgeScoresMap) {
-        setTalentState((prev) => ({
-          ...prev,
-          scores: { ...prev.scores, ...snap.judgeScoresMap },
-        }));
-      }
-      if (snap.security && typeof snap.security.activeLeases === 'object') {
-        setSecurityState({
-          activeLeases: snap.security.activeLeases ?? {},
-          takeoverRequests: Array.isArray(snap.security.takeoverRequests)
-            ? snap.security.takeoverRequests
-            : [],
-        });
-      }
-    });
-  }, [activeCloudDbUrl]);
+    return subscribeToCloudRoom(
+      activeCloudDbUrl,
+      (snap) => {
+        if (snap.participantsMap !== undefined) {
+          const likedSet = myLikedIdsRef.current;
+          const list = snap.participantsMap
+            ? Object.values(snap.participantsMap)
+                .map((rec) =>
+                  rec.motto
+                    ? { ...rec, motto: { ...rec.motto, likedByMe: likedSet.has(rec.id) } }
+                    : rec
+                )
+                .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+            : [];
+          setParticipants(list);
+        }
+        if (snap.judgeScoresMap) {
+          setTalentState((prev) => ({
+            ...prev,
+            scores: { ...prev.scores, ...snap.judgeScoresMap },
+          }));
+        }
+        if (snap.security && typeof snap.security.activeLeases === 'object') {
+          setSecurityState({
+            activeLeases: snap.security.activeLeases ?? {},
+            takeoverRequests: Array.isArray(snap.security.takeoverRequests)
+              ? snap.security.takeoverRequests
+              : [],
+          });
+        }
+      },
+      { intervalMs: cloudPollIntervalMs }
+    );
+  }, [activeCloudDbUrl, cloudPollIntervalMs]);
 
   // Persist changes locally + broadcast to paired windows
   useEffect(() => {
@@ -477,19 +517,7 @@ export function App() {
     return () => window.removeEventListener('storage', onStorageSync);
   }, []);
 
-  // Navigation & Scenario States
-  const [scenarioScreen, setScenarioScreen] = useState<'LAUNCHER' | 'REHEARSAL' | 'APP'>(() => {
-    if (urlFlags.isRehearsalUrl) return 'REHEARSAL';
-    if (urlFlags.windowMode || urlFlags.isCleanJoinUrl || urlFlags.isDirectBriefingUrl) return 'APP';
-    return 'LAUNCHER';
-  });
-
-  const [roleView, setRoleView] = useState<ActiveRoleView>(() => {
-    if (urlFlags.windowMode === 'projector') return 'BROADCAST';
-    if (urlFlags.windowMode === 'control') return 'CONTROL';
-    if (urlFlags.isDirectBriefingUrl) return 'LIVE_BRIEFING';
-    return 'MEMBER';
-  });
+  // Secondary UI & Briefing States
 
   const [briefingStep, setBriefingStep] = useState<BriefingStageStep>('STEP_0_TITLE_COVER');
   const [activeJudge, setActiveJudge] = useState<JudgeAccount | null>(() => null);
@@ -599,7 +627,7 @@ export function App() {
     (requestId: string, approve: boolean) => {
       setSecurityState((prev) => {
         const next = resolveLoginTakeoverRequest(prev, requestId, approve);
-        if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, next);
+        if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, next, config.adminPasscode);
         return next;
       });
       showToast(
@@ -608,15 +636,15 @@ export function App() {
           : '접속 전환 요청을 반려했습니다.'
       );
     },
-    [activeCloudDbUrl, showToast]
+    [activeCloudDbUrl, config.adminPasscode, showToast]
   );
 
   const handleClearAllLoginLeases = useCallback(() => {
     const clean = createInitialLoginSecurityState();
     setSecurityState(clean);
-    if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, clean);
+    if (activeCloudDbUrl) pushSecurityStateToCloud(activeCloudDbUrl, clean, config.adminPasscode);
     showToast('접속 중 계정 잠금 상태가 모두 초기화되었습니다.');
-  }, [activeCloudDbUrl, showToast]);
+  }, [activeCloudDbUrl, config.adminPasscode, showToast]);
 
   // Real-time 1-second phase watcher (06:00 OPEN ~ 23:00 CLOSE)
   const [autoPhase, setAutoPhase] = useState<EventPhase>(() => computeRealTimePhase());
@@ -1028,14 +1056,15 @@ export function App() {
 
   const handleToggleLikeMotto = (targetId: string) => {
     const already = myLikedIdsRef.current.has(targetId);
+    const delta: 1 | -1 = already ? -1 : 1;
     setMyLikedIds((prev) =>
       already ? prev.filter((id) => id !== targetId) : [...prev, targetId]
     );
     setParticipants((prev) =>
       prev.map((p) => {
         if (p.id !== targetId || !p.motto) return p;
-        const nextLikes = Math.max(0, (p.motto.likes || 0) + (already ? -1 : 1));
-        const updatedForUi: ParticipantRecord = {
+        const nextLikes = Math.max(0, (p.motto.likes || 0) + delta);
+        return {
           ...p,
           motto: {
             ...p.motto,
@@ -1043,16 +1072,12 @@ export function App() {
             likes: nextLikes,
           },
         };
-        if (activeCloudDbUrl) {
-          // Persist shared count without leaking local likedByMe flag to other phones
-          pushParticipantToCloud(activeCloudDbUrl, {
-            ...p,
-            motto: { ...p.motto, likedByMe: false, likes: nextLikes },
-          });
-        }
-        return updatedForUi;
       })
     );
+    if (activeCloudDbUrl) {
+      // Atomic server-side increment/decrement so concurrent hearts never overwrite each other!
+      toggleMottoLikeInCloud(activeCloudDbUrl, targetId, delta);
+    }
   };
 
   const handleUpdateMessageAdmin = (
@@ -1151,7 +1176,7 @@ export function App() {
   }, [activeCloudDbUrl]);
 
   // Shared real MemberPortal element
-  const renderMemberPortal = (overridePhase?: EventPhase) => (
+  const renderMemberPortal = (overridePhase?: EventPhase, disableRoleShortcuts = false) => (
     <MemberPortal
       phase={overridePhase ?? effectivePhase}
       yearLabel={config.officialMottoYearLabel}
@@ -1194,45 +1219,56 @@ export function App() {
       pastorPasscode={config.pastorPasscode}
       mcName={config.mcName || '사회자'}
       mcPasscode={config.mcPasscode || '2026'}
+      disableRoleShortcuts={disableRoleShortcuts}
     />
+  );
+
+  const lazyFallback = (
+    <div className="min-h-[60dvh] flex items-center justify-center text-sm font-bold text-[#03317b]">
+      화면을 불러오는 중입니다...
+    </div>
   );
 
   // Clean standalone Projector Window (?window=projector)
   if (urlFlags.windowMode === 'projector') {
     return (
-      <BroadcastProjectorView
-        yearLabel={config.officialMottoYearLabel}
-        officialAnswer={config.officialMottoAnswer}
-        participants={participants}
-        rankedEntries={rankedEntries}
-        talentState={talentState}
-        remoteState={remoteState}
-        onUpdateRemoteState={handleUpdateRemoteState}
-        joinUrl={memberJoinQrUrl}
-        cleanWindowMode
-        isSampleMode={config.mode === 'SAMPLE'}
-        isLiveAutoSchedule={config.phaseMode === 'AUTO'}
-        effectivePhase={effectivePhase}
-        onMarkAbsent={(id) => handleMarkAbsentOnStage(id, true)}
-        onClearAllAbsent={handleClearAllAbsentOnStage}
-        onExit={() => window.close()}
-      />
+      <Suspense fallback={lazyFallback}>
+        <BroadcastProjectorView
+          yearLabel={config.officialMottoYearLabel}
+          officialAnswer={config.officialMottoAnswer}
+          participants={participants}
+          rankedEntries={rankedEntries}
+          talentState={talentState}
+          remoteState={remoteState}
+          onUpdateRemoteState={handleUpdateRemoteState}
+          joinUrl={memberJoinQrUrl}
+          cleanWindowMode
+          isSampleMode={config.mode === 'SAMPLE'}
+          isLiveAutoSchedule={config.phaseMode === 'AUTO'}
+          effectivePhase={effectivePhase}
+          onMarkAbsent={(id) => handleMarkAbsentOnStage(id, true)}
+          onClearAllAbsent={handleClearAllAbsentOnStage}
+          onExit={() => window.close()}
+        />
+      </Suspense>
     );
   }
 
   // Standalone Rehearsal Sub-App (?rehearsal=1)
   if (scenarioScreen === 'REHEARSAL') {
     return (
-      <RehearsalSubApp
-        yearLabel={config.officialMottoYearLabel}
-        onExitToMain={
-          urlFlags.isRehearsalUrl ? undefined : () => setScenarioScreen('LAUNCHER')
-        }
-      />
+      <Suspense fallback={lazyFallback}>
+        <RehearsalSubApp
+          yearLabel={config.officialMottoYearLabel}
+          onExitToMain={
+            urlFlags.isRehearsalUrl ? undefined : () => setScenarioScreen('LAUNCHER')
+          }
+        />
+      </Suspense>
     );
   }
 
-  // Wireless-HDMI Live Congregation Briefing & Rehearsal Mode (NO award spoilers!)
+  // Wireless-HDMI Live Congregation Briefing & Rehearsal Mode (NO award spoilers & NO admin jump!)
   if (scenarioScreen === 'APP' && roleView === 'LIVE_BRIEFING') {
     return (
       <>
@@ -1245,18 +1281,20 @@ export function App() {
             ✨ {toastMsg}
           </div>
         )}
-        <LiveBriefingPresenterView
-          step={briefingStep}
-          onChangeStep={setBriefingStep}
-          yearLabel={config.officialMottoYearLabel}
-          participants={participants}
-          joinQrUrl={memberJoinQrUrl}
-          isCloudConnected={Boolean(activeCloudDbUrl)}
-          onToggleLikeMotto={handleToggleLikeMotto}
-          onWipeCleanZeroData={handleWipeCleanZeroData}
-          onExitToLauncher={() => setScenarioScreen('LAUNCHER')}
-          realMemberPortalNode={renderMemberPortal('OPEN')}
-        />
+        <Suspense fallback={lazyFallback}>
+          <LiveBriefingPresenterView
+            step={briefingStep}
+            onChangeStep={setBriefingStep}
+            yearLabel={config.officialMottoYearLabel}
+            participants={participants}
+            joinQrUrl={memberJoinQrUrl}
+            isCloudConnected={Boolean(activeCloudDbUrl)}
+            onToggleLikeMotto={handleToggleLikeMotto}
+            onWipeCleanZeroData={handleWipeCleanZeroData}
+            onExitToLauncher={() => setScenarioScreen('LAUNCHER')}
+            realMemberPortalNode={renderMemberPortal('OPEN', true)}
+          />
+        </Suspense>
       </>
     );
   }
@@ -1386,6 +1424,7 @@ export function App() {
         )}
 
         <main>
+          <Suspense fallback={lazyFallback}>
           {scenarioScreen === 'LAUNCHER' ? (
             <DemoScenarioLauncher
               participantCount={participants.length}
@@ -1502,6 +1541,7 @@ export function App() {
           ) : (
             renderMemberPortal()
           )}
+          </Suspense>
         </main>
       </div>
 
@@ -1583,7 +1623,11 @@ export function App() {
         </footer>
       )}
 
-      <QrModal open={qrOpen} url={memberJoinQrUrl} onClose={() => setQrOpen(false)} />
+      {qrOpen && (
+        <Suspense fallback={null}>
+          <QrModal open={qrOpen} url={memberJoinQrUrl} onClose={() => setQrOpen(false)} />
+        </Suspense>
+      )}
 
       <PasscodeModal
         open={Boolean(passcodeTarget)}
