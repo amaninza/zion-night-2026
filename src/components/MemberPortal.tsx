@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
   ArrowRight,
+  Award,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -9,17 +10,22 @@ import {
   Dice5,
   Eye,
   FileCheck2,
+  Gift,
   Hand,
   Heart,
   HelpCircle,
   Lock,
   LogOut,
+  Megaphone,
   MessageSquareHeart,
+  RefreshCw,
   Send,
   ShieldAlert,
   Sparkles,
   Users,
+  Wifi,
 } from 'lucide-react';
+import type { CloudSyncHealth } from '../lib/firebaseSync';
 import {
   CHEONGRANGI_AWARD_SRC,
   CHEONGRANGI_SRC,
@@ -133,9 +139,17 @@ interface MemberPortalProps {
   mcPasscode?: string;
   /** When true (e.g. Live Briefing presenter demo), NEVER jump to Admin/Pastor/MC/Judge screens! */
   disableRoleShortcuts?: boolean;
+  cloudSyncHealth?: CloudSyncHealth;
+  onRetryCloudSync?: () => Promise<void> | void;
 }
 
-type OpenSubView = 'HUB' | 'WRITE_MESSAGE' | 'CANVAS' | 'WRITE_MOTTO' | 'MOTTO_FEED';
+type OpenSubView =
+  | 'HUB'
+  | 'WRITE_MESSAGE'
+  | 'CANVAS'
+  | 'MOTTO_PROMO'
+  | 'WRITE_MOTTO'
+  | 'MOTTO_FEED';
 type ClosedTab = 'MOTTO_FEED' | 'CANVAS' | 'MY_SUMMARY';
 
 export const MemberPortal: React.FC<MemberPortalProps> = ({
@@ -168,6 +182,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   mcName = '사회자',
   mcPasscode = '2026',
   disableRoleShortcuts = false,
+  cloudSyncHealth = 'OK',
+  onRetryCloudSync,
 }) => {
   const [dept, setDept] = useState<Department>(loginPrefill?.department ?? '장년회');
   const [nameInput, setNameInput] = useState(loginPrefill?.name ?? '');
@@ -224,9 +240,30 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
   const [openView, setOpenView] = useState<OpenSubView>('HUB');
   const [closedTab, setClosedTab] = useState<ClosedTab>('MOTTO_FEED');
+  const [mottoPromoSeen, setMottoPromoSeen] = useState(false);
+  const [retryingSync, setRetryingSync] = useState(false);
+
+  const handleOpenMottoEntry = () => {
+    if (!mottoPromoSeen) {
+      setOpenView('MOTTO_PROMO');
+    } else {
+      setOpenView('WRITE_MOTTO');
+    }
+  };
+
+  const handleTriggerManualRetry = async () => {
+    if (!onRetryCloudSync || retryingSync) return;
+    setRetryingSync(true);
+    try {
+      await onRetryCloudSync();
+    } finally {
+      setRetryingSync(false);
+    }
+  };
 
   useEffect(() => {
     setOpenView('HUB');
+    setMottoPromoSeen(false);
     setMsgText('');
     setMottoText('');
     setStyleIdx(0);
@@ -312,6 +349,65 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       </div>
     );
   };
+
+  const renderSyncRetryAlert = () => {
+    if (cloudSyncHealth !== 'RETRY_NEEDED') return null;
+    return (
+      <div
+        role="alert"
+        className="bg-amber-50 border-2 border-amber-400 rounded-3xl p-4 sm:p-5 text-amber-950 space-y-3 shadow-md"
+      >
+        <div className="flex items-start gap-2.5">
+          <AlertCircle className="w-5 h-5 shrink-0 text-amber-700 mt-0.5" aria-hidden="true" />
+          <div className="space-y-1">
+            <strong className="block font-black text-sm sm:text-base text-amber-950">
+              서버 연결이 잠시 불안정합니다 — 다시 시도해 주세요!
+            </strong>
+            <p className="text-xs sm:text-sm leading-relaxed text-amber-900/95 font-semibold">
+              입력·작성하신 내용은 휴대폰에 안전하게 보관되어 지워지지 않습니다. 동시 접속이 많을 때는{' '}
+              <strong className="text-[#03317b] underline">
+                Wi-Fi를 끄고 모바일 데이터(LTE/5G)로 전환
+              </strong>
+              하신 뒤 아래 버튼을 눌러 다시 시도해 주세요.
+            </p>
+          </div>
+        </div>
+        {onRetryCloudSync && (
+          <button
+            type="button"
+            onClick={handleTriggerManualRetry}
+            disabled={retryingSync}
+            className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-[#03317b] hover:bg-[#053f9e] disabled:opacity-60 text-[#fde9a7] font-black text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${retryingSync ? 'animate-spin' : ''}`}
+              aria-hidden="true"
+            />
+            <span>{retryingSync ? '서버에 다시 연결하는 중...' : '지금 다시 시도하기'}</span>
+          </button>
+        )}
+      </div>
+    );
+  };
+
+  const renderConnectionGuidanceTip = (mode: 'entry' | 'submit') => (
+    <div className="rounded-2xl bg-[#eef4ff] border border-[#03317b]/15 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#0b1933]">
+      <Wifi className="w-4 h-4 text-[#03317b] shrink-0 mt-0.5" aria-hidden="true" />
+      <p className="leading-relaxed font-semibold text-slate-700">
+        {mode === 'entry' ? (
+          <>
+            <strong className="font-extrabold text-[#03317b]">접속 안내:</strong> 본당 동시 접속으로 화면이 느리거나 연결 오류가 뜨면{' '}
+            <strong className="text-[#03317b]">Wi-Fi 대신 모바일 데이터(LTE/5G)</strong>로 켜고 다시 시도해 주세요!
+          </>
+        ) : (
+          <>
+            <strong className="font-extrabold text-[#03317b]">전송 안심 안내:</strong> 저장 시 연결 지연 안내가 뜨더라도 작성하신 글은 자동 보관되니, 안심하고{' '}
+            <strong className="text-[#03317b]">[다시 시도하기]</strong>를 눌러주세요.
+          </>
+        )}
+      </p>
+    </div>
+  );
 
   // ---------------------------------------------------------------------------
   // PHASE 1: BEFORE OPEN (전날 배포 ~ 12/31 05:59:59) — Countdown to 06:00 AM!
@@ -666,6 +762,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
           {/* RIGHT COLUMN (Desktop/Projector): Alerts + Entry Form (fits 100% on 1080p screen!) */}
           <div className="lg:col-span-7 space-y-4">
+        {renderSyncRetryAlert()}
 
         {/* Notice when this session was kicked out by Admin identity verification approval */}
         {revokedNotice && (
@@ -947,6 +1044,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </p>
           )}
 
+          {renderConnectionGuidanceTip('entry')}
+
           <button
             type="submit"
             className="w-full py-3.5 sm:py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 cursor-pointer"
@@ -1195,6 +1294,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto py-4 sm:py-6 px-4 space-y-5">
+      {renderSyncRetryAlert()}
+
       {/* Compact User Pill Header + 23:00 Discount Timer */}
       <div className="bento-card px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2 flex-wrap">
@@ -1388,9 +1489,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               />
 
               <div className="space-y-3 relative z-20 pr-24 sm:pr-30">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span className="px-2.5 py-1 rounded-lg brand-gold-badge font-extrabold text-xs">
-                    자유 참여 02 · 🔮 {MOTTO_PROPHET_TITLE} 도전
+                    자유 참여 02 · 총 6명 특별 시상!
                   </span>
                   {hasMotto && (
                     <span className="text-xs font-extrabold text-[#fde9a7] bg-white/15 px-2.5 py-1 rounded-lg">
@@ -1402,10 +1503,22 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                 <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
                   <span className="text-gold-gradient">{yearLabel} 신천지{'\u00A0'}표어</span>를{'\u00A0'}맞춰라!
                 </h2>
-                <p className="text-xs sm:text-sm text-blue-100/85 leading-relaxed">
-                  정밀 채점 1위 <strong>🔮{'\u00A0'}{MOTTO_PROPHET_TITLE}</strong>과 성도 공감 1위{' '}
-                  <strong>💓{'\u00A0'}{MOTTO_EMPATHY_TITLE}</strong>의 주인공을 송구영신예배 직후 현장에서 시상합니다!
+                <p className="text-xs sm:text-sm text-blue-100/90 leading-relaxed">
+                  적중률 1~3위 <strong>🔮{'\u00A0'}{MOTTO_PROPHET_TITLE}</strong>뿐 아니라,{' '}
+                  <strong className="text-[#fde9a7] underline decoration-rose-400 underline-offset-4">
+                    정답과 달라도 하트(❤️)를 많이 받으면 💓{'\u00A0'}{MOTTO_EMPATHY_TITLE}(공감상 1~3위)
+                  </strong>
+                  을 받아가실 수 있습니다!
                 </p>
+
+                <button
+                  type="button"
+                  onClick={() => setOpenView('MOTTO_PROMO')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/25 hover:bg-rose-500/35 border border-rose-300/45 text-xs font-extrabold text-rose-100 cursor-pointer transition"
+                >
+                  <Gift className="w-3.5 h-3.5 text-[#fde9a7] shrink-0" aria-hidden="true" />
+                  <span>2대 시상 &amp; 공감상 혜택 공지 보기</span>
+                </button>
 
                 {liveRecord.motto && (
                   <div className="p-3.5 rounded-2xl bg-white/12 backdrop-blur-md border border-white/20 space-y-0.5">
@@ -1422,7 +1535,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   <>
                     <button
                       type="button"
-                      onClick={() => setOpenView('WRITE_MOTTO')}
+                      onClick={handleOpenMottoEntry}
                       className="w-full py-4 px-5 rounded-2xl brand-gold-btn font-extrabold text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <span>예상 표어 도전하기</span>
@@ -1434,7 +1547,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                       className="w-full py-2.5 px-4 rounded-xl bg-white/12 hover:bg-white/22 border border-white/20 text-xs sm:text-sm font-extrabold text-[#fde9a7] inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <Heart className="w-3.5 h-3.5" />
-                      작성 전 예상 표어 구경 & 공감 누르기
+                      작성 전 예상 표어 구경 &amp; 공감 투표하기
                     </button>
                   </>
                 ) : (
@@ -1443,7 +1556,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                     onClick={() => setOpenView('MOTTO_FEED')}
                     className="w-full py-4 px-5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md border border-[#fde9a7]/50 text-[#fde9a7] font-extrabold text-sm sm:text-base cursor-pointer transition"
                   >
-                    예상 표어 둘러보고 공감하기 ❤️
+                    성도님들 표어 보고 공감(❤️) 투표하기
                   </button>
                 )}
               </div>
@@ -1473,6 +1586,23 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               <h2 className="text-2xl sm:text-3xl font-black text-[#0b1933] mt-2.5">
                 거제교회 한 해를 돌아보며 한마디!
               </h2>
+            </div>
+
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs sm:text-sm font-bold text-rose-950 flex items-center gap-2">
+                <Heart className="w-4 h-4 fill-rose-600 text-rose-600 shrink-0" aria-hidden="true" />
+                <span>
+                  정답과 달라도 성도님들 하트(❤️)를 많이 받으면{' '}
+                  <strong className="text-rose-700 font-black">💓 『{MOTTO_EMPATHY_TITLE}』(1~3위)</strong>을 수상합니다!
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setOpenView('MOTTO_PROMO')}
+                className="text-xs font-extrabold text-[#03317b] underline underline-offset-2 cursor-pointer shrink-0"
+              >
+                시상 안내 보기
+              </button>
             </div>
 
             <div>
@@ -1566,6 +1696,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </p>
             )}
 
+            {renderConnectionGuidanceTip('submit')}
+
             <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
@@ -1583,6 +1715,199 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* SUBVIEW 2.5: PRE-MOTTO SPECIAL AWARD PROMOTIONAL NOTICE (하늘과 통했상 & 우리 마음 통했상!) */}
+      {openView === 'MOTTO_PROMO' && (
+        <div className="max-w-4xl mx-auto space-y-5">
+          <div className="brand-royal-hero rounded-[2rem] p-6 sm:p-8 text-white relative overflow-hidden shadow-xl border-2 border-[#f2c75c]/55">
+            <div className="relative z-20 text-center max-w-2xl mx-auto space-y-3">
+              <span className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full brand-gold-badge text-xs sm:text-sm font-black shadow-md">
+                <Megaphone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                시온의 밤 특별 시상 공지 · 꼭 참여해서 받아가세요!
+              </span>
+              <h2 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
+                정답을 못 맞혀도{' '}
+                <span className="text-gold-gradient">수상의 주인공</span>이 될 수 있습니다!
+              </h2>
+              <p className="text-xs sm:text-base text-blue-100/95 font-semibold leading-relaxed">
+                {yearLabel} 새해 표어 이벤트는 <strong className="text-[#fde9a7]">두 가지 부문에서 각각 1~3위(총 6명!)</strong>를 송구영신예배 현장에서 특별 시상합니다.
+              </p>
+            </div>
+
+            {/* 2 Award Promotional Cards */}
+            <div className="relative z-20 grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5 mt-6">
+              {/* Award 1: 하늘과 통했상 */}
+              <article className="rounded-3xl bg-[#011536]/90 border-2 border-[#fde9a7]/50 p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-lg">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="px-3 py-1 rounded-full bg-[#fde9a7]/20 border border-[#fde9a7]/45 text-[#fde9a7] text-xs font-black">
+                      시상 부문 01 · 1~3위 (3명)
+                    </span>
+                    <span className="text-xs font-extrabold text-amber-200">적중 예언자상</span>
+                  </div>
+
+                  <div className="flex items-center gap-3.5 bg-white/8 rounded-2xl p-3.5 border border-white/12">
+                    <img
+                      src={CHEONGRANGI_AWARD_SRC}
+                      alt="황금 트로피를 든 청랑이"
+                      width={88}
+                      height={95}
+                      className="w-20 sm:w-22 h-auto shrink-0 drop-shadow-[0_8px_16px_rgba(0,0,0,0.45)]"
+                    />
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-extrabold text-[#fde9a7] block">
+                        🔮 공식 표어 정밀 채점 본상
+                      </span>
+                      <h3 className="font-jua text-2xl sm:text-3xl text-white tracking-tight">
+                        『{MOTTO_PROPHET_TITLE}』
+                      </h3>
+                      <p className="text-xs font-bold text-amber-200">
+                        “새해 표어, 내가 제일 비슷하게 맞혔다!”
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-blue-100/95 leading-relaxed font-medium">
+                    송구영신예배에서 발표될 <strong className="text-white">{yearLabel} 공식 표어</strong>와 핵심 단어·어순·띄어쓰기 일치 점수가 가장 높은 <strong className="text-[#fde9a7]">1~3위 성도님</strong>께 수여됩니다! 완벽히 똑같지 않아도 부분 점수 최고점이면 수상합니다.
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-white/8 px-3.5 py-2.5 text-[11px] sm:text-xs font-bold text-blue-200 flex items-center gap-2">
+                  <Award className="w-4 h-4 text-[#fde9a7] shrink-0" aria-hidden="true" />
+                  <span>현장 참석 본인 시상 (불참 시 다음 순위 자동 승계!)</span>
+                </div>
+              </article>
+
+              {/* Award 2: 우리 마음 통했상 (Empathy Spotlight!) */}
+              <article className="rounded-3xl bg-gradient-to-br from-[#fff5f7] via-[#fff9fb] to-[#fef3c7] text-[#0b1933] border-3 border-rose-400 p-5 sm:p-6 flex flex-col justify-between gap-4 shadow-xl relative">
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="px-3 py-1 rounded-full bg-rose-600 text-white text-xs font-black shadow-xs">
+                      ★ 주목! 시상 부문 02 · 1~3위 (3명)
+                    </span>
+                    <span className="text-xs font-black text-rose-700">정답 달라도 수상 OK!</span>
+                  </div>
+
+                  <div className="flex items-center gap-3 bg-white rounded-2xl p-3.5 border-2 border-rose-200 shadow-xs">
+                    <div className="relative shrink-0 flex items-end">
+                      <img
+                        src={CHEONGSUNI_SRC}
+                        alt="소망 등불과 함께 응원하는 청순이"
+                        width={84}
+                        height={96}
+                        className="w-19 sm:w-21 h-auto drop-shadow-md"
+                      />
+                      {/* Vector Rose-Gold Heart Empathy Trophy Emblem */}
+                      <svg
+                        aria-hidden="true"
+                        viewBox="0 0 64 64"
+                        className="w-11 h-11 -ml-4 mb-0.5 drop-shadow-md shrink-0"
+                      >
+                        <defs>
+                          <linearGradient id="empHeartGrad" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stopColor="#fb7185" />
+                            <stop offset="55%" stopColor="#e11d48" />
+                            <stop offset="100%" stopColor="#be123c" />
+                          </linearGradient>
+                          <linearGradient id="empGoldGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#fde68a" />
+                            <stop offset="100%" stopColor="#d97706" />
+                          </linearGradient>
+                        </defs>
+                        <circle cx="32" cy="32" r="30" fill="#fff1f2" stroke="#f43f5e" strokeWidth="3" />
+                        <path
+                          d="M32 45 C32 45 15 34.5 15 23.5 C15 17.8 19.5 13.5 24.8 13.5 C28.1 13.5 30.8 15.2 32 17.8 C33.2 15.2 35.9 13.5 39.2 13.5 C44.5 13.5 49 17.8 49 23.5 C49 34.5 32 45 32 45 Z"
+                          fill="url(#empHeartGrad)"
+                          stroke="#881337"
+                          strokeWidth="2.2"
+                        />
+                        <path
+                          d="M23 20.5 C21 22 20.8 25 22 27"
+                          stroke="#ffe4e6"
+                          strokeWidth="2.4"
+                          strokeLinecap="round"
+                          fill="none"
+                        />
+                        <rect x="27" y="45" width="10" height="5" rx="2" fill="url(#empGoldGrad)" stroke="#78350f" strokeWidth="1.8" />
+                        <rect x="21" y="50" width="22" height="5.5" rx="2.5" fill="url(#empGoldGrad)" stroke="#78350f" strokeWidth="1.8" />
+                      </svg>
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-[11px] font-black text-rose-600 block">
+                        💓 성도 실시간 하트(❤️) 투표상
+                      </span>
+                      <h3 className="font-jua text-2xl sm:text-3xl text-[#0b1933] tracking-tight">
+                        『{MOTTO_EMPATHY_TITLE}』
+                      </h3>
+                      <p className="text-xs font-extrabold text-rose-700">
+                        “성도님들 마음을 울린 인기 원픽 표어!”
+                      </p>
+                    </div>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-semibold">
+                    공식 표어 정답을 못 맞히셔도 괜찮습니다! 하루 동안{' '}
+                    <strong className="text-rose-700 font-extrabold">
+                      우리 성도님들이 눌러주신 실시간 공감 하트(❤️)를 가장 많이 받은 1~3위 성도님
+                    </strong>
+                    께 드리는 인기 공감상입니다!
+                  </p>
+                </div>
+
+                <div className="rounded-xl bg-rose-100/85 border border-rose-200 px-3.5 py-2.5 text-[11px] sm:text-xs font-extrabold text-rose-900 flex items-center gap-2">
+                  <Heart className="w-4 h-4 fill-rose-600 text-rose-600 shrink-0" aria-hidden="true" />
+                  <span>‘{MOTTO_PROPHET_TITLE}’ 수상자 제외 → 더 많은 성도님께 수상 기회!</span>
+                </div>
+              </article>
+            </div>
+
+            {/* Extra Participation Tip Banner */}
+            <div className="relative z-20 mt-5 rounded-2xl bg-white/12 border border-[#fde9a7]/35 px-4 py-3.5 text-center space-y-1">
+              <p className="text-xs sm:text-sm font-extrabold text-[#fde9a7]">
+                💡 참여 꿀팁: 내 표어도 1회 꼭 남기고, 다른 성도님들의 표어에도 공감 하트(❤️)를 듬뿍 눌러주세요!
+              </p>
+              <p className="text-[11px] sm:text-xs text-blue-100/90 font-medium">
+                성도님들이 눌러주시는 하트 하나하나가 실시간으로 집계되어 『{MOTTO_EMPATHY_TITLE}』 수상자를 결정합니다.
+              </p>
+            </div>
+
+            {/* Action CTA Buttons */}
+            <div className="relative z-20 mt-6 flex flex-col sm:flex-row items-stretch justify-center gap-3">
+              {!hasMotto ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMottoPromoSeen(true);
+                    setOpenView('WRITE_MOTTO');
+                  }}
+                  className="flex-1 py-4 px-6 rounded-2xl brand-gold-btn font-black text-base sm:text-lg inline-flex items-center justify-center gap-2 cursor-pointer shadow-lg"
+                >
+                  <span>✍️ 지금 표어 작성하고 2가지 상 도전하기</span>
+                  <ArrowRight className="w-5 h-5 shrink-0" aria-hidden="true" />
+                </button>
+              ) : (
+                <div className="flex-1 py-4 px-6 rounded-2xl bg-emerald-500/20 border border-emerald-300/45 text-emerald-100 font-extrabold text-sm sm:text-base flex items-center justify-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 shrink-0" aria-hidden="true" />
+                  <span>내 예상 표어 응모 완료! 이제 하트 투표에 참여해 보세요</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMottoPromoSeen(true);
+                  setOpenView('MOTTO_FEED');
+                }}
+                className="sm:w-auto py-4 px-5 rounded-2xl bg-rose-600 hover:bg-rose-500 text-white font-extrabold text-sm sm:text-base inline-flex items-center justify-center gap-2 cursor-pointer shadow-md transition"
+              >
+                <Heart className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+                <span>표어 게시판 구경 &amp; 공감(❤️) 투표하기</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
@@ -1634,6 +1959,23 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs sm:text-sm font-bold text-rose-950 flex items-center gap-2">
+                <Heart className="w-4 h-4 fill-rose-600 text-rose-600 shrink-0" aria-hidden="true" />
+                <span>
+                  정답과 달라도 성도님들 하트(❤️)를 많이 받으면{' '}
+                  <strong className="text-rose-700 font-black">💓 『{MOTTO_EMPATHY_TITLE}』(1~3위)</strong>을 수상합니다!
+                </span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setOpenView('MOTTO_PROMO')}
+                className="text-xs font-extrabold text-[#03317b] underline underline-offset-2 cursor-pointer shrink-0"
+              >
+                시상 안내 보기
+              </button>
             </div>
 
             <div>
@@ -1688,6 +2030,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               </p>
             )}
 
+            {renderConnectionGuidanceTip('submit')}
+
             <div className="flex gap-2.5 pt-1">
               <button
                 type="button"
@@ -1717,7 +2061,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           showGoToMottoCta={!hasMotto}
           yearLabel={yearLabel}
           onGoToWriteMessage={() => setOpenView('WRITE_MESSAGE')}
-          onGoToWriteMotto={() => setOpenView('WRITE_MOTTO')}
+          onGoToWriteMotto={handleOpenMottoEntry}
           onGoToMottoFeed={() => setOpenView('MOTTO_FEED')}
         />
       )}
@@ -1732,7 +2076,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
           hasMyMotto={hasMotto}
           onToggleLike={onToggleLikeMotto}
           showGoToMessageCta={!hasMessage}
-          onGoToWriteMotto={() => setOpenView('WRITE_MOTTO')}
+          onGoToWriteMotto={handleOpenMottoEntry}
           onGoToWriteMessage={() => setOpenView('WRITE_MESSAGE')}
           onGoToCanvas={() => setOpenView('CANVAS')}
         />

@@ -330,10 +330,10 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
             </span>
             <div>
               <strong className="text-sm sm:text-base font-extrabold text-[#0b1933] block">
-                한마디 등불이 밤하늘에 띄워졌습니다! ✨ (1개 항목만 참여하셔도 정상 등록됩니다)
+                한마디 등불 등록 완료! ✨ 이어서 총 6명 특별 시상이 걸린 표어 이벤트도 꼭 챙겨가세요!
               </strong>
               <span className="text-xs sm:text-sm text-slate-600 font-medium">
-                원하시면 이어서 송구영신예배 현장 시상이 걸린 <strong>{yearLabel} 신천지 표어 맞추기</strong>에도 도전해 보세요!
+                적중상(1~3위)뿐 아니라 <strong className="text-rose-700">정답과 달라도 하트(❤️)를 많이 받으면 『💓 우리 마음 통했상(공감상 1~3위)』</strong>을 수상합니다!
               </span>
             </div>
           </div>
@@ -343,7 +343,7 @@ export const StickerCloudCanvas: React.FC<StickerCloudCanvasProps> = ({
               onClick={onGoToWriteMotto}
               className="flex-1 sm:flex-none px-5 py-3 rounded-2xl brand-royal-btn font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
             >
-              <span>{yearLabel} 신천지 표어 도전하기</span>
+              <span>{yearLabel} 표어 &amp; 공감상 도전하기</span>
               <ArrowRight className="w-4 h-4 text-[#fde9a7]" />
             </button>
             {onGoToMottoFeed && (

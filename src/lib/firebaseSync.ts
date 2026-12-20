@@ -18,6 +18,24 @@ interface PendingWriteEntry {
 // Recently synced records kept in memory for 10s so a 2s edge-cached GET snapshot never flickers new submissions
 const recentlySyncedMap = new Map<string, { record: ParticipantRecord; syncedAt: number }>();
 let flushInFlight = false;
+let lastSyncErrorFlag = false;
+
+export type CloudSyncHealth = 'OK' | 'SYNCING' | 'RETRY_NEEDED';
+
+function emitSyncHealth(state: CloudSyncHealth): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.dispatchEvent(
+      new CustomEvent('zion-cloud-sync-health', { detail: { state } })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function getPendingWriteCount(): number {
+  return Object.keys(loadPendingWrites()).length;
+}
 
 /**
  * Lightweight, zero-SDK Cloud Sync Engine (Cloudflare Workers + D1 + Edge Cache, or Firebase RTDB).
@@ -191,6 +209,10 @@ export async function flushPendingParticipantWrites(dbUrl: string): Promise<void
         // Keep in pending queue for next retry cycle
       }
     }
+    if (getPendingWriteCount() === 0) {
+      lastSyncErrorFlag = false;
+      emitSyncHealth('OK');
+    }
   } finally {
     flushInFlight = false;
   }
@@ -215,6 +237,7 @@ export async function pushParticipantToCloud(
   savePendingWrites(pending);
 
   // 2. Attempt immediate delivery with progressive backoff (0s -> 1.2s -> 2.8s -> 6s)
+  emitSyncHealth('SYNCING');
   const delays = [0, 1200, 2800, 6000];
   for (let attempt = 0; attempt < delays.length; attempt++) {
     if (delays[attempt] > 0) {
@@ -241,12 +264,45 @@ export async function pushParticipantToCloud(
           savePendingWrites(cur);
         }
         recentlySyncedMap.set(record.id, { record: synced, syncedAt: Date.now() });
+        lastSyncErrorFlag = false;
+        emitSyncHealth(getPendingWriteCount() > 0 ? 'SYNCING' : 'OK');
         return true;
       }
     } catch {
       // Continue retry loop; durable pending queue also retries on next online/poll tick
     }
   }
+  lastSyncErrorFlag = true;
+  emitSyncHealth('RETRY_NEEDED');
+  return false;
+}
+
+/**
+ * User-triggered immediate retry button handler: flushes any unsynced submissions
+ * and verifies live reachability of the sync server.
+ */
+export async function retryCloudConnectionNow(dbUrl: string): Promise<boolean> {
+  const base = normalizeFirebaseDbUrl(dbUrl);
+  if (!base) return false;
+  emitSyncHealth('SYNCING');
+  try {
+    await flushPendingParticipantWrites(base);
+    if (getPendingWriteCount() > 0) {
+      lastSyncErrorFlag = true;
+      emitSyncHealth('RETRY_NEEDED');
+      return false;
+    }
+    const res = await fetchWithTimeout(`${base}/zion2026.json`, { cache: 'no-cache' }, 6000);
+    if (res.ok || res.status === 304) {
+      lastSyncErrorFlag = false;
+      emitSyncHealth('OK');
+      return true;
+    }
+  } catch {
+    // fall through
+  }
+  lastSyncErrorFlag = true;
+  emitSyncHealth('RETRY_NEEDED');
   return false;
 }
 
@@ -498,9 +554,13 @@ export function subscribeToCloudRoom(
       }
       if (!res.ok) {
         errorStreak = Math.min(4, errorStreak + 1);
+        if (errorStreak >= 2) emitSyncHealth('RETRY_NEEDED');
         return;
       }
       errorStreak = 0;
+      if (!lastSyncErrorFlag && getPendingWriteCount() === 0) {
+        emitSyncHealth('OK');
+      }
       const etag = res.headers.get('ETag') || '';
       const hasPending = Object.keys(loadPendingWrites()).length > 0;
       if (etag && etag === lastAppliedEtag && !hasPending) {
@@ -516,6 +576,9 @@ export function subscribeToCloudRoom(
       });
     } catch {
       errorStreak = Math.min(4, errorStreak + 1);
+      if (errorStreak >= 2 || getPendingWriteCount() > 0) {
+        emitSyncHealth('RETRY_NEEDED');
+      }
     } finally {
       inFlight = false;
     }

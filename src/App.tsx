@@ -18,12 +18,15 @@ import { DEFAULT_LANTERN_WALL_CUE_INDEX } from './lib/broadcastCues';
 import {
   acquireLeaseInCloud,
   clearAllParticipantsInCloud,
+  type CloudSyncHealth,
   deleteParticipantInCloud,
+  getPendingWriteCount,
   normalizeFirebaseDbUrl,
   pushJudgeSheetToCloud,
   pushParticipantToCloud,
   pushSecurityStateToCloud,
   releaseLeaseInCloud,
+  retryCloudConnectionNow,
   submitTakeoverInCloud,
   subscribeToCloudRoom,
   toggleMottoLikeInCloud,
@@ -541,11 +544,40 @@ export function App() {
   const [qrOpen, setQrOpen] = useState(false);
   const [passcodeTarget, setPasscodeTarget] = useState<'ADMIN' | 'PASTOR' | 'MC' | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [cloudSyncHealth, setCloudSyncHealth] = useState<CloudSyncHealth>(() =>
+    getPendingWriteCount() > 0 ? 'SYNCING' : 'OK'
+  );
 
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg(null), 2800);
   }, []);
+
+  useEffect(() => {
+    const onHealth = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ state?: CloudSyncHealth }>).detail;
+      if (detail?.state) {
+        setCloudSyncHealth(detail.state);
+      }
+    };
+    const onOffline = () => setCloudSyncHealth('RETRY_NEEDED');
+    window.addEventListener('zion-cloud-sync-health', onHealth);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('zion-cloud-sync-health', onHealth);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, []);
+
+  const handleManualRetryCloudSync = useCallback(async () => {
+    if (!activeCloudDbUrl) return;
+    const ok = await retryCloudConnectionNow(activeCloudDbUrl);
+    if (ok) {
+      showToast('서버 연결 및 데이터 동기화가 정상 완료되었습니다!');
+    } else {
+      showToast('아직 연결이 지연되고 있습니다. Wi-Fi를 끄고 LTE/5G로 다시 시도해 주세요.');
+    }
+  }, [activeCloudDbUrl, showToast]);
 
   // Real-time Kick-Out Watcher: If Admin approves another session's takeover for `myActiveAccountKey`,
   // immediately block & log out this session!
@@ -1239,6 +1271,8 @@ export function App() {
       mcName={config.mcName || '사회자'}
       mcPasscode={config.mcPasscode || '2026'}
       disableRoleShortcuts={disableRoleShortcuts}
+      cloudSyncHealth={cloudSyncHealth}
+      onRetryCloudSync={handleManualRetryCloudSync}
     />
   );
 
