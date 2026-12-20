@@ -1,7 +1,8 @@
 /**
  * 신 43년(2026) 거제교회 시온의 밤 — 전체 행사 식순 큐시트 + 음악 슬롯 정의
  * (오프닝·레크 → 스님 축사 → 6개 부서 공연 + 사회자 멘트/조명 큐 → 빛 모으기·비전영상
- *  → 강사님 편지 → 장기자랑 시상 → 표어·공감 시상 → 강사님 총평 → 포토카드 안내 → 클로징)
+ *  → 강사님 편지 → 장기자랑 시상 → 강사님 총평 → 포토카드 안내 → 클로징
+ *  → [송구영신예배 후] 신 44년 표어 · 공감 시상)
  */
 export interface EventShowCueItem {
   id: string;
@@ -14,6 +15,8 @@ export interface EventShowCueItem {
   lightBadge?: string;
   audioSlotId: string;
   audioLabel: string;
+  /** True for post-Watch-Night-service special ceremony (after Zion Night closing) */
+  afterWatchNight?: boolean;
   /** Optional quick-jump target in BroadcastProjectorView cue deck */
   projectorJumpType?:
     | 'LANTERN_WALL'
@@ -171,31 +174,19 @@ export const EVENT_SHOW_CUE_ITEMS: EventShowCueItem[] = [
     projectorJumpType: 'TALENT_INTRO_VIDEO',
   },
   {
-    id: 'cue-13-motto-award',
-    orderNo: '13',
-    timeHint: '표어 · 공감 시상',
-    category: 'AWARD',
-    title: '신 44년 표어 · 공감 시상 (하늘과 통했상 · 우리 마음 통했상)',
-    subtitle: '공식 표어 정밀 채점 1~3위 + 성도 공감 1~3위 (불참 승계 · 중복 수상 제외)',
-    stageNotes: '송출화면 [표어 시상 / 공감상] 전환 · 현장 불참자 즉시 체크',
-    audioSlotId: 'bgm_motto_award',
-    audioLabel: '표어 · 공감 시상 BGM',
-    projectorJumpType: 'AWARD_INTRO_VIDEO',
-  },
-  {
     id: 'cue-14-pastor-review',
-    orderNo: '14',
+    orderNo: '13',
     timeHint: '총평',
     category: 'CLOSING',
     title: '담임강사님 총평 말씀',
-    subtitle: '시상 직후 강사님 그대로 서 계신 상태에서 새해 비전·총평 말씀 연속 진행',
+    subtitle: '장기자랑 시상 직후 강사님 그대로 서 계신 상태에서 새해 비전·총평 말씀 연속 진행',
     stageNotes: '따뜻한 무대 조명 · 강사님 무선마이크 유지',
     audioSlotId: 'bgm_pastor_review',
     audioLabel: '강사님 총평 마무리 BGM',
   },
   {
     id: 'cue-15-photocard-guide',
-    orderNo: '15',
+    orderNo: '14',
     timeHint: '기념품 안내',
     category: 'CLOSING',
     title: '문화부 총무 기념품(양면 포토카드) 소개 · 사용법',
@@ -206,15 +197,29 @@ export const EVENT_SHOW_CUE_ITEMS: EventShowCueItem[] = [
   },
   {
     id: 'cue-16-closing',
-    orderNo: '16',
-    timeHint: '클로징',
+    orderNo: '15',
+    timeHint: '시온의 밤 클로징',
     category: 'CLOSING',
     title: '사회자 클로징 (포토카드 수령 · 떡국 · 포토존 안내)',
-    subtitle: '나가실 때 문 앞 1인 1장 포토카드 수령 · 떡국 식사 · 로비 포토존 · 새해 인사',
+    subtitle: '시온의 밤 본행사 마무리 · 문 앞 1인 1장 포토카드 수령 · 떡국 식사 · 로비 포토존 안내',
     stageNotes: '출구 스태프 포토카드 배부 대기 · 클로징/퇴장 BGM',
     audioSlotId: 'bgm_closing',
     audioLabel: '클로징 · 퇴장 BGM',
     projectorJumpType: 'GRAND_ENDING',
+  },
+  {
+    id: 'cue-13-motto-award',
+    orderNo: '16',
+    timeHint: '송구영신예배 후',
+    category: 'AWARD',
+    afterWatchNight: true,
+    title: '[송구영신예배 후] 신 44년 표어 · 공감 시상',
+    subtitle: '공식 표어 발표 이후 진행 · 하늘과 통했상(1~3위) + 우리 마음 통했상(공감 1~3위 · 중복 제외)',
+    stageNotes: '송구영신예배 종료 후 공식 표어 입력·확정 → [표어 시상 / 공감상] 전환 · 현장 불참 즉시 당김',
+    lightBadge: '🌙 송구영신 후',
+    audioSlotId: 'bgm_motto_award',
+    audioLabel: '표어 · 공감 시상 BGM',
+    projectorJumpType: 'AWARD_INTRO_VIDEO',
   },
 ];
 

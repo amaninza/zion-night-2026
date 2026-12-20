@@ -775,16 +775,24 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                 const noteOpen = showAllCueNotes || Boolean(expandedCueIds[item.id]);
 
                 return (
-                  <div
-                    key={item.id}
-                    className={`px-3.5 py-2.5 sm:px-4 transition ${
-                      isPlaying
-                        ? 'bg-emerald-950/55'
-                        : checked
-                        ? 'bg-[#0b1326]/65 opacity-60'
-                        : 'hover:bg-white/[0.03]'
-                    }`}
-                  >
+                  <React.Fragment key={item.id}>
+                    {item.afterWatchNight && (
+                      <div className="px-4 py-2 bg-[#161b3a] border-t-2 border-purple-400/50 flex items-center justify-between gap-2 text-[11px] font-black text-purple-200">
+                        <span>🌙 시온의 밤 본행사 종료 → 송구영신예배 후 진행</span>
+                        <span className="text-purple-300/80 font-bold">별도 특별 시상</span>
+                      </div>
+                    )}
+                    <div
+                      className={`px-3.5 py-2.5 sm:px-4 transition ${
+                        isPlaying
+                          ? 'bg-emerald-950/55'
+                          : checked
+                          ? 'bg-[#0b1326]/65 opacity-60'
+                          : item.afterWatchNight
+                          ? 'bg-[#131836] hover:bg-[#1a2048]'
+                          : 'hover:bg-white/[0.03]'
+                      }`}
+                    >
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
                       {/* Left: Check + Number + Title + Light Pill + Note Toggle */}
                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -972,6 +980,7 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                       </div>
                     )}
                   </div>
+                  </React.Fragment>
                 );
               })}
             </div>
@@ -1058,7 +1067,11 @@ export const BroadcastControlDesk: React.FC<BroadcastControlDeskProps> = ({
                     <strong className="text-base sm:text-lg font-black">
                       🏆 {GRAND_AWARD_TITLE} —{' '}
                       <span className="text-[#fde9a7]">
-                        {talentAwards.grandWinner.team.department} ({talentAwards.grandWinner.team.teamName})
+                        {talentAwards.grandWinner.team.teamName.startsWith(
+                          talentAwards.grandWinner.team.department
+                        )
+                          ? talentAwards.grandWinner.team.teamName
+                          : `${talentAwards.grandWinner.team.department} (${talentAwards.grandWinner.team.teamName})`}
                       </span>
                     </strong>
                   </div>

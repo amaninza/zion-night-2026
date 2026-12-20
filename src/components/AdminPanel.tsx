@@ -217,7 +217,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
             [
               { id: 'AUTO', label: '⏰ 실제 시각 자동연동 (12/31 기준)' },
               { id: 'BEFORE_OPEN', label: '① 오픈 전 대기' },
-              { id: 'OPEN', label: '② 참여 오픈중 (18:00~23:55)' },
+              { id: 'OPEN', label: '② 참여 오픈중 (06:00~23:00)' },
               { id: 'CLOSED_WAITING', label: '③ 마감·발표대기 (23:55~)' },
               { id: 'ANNOUNCED', label: '④ 표어 발표·순위 공개' },
             ] as const

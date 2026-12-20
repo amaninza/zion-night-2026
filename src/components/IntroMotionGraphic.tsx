@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Sparkles } from 'lucide-react';
 import {
   CHEONGRANGI_AWARD_SRC,
@@ -13,30 +13,38 @@ interface IntroMotionGraphicProps {
 
 /**
  * 10.0-Second 2D Trendy Motion Graphics Award Opening Film
- * Rendered INSIDE the projector's Fullscreen stage container (absolute inset-0)
- * so it plays at 100% full screen on the sanctuary projector with ZERO browser UI or mouse cursor!
+ * Uses key visual backdrop + Cheongrangi & Cheongsuni in every act, and holds Act 4 cleanly until transition.
  */
 export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
   active,
   yearLabel,
   onComplete,
 }) => {
+  const DURATION_MS = 10000;
   const [elapsedMs, setElapsedMs] = useState(0);
+  const onCompleteRef = useRef(onComplete);
+  onCompleteRef.current = onComplete;
+  const firedCompleteRef = useRef(false);
 
   useEffect(() => {
     if (!active) {
       setElapsedMs(0);
+      firedCompleteRef.current = false;
       return;
     }
 
+    firedCompleteRef.current = false;
     const start = performance.now();
     let rafId = 0;
 
     const tick = (now: number) => {
       const diff = now - start;
-      if (diff >= 10000) {
-        setElapsedMs(10000);
-        onComplete();
+      if (diff >= DURATION_MS) {
+        setElapsedMs(DURATION_MS);
+        if (!firedCompleteRef.current) {
+          firedCompleteRef.current = true;
+          onCompleteRef.current();
+        }
         return;
       }
       setElapsedMs(diff);
@@ -45,25 +53,34 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [active, onComplete]);
+  }, [active]);
 
   if (!active) return null;
 
   const sec = elapsedMs / 1000;
   const act = sec < 2.5 ? 1 : sec < 5.2 ? 2 : sec < 7.8 ? 3 : 4;
-  const fadingOut = sec >= 9.4;
 
   return (
     <div
       aria-label="시온의 밤 시상식 10초 오프닝 모션그래픽"
-      className={`absolute inset-0 z-30 overflow-hidden select-none flex items-center justify-center transition-opacity duration-500 ${
-        fadingOut ? 'opacity-0' : 'opacity-100'
-      }`}
+      className="absolute inset-0 z-30 overflow-hidden select-none flex items-center justify-center"
       style={{
         background:
           'radial-gradient(circle at 50% 45%, #0848a8 0%, #03317b 48%, #01112b 100%)',
       }}
     >
+      {/* Subtle Key Visual Backdrop Layer */}
+      <img
+        src="./zion_night_backdrop_1080p.jpg"
+        alt=""
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-22 mix-blend-screen scale-105"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#01112b]/75 via-[#021945]/55 to-[#010e26]/85"
+      />
+
       {/* Kinetic 2D Vector Grid */}
       <div
         aria-hidden="true"
@@ -101,26 +118,41 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
         }}
       />
 
-      {/* ACT 1 (0.0s ~ 2.5s): AWARD CEREMONY IGNITION */}
+      {/* ACT 1 (0.0s ~ 2.5s): AWARD CEREMONY IGNITION + Both Mascots */}
       {act === 1 && (
-        <div className="relative z-20 text-center px-8 space-y-6">
-          <div className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-sm sm:text-xl font-black tracking-[0.22em]">
-            <Sparkles className="w-5 h-5" />
-            2026 ZION NIGHT · SPECIAL CEREMONY
+        <>
+          <div className="relative z-20 text-center px-8 space-y-5 max-w-5xl mx-auto">
+            <div className="inline-flex items-center gap-2 px-6 py-2 rounded-full brand-gold-badge text-sm sm:text-xl font-black tracking-[0.22em] shadow-xl">
+              <Sparkles className="w-5 h-5" />
+              2026 ZION NIGHT · SPECIAL CEREMONY
+            </div>
+            <h1
+              className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.28]"
+              style={{
+                transform: `scale(${Math.min(1.05, 0.9 + sec * 0.06)})`,
+              }}
+            >
+              <span className="whitespace-nowrap">별빛처럼 빛났던 한{'\u00A0'}해,</span>
+              <br />
+              <span className="text-gold-gradient whitespace-nowrap">
+                영광의 순간이{'\u00A0'}시작됩니다
+              </span>
+            </h1>
           </div>
-          <h1
-            className="text-[clamp(2.1rem,1.45rem+3vw,4.6rem)] font-black text-white tracking-tight leading-[1.28]"
-            style={{
-              transform: `scale(${Math.min(1.06, 0.88 + sec * 0.08)})`,
-            }}
-          >
-            <span className="whitespace-nowrap">별빛처럼 빛났던 한{'\u00A0'}해,</span>
-            <br />
-            <span className="text-gold-gradient whitespace-nowrap">
-              영광의 순간이{'\u00A0'}시작됩니다
-            </span>
-          </h1>
-        </div>
+          <img
+            src={CHEONGRANGI_AWARD_SRC}
+            alt=""
+            aria-hidden="true"
+            className="hidden md:block pointer-events-none absolute -bottom-4 left-6 h-[32dvh] max-h-[340px] w-auto opacity-90 drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
+          />
+          <img
+            src={CHEONGSUNI_SRC}
+            alt=""
+            aria-hidden="true"
+            className="hidden md:block pointer-events-none absolute -bottom-4 right-6 h-[32dvh] max-h-[340px] w-auto opacity-90 drop-shadow-[0_18px_36px_rgba(0,0,0,0.65)] z-10 mascot-bob"
+            style={{ animationDelay: '0.8s' }}
+          />
+        </>
       )}
 
       {/* ACT 2 (2.5s ~ 5.2s): THOUSAND HEARTS & CHEONGSUNI */}
@@ -187,9 +219,9 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
         </div>
       )}
 
-      {/* ACT 4 (7.8s ~ 10.0s): GRAND CEREMONY LOCKUP */}
+      {/* ACT 4 (7.8s ~ 10.0s, holds cleanly until cue advances): GRAND CEREMONY LOCKUP */}
       {act === 4 && (
-        <div className="relative z-20 text-center px-8 space-y-6 max-w-6xl mx-auto">
+        <div className="relative z-20 text-center px-8 space-y-5 max-w-6xl mx-auto">
           <div className="flex items-end justify-center gap-8 sm:gap-14">
             <img
               src={CHEONGRANGI_AWARD_SRC}
@@ -218,7 +250,7 @@ export const IntroMotionGraphic: React.FC<IntroMotionGraphicProps> = ({
       <div className="absolute bottom-0 left-0 right-0 h-1.5 bg-white/10 z-40">
         <div
           className="h-full bg-gradient-to-r from-[#fde9a7] via-[#f2c75c] to-[#ffffff]"
-          style={{ width: `${Math.min(100, (elapsedMs / 10000) * 100)}%` }}
+          style={{ width: `${Math.min(100, (elapsedMs / DURATION_MS) * 100)}%` }}
         />
       </div>
     </div>

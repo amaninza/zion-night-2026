@@ -179,16 +179,16 @@ export const PastorView: React.FC<PastorViewProps> = ({
   }, [rankedEntries, searchQuery]);
 
   return (
-    <div className="max-w-5xl mx-auto py-4 px-4 space-y-5 pb-16">
-      {/* Stage Podium Header with Large Left/Right 2D Mascot Bleed */}
-      <header className="brand-royal-hero text-white rounded-[2rem] p-5 sm:p-8 relative overflow-hidden space-y-5">
-        <div className="relative z-20 flex flex-wrap items-center justify-between gap-3">
+    <div className="max-w-5xl mx-auto py-3 px-4 space-y-3.5 pb-16">
+      {/* Compact Stage Podium Header so 1st Place Winner is visible immediately above the fold */}
+      <header className="brand-royal-hero text-white rounded-[1.75rem] p-4 sm:p-6 relative overflow-hidden space-y-3">
+        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="px-3 py-1 rounded-full brand-gold-badge font-extrabold text-xs">
-              🎤 담임강사님 전용 순위 열람 · 단상 시상 뷰
+              🎤 담임강사님 단상 시상 뷰
             </span>
-            <span className="inline-flex items-center gap-1 text-xs text-emerald-200 font-bold bg-white/10 px-2.5 py-1 rounded-full">
-              <Lock className="w-3 h-3" /> 일반 성도 · 심사위원에게는 전체 순위 비공개
+            <span className="inline-flex items-center gap-1 text-[11px] text-emerald-200 font-bold bg-white/10 px-2.5 py-0.5 rounded-full">
+              <Lock className="w-3 h-3" /> 성도·심사위원 비공개
             </span>
           </div>
 
@@ -237,41 +237,41 @@ export const PastorView: React.FC<PastorViewProps> = ({
           </div>
         </div>
 
-        <div className="relative z-20 text-center py-2 max-w-xl mx-auto lg:px-10">
-          <span className="text-xs font-bold text-[#fde9a7] block mb-1">
-            {yearLabel} 신천지 공식 표어 기준 ({rankedEntries.length}명 참여)
+        <div className="relative z-20 text-center py-0.5 max-w-xl mx-auto lg:px-10">
+          <span className="text-xs font-bold text-[#fde9a7] block">
+            {yearLabel} 공식 표어 ({rankedEntries.length}명 참여)
           </span>
-          <h1 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide">
+          <h1 className="font-jua text-2xl sm:text-4xl text-gold-gradient tracking-wide">
             “{officialAnswer || '신천지 공식 표어 발표 전'}”
           </h1>
         </div>
 
         {/* Main 2-Mode Switcher for Motto Ceremony */}
-        <div className="relative z-20 lg:px-36">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-w-2xl mx-auto">
+        <div className="relative z-20 lg:px-32">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-w-2xl mx-auto">
             <button
               type="button"
               onClick={() => setActiveTab('HIGH_SCORE')}
-              className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
+              className={`py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer ${
                 activeTab === 'HIGH_SCORE'
                   ? 'brand-gold-btn'
                   : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
               }`}
             >
-              <Trophy className="w-5 h-5" />
-              1. 🔮 {MOTTO_PROPHET_TITLE} · 채점 순위 (1위→)
+              <Trophy className="w-4 h-4" />
+              1. 🔮 {MOTTO_PROPHET_TITLE} (1위→)
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('EMPATHY_RANK')}
-              className={`py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base flex items-center justify-center gap-2 transition cursor-pointer ${
+              className={`py-2.5 px-4 rounded-xl font-extrabold text-sm flex items-center justify-center gap-2 transition cursor-pointer ${
                 activeTab === 'EMPATHY_RANK'
                   ? 'brand-gold-btn'
                   : 'bg-white/12 backdrop-blur-md text-blue-100 hover:bg-white/20 border border-white/15'
               }`}
             >
-              <Heart className="w-5 h-5" />
-              2. 💓 {MOTTO_EMPATHY_TITLE} (실시간 공감순)
+              <Heart className="w-4 h-4" />
+              2. 💓 {MOTTO_EMPATHY_TITLE} (공감순)
             </button>
           </div>
         </div>
@@ -280,13 +280,13 @@ export const PastorView: React.FC<PastorViewProps> = ({
           src={CHEONGRANGI_AWARD_SRC}
           alt=""
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 left-3 h-36 w-auto drop-shadow-2xl z-10"
+          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 left-3 h-28 w-auto drop-shadow-2xl z-10"
         />
         <img
           src={CHEONGSUNI_SRC}
           alt=""
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 right-3 h-36 w-auto drop-shadow-2xl z-10"
+          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 right-3 h-28 w-auto drop-shadow-2xl z-10"
         />
       </header>
 

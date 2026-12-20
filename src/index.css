@@ -100,6 +100,12 @@ textarea {
 .mwg-tablist::-webkit-scrollbar {
   display: none;
 }
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
 .mwg-tab {
   position: relative;
   flex: none;

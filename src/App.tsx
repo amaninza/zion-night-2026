@@ -337,6 +337,9 @@ export function App() {
       suppressBroadcastRef.current = true;
       try {
         if (msg.type === 'SYNC_REMOTE' && msg.payload) {
+          const incomingTs = Number(msg.payload.updatedAt) || Date.now();
+          lastRemoteServerAtRef.current = Math.max(lastRemoteServerAtRef.current, incomingTs);
+          localRemoteMutationHoldUntilRef.current = Date.now() + 2600;
           setRemoteState((prev) => ({ ...prev, ...msg.payload }));
         } else if (msg.type === 'SYNC_TALENT' && msg.payload) {
           setTalentState(msg.payload);
@@ -385,6 +388,7 @@ export function App() {
   const [staffRosterHashes, setStaffRosterHashes] = useState<string[]>([]);
   const [audioCatalog, setAudioCatalog] = useState<Record<string, CueAudioMeta>>({});
   const lastRemoteServerAtRef = useRef<number>(0);
+  const localRemoteMutationHoldUntilRef = useRef<number>(0);
 
   // Fast 2.5s polling for sanctuary projector / briefing / control desk;
   // quiet 18s while typing on login screen, gentle 10s after login (all served via Cloudflare Edge Cache!)
@@ -458,9 +462,15 @@ export function App() {
       const snap = await fetchRemoteControlState(activeCloudDbUrl);
       if (stopped || !snap) return;
       setAudioCatalog(snap.audioCatalog);
-      if (snap.remoteState.updatedAt > lastRemoteServerAtRef.current) {
-        lastRemoteServerAtRef.current = snap.remoteState.updatedAt;
+      const serverTs = Number(snap.remoteState.updatedAt) || 0;
+      const withinLocalHold = Date.now() < localRemoteMutationHoldUntilRef.current;
+      if (serverTs > lastRemoteServerAtRef.current && (!withinLocalHold || serverTs > lastRemoteServerAtRef.current + 800)) {
+        lastRemoteServerAtRef.current = serverTs;
+        suppressBroadcastRef.current = true;
         setRemoteState((prev) => ({ ...prev, ...snap.remoteState }));
+        window.setTimeout(() => {
+          suppressBroadcastRef.current = false;
+        }, 0);
         if (typeof snap.remoteState.talentVotingLocked === 'boolean') {
           setTalentState((prev) =>
             prev.votingLocked === snap.remoteState.talentVotingLocked
@@ -595,6 +605,9 @@ export function App() {
         } else if (e.key === STORAGE_KEYS.REMOTE) {
           const parsed = JSON.parse(e.newValue);
           if (parsed && typeof parsed.cueIndex === 'number') {
+            const incomingTs = Number(parsed.updatedAt) || Date.now();
+            lastRemoteServerAtRef.current = Math.max(lastRemoteServerAtRef.current, incomingTs);
+            localRemoteMutationHoldUntilRef.current = Date.now() + 2600;
             setRemoteState((prev) => ({ ...prev, ...parsed }));
           }
         } else if (e.key === STORAGE_KEYS.SECURITY) {
@@ -815,6 +828,7 @@ export function App() {
     (patch: Partial<BroadcastRemoteState>) => {
       const now = Date.now();
       lastRemoteServerAtRef.current = now;
+      localRemoteMutationHoldUntilRef.current = now + 2600;
       setRemoteState((prev) => ({
         ...prev,
         ...patch,
@@ -824,7 +838,11 @@ export function App() {
         pushRemoteControlState(activeCloudDbUrl, patch, config.adminPasscode).then((saved) => {
           if (saved && saved.updatedAt >= lastRemoteServerAtRef.current) {
             lastRemoteServerAtRef.current = saved.updatedAt;
+            suppressBroadcastRef.current = true;
             setRemoteState((prev) => ({ ...prev, ...saved }));
+            window.setTimeout(() => {
+              suppressBroadcastRef.current = false;
+            }, 0);
           }
         });
       }
@@ -836,6 +854,7 @@ export function App() {
     (actionType: 'RESCUE_ABSENT' | 'RESET_ABSENT' | 'SIMULATE_LANTERN') => {
       const now = Date.now();
       lastRemoteServerAtRef.current = now;
+      localRemoteMutationHoldUntilRef.current = now + 2600;
       setRemoteState((prev) => {
         const nextSeq = (prev.actionSeq || 0) + 1;
         if (activeCloudDbUrl) {
@@ -859,6 +878,7 @@ export function App() {
   const handleToggleBackdrop = useCallback(() => {
     const now = Date.now();
     lastRemoteServerAtRef.current = now;
+    localRemoteMutationHoldUntilRef.current = now + 2600;
     setRemoteState((prev) => ({
       ...prev,
       backdropOverlayOn: !prev.backdropOverlayOn,
@@ -867,9 +887,13 @@ export function App() {
     if (activeCloudDbUrl) {
       sendRemoteCommand(activeCloudDbUrl, { cmd: 'TOGGLE_BACKDROP' }, config.adminPasscode).then(
         (saved) => {
-          if (saved) {
+          if (saved && saved.updatedAt >= lastRemoteServerAtRef.current) {
             lastRemoteServerAtRef.current = saved.updatedAt;
+            suppressBroadcastRef.current = true;
             setRemoteState((prev) => ({ ...prev, ...saved }));
+            window.setTimeout(() => {
+              suppressBroadcastRef.current = false;
+            }, 0);
           }
         }
       );
@@ -879,6 +903,7 @@ export function App() {
   const handleToggleUnderbed = useCallback(() => {
     const now = Date.now();
     lastRemoteServerAtRef.current = now;
+    localRemoteMutationHoldUntilRef.current = now + 2600;
     setRemoteState((prev) => ({
       ...prev,
       audioDucked: !prev.audioDucked,
@@ -887,9 +912,13 @@ export function App() {
     if (activeCloudDbUrl) {
       sendRemoteCommand(activeCloudDbUrl, { cmd: 'TOGGLE_UNDERBED' }, config.adminPasscode).then(
         (saved) => {
-          if (saved) {
+          if (saved && saved.updatedAt >= lastRemoteServerAtRef.current) {
             lastRemoteServerAtRef.current = saved.updatedAt;
+            suppressBroadcastRef.current = true;
             setRemoteState((prev) => ({ ...prev, ...saved }));
+            window.setTimeout(() => {
+              suppressBroadcastRef.current = false;
+            }, 0);
           }
         }
       );
@@ -900,6 +929,7 @@ export function App() {
     (slotId: string) => {
       const now = Date.now();
       lastRemoteServerAtRef.current = now;
+      localRemoteMutationHoldUntilRef.current = now + 2600;
       setRemoteState((prev) => {
         const isSamePlaying = prev.activeAudioSlotId === slotId && prev.audioAction === 'PLAY';
         return {
@@ -916,9 +946,13 @@ export function App() {
           { cmd: 'TOGGLE_AUDIO', slotId },
           config.adminPasscode
         ).then((saved) => {
-          if (saved) {
+          if (saved && saved.updatedAt >= lastRemoteServerAtRef.current) {
             lastRemoteServerAtRef.current = saved.updatedAt;
+            suppressBroadcastRef.current = true;
             setRemoteState((prev) => ({ ...prev, ...saved }));
+            window.setTimeout(() => {
+              suppressBroadcastRef.current = false;
+            }, 0);
           }
         });
       }
@@ -930,6 +964,7 @@ export function App() {
     (slotId: string) => {
       const now = Date.now();
       lastRemoteServerAtRef.current = now;
+      localRemoteMutationHoldUntilRef.current = now + 2600;
       setRemoteState((prev) =>
         prev.activeAudioSlotId === slotId
           ? { ...prev, activeAudioSlotId: null, audioAction: 'IDLE', updatedAt: now }
@@ -941,9 +976,13 @@ export function App() {
           { cmd: 'AUDIO_ENDED', slotId },
           config.adminPasscode
         ).then((saved) => {
-          if (saved) {
+          if (saved && saved.updatedAt >= lastRemoteServerAtRef.current) {
             lastRemoteServerAtRef.current = saved.updatedAt;
+            suppressBroadcastRef.current = true;
             setRemoteState((prev) => ({ ...prev, ...saved }));
+            window.setTimeout(() => {
+              suppressBroadcastRef.current = false;
+            }, 0);
           }
         });
       }
@@ -955,6 +994,7 @@ export function App() {
     (cueId: string) => {
       const now = Date.now();
       lastRemoteServerAtRef.current = now;
+      localRemoteMutationHoldUntilRef.current = now + 2600;
       setRemoteState((prev) => {
         const set = new Set(prev.completedCueIds ?? []);
         if (set.has(cueId)) set.delete(cueId);
@@ -967,9 +1007,13 @@ export function App() {
           { cmd: 'TOGGLE_CHECKPOINT', cueId },
           config.adminPasscode
         ).then((saved) => {
-          if (saved) {
+          if (saved && saved.updatedAt >= lastRemoteServerAtRef.current) {
             lastRemoteServerAtRef.current = saved.updatedAt;
+            suppressBroadcastRef.current = true;
             setRemoteState((prev) => ({ ...prev, ...saved }));
+            window.setTimeout(() => {
+              suppressBroadcastRef.current = false;
+            }, 0);
           }
         });
       }

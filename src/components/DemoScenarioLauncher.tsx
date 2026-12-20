@@ -116,7 +116,7 @@ export const DemoScenarioLauncher: React.FC<DemoScenarioLauncherProps> = ({
       num: '07',
       phaseTag: '사회자 전용 계정 (사회자 / 2026) · 심사 전원 확정 시 순위 활성화',
       title: `사회자 전용 진행 큐시트 & 공연 심사평가 수상 배정표`,
-      desc: '심사위원 전원 최종확정(또는 방송실 마감) 시 [심사평가 순위·수상 명단] 버튼이 활성화되어 부문상 6개 → 거제 플라잉상 순서와 배정 원리를 확인합니다.',
+      desc: '심사위원 전원 최종확정(또는 방송실 마감) 시 [심사평가 순위·수상 명단] 버튼이 활성화되어 부문상(참가팀 수 연동) → 거제 플라잉상 순서와 배정 원리를 확인합니다.',
       sampleAccount: '사회자 전용 진행 뷰 열기 (사회자 / 2026)',
       icon: <Mic className="w-5 h-5" />,
       highlight: 'ROYAL',

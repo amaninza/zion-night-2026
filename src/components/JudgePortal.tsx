@@ -132,17 +132,19 @@ export const JudgePortal: React.FC<JudgePortalProps> = ({
   };
 
   return (
-    <div className="max-w-3xl mx-auto py-4 px-4 pb-32 space-y-4">
+    <div className="max-w-3xl mx-auto py-4 px-4 pb-36 space-y-4">
       {/* Top Judge Identity & Lock Status Header (ZERO overall rankings ever shown here!) */}
-      <header className="brand-royal-hero rounded-3xl p-5 sm:p-6 text-white relative overflow-hidden space-y-3">
+      <header className="brand-royal-hero rounded-3xl p-4 sm:p-5 text-white relative overflow-hidden space-y-2.5">
         <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full brand-gold-badge text-xs font-black">
               <Scale className="w-3.5 h-3.5" />
-              시온의 밤 심사위원 전용 채점석
+              심사위원 채점석
             </span>
             <strong className="text-base sm:text-lg font-black text-white">
-              {judge.roleLabel} · {judge.name}님
+              {judge.name.startsWith(judge.roleLabel)
+                ? `${judge.name}님`
+                : `${judge.roleLabel} · ${judge.name}님`}
             </strong>
           </div>
 
@@ -251,7 +253,7 @@ export const JudgePortal: React.FC<JudgePortalProps> = ({
                 aria-selected={selected}
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setSelectedTeamIdx(idx)}
-                className={`mwg-tab px-3.5 py-2.5 pb-3.5 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 ${
+                className={`mwg-tab px-3 py-2 pb-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer inline-flex items-center gap-1 ${
                   selected
                     ? 'bg-[#03317b] text-white'
                     : isComplete
@@ -260,7 +262,7 @@ export const JudgePortal: React.FC<JudgePortalProps> = ({
                 }`}
               >
                 <span>
-                  {t.order}순서 · {t.department}
+                  {t.order}. {t.department === '중진 및 교역자' ? '중진' : t.department}
                 </span>
                 {isComplete && (
                   <Check
@@ -443,14 +445,14 @@ export const JudgePortal: React.FC<JudgePortalProps> = ({
         )}
       </section>
 
-      {/* Safe-Area Sticky Bottom Prev/Next Team Navigation Bar */}
-      <div className="safe-bottom-bar z-30 pt-2">
-        <div className="max-w-3xl mx-auto bg-white/95 backdrop-blur-md border-2 border-[#03317b]/15 rounded-2xl p-2.5 shadow-xl flex items-center justify-between gap-2.5">
+      {/* Slim Safe-Area Sticky Bottom Prev/Next Team Navigation Bar */}
+      <div className="fixed bottom-0 inset-x-0 z-30 px-3 pb-3 pt-1 pointer-events-none">
+        <div className="pointer-events-auto max-w-3xl mx-auto bg-white/95 backdrop-blur-md border border-[#03317b]/20 rounded-2xl px-2.5 py-2 shadow-xl flex items-center justify-between gap-2">
           <button
             type="button"
             disabled={safeTeamIdx === 0}
             onClick={() => setSelectedTeamIdx((i) => Math.max(0, i - 1))}
-            className="px-4 py-3 rounded-xl bg-[#f2f5fb] hover:bg-[#e4ebf8] disabled:opacity-40 text-xs sm:text-sm font-extrabold text-[#0b1933] inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl bg-[#f2f5fb] hover:bg-[#e4ebf8] disabled:opacity-40 text-xs sm:text-sm font-extrabold text-[#0b1933] inline-flex items-center gap-1 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             이전 팀
@@ -471,7 +473,7 @@ export const JudgePortal: React.FC<JudgePortalProps> = ({
             type="button"
             disabled={safeTeamIdx >= activeTeams.length - 1}
             onClick={() => setSelectedTeamIdx((i) => Math.min(activeTeams.length - 1, i + 1))}
-            className="px-4 py-3 rounded-xl brand-royal-btn disabled:opacity-40 text-xs sm:text-sm font-extrabold text-white inline-flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-2 rounded-xl brand-royal-btn disabled:opacity-40 text-xs sm:text-sm font-extrabold text-white inline-flex items-center gap-1 cursor-pointer"
           >
             다음 팀
             <ArrowRight className="w-4 h-4 text-[#fde9a7]" />

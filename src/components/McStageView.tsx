@@ -1,5 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ChevronDown,
+  ChevronUp,
+  ListChecks,
   Lock,
   LogOut,
   Mic,
@@ -7,6 +10,7 @@ import {
   Type,
 } from 'lucide-react';
 import { CHEONGRANGI_AWARD_SRC, CHEONGSUNI_SRC } from '../lib/mascots';
+import { EVENT_SHOW_CUE_ITEMS } from '../lib/showCueSheet';
 import { computeTalentAwards, GRAND_AWARD_TITLE } from '../lib/talentScoring';
 import type { TalentState } from '../lib/types';
 import { TalentEvaluationReport } from './TalentEvaluationReport';
@@ -19,8 +23,7 @@ interface McStageViewProps {
 
 /**
  * Dedicated MC ('사회자') Stage Progression & Talent Show Award Ceremony View
- * Strictly authorized to view Talent Show evaluation rankings & award assignments
- * as soon as all judges press [내 심사 최종 확정] (or Admin locks voting).
+ * Includes confirmed 16-step live MC cue sheet + Talent Show evaluation report.
  */
 export const McStageView: React.FC<McStageViewProps> = ({
   mcName,
@@ -28,6 +31,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
   onExitRole,
 }) => {
   const [largeFont, setLargeFont] = useState(true);
+  const [cueSheetOpen, setCueSheetOpen] = useState(true);
   const talentAwards = useMemo(() => computeTalentAwards(talentState), [talentState]);
 
   const activeTeams = useMemo(
@@ -35,17 +39,22 @@ export const McStageView: React.FC<McStageViewProps> = ({
     [talentState.teams]
   );
 
+  const mcDisplayBadge =
+    !mcName || mcName.trim() === '사회자'
+      ? '사회자 전용 진행 · 시상 큐시트'
+      : `사회자(${mcName}) 전용 진행 · 시상 큐시트`;
+
   return (
-    <div className="max-w-5xl mx-auto py-4 px-4 space-y-5 pb-16">
-      <header className="brand-royal-hero text-white rounded-[2rem] p-5 sm:p-8 relative overflow-hidden space-y-4">
-        <div className="relative z-20 flex flex-wrap items-center justify-between gap-3">
+    <div className="max-w-5xl mx-auto py-4 px-4 space-y-4 pb-16">
+      <header className="brand-royal-hero text-white rounded-[2rem] p-5 sm:p-7 relative overflow-hidden space-y-3.5">
+        <div className="relative z-20 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 flex-wrap">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full brand-gold-badge font-extrabold text-xs">
               <Mic className="w-3.5 h-3.5" />
-              사회자({mcName}) 전용 진행 · 시상 큐시트
+              {mcDisplayBadge}
             </span>
             <span className="inline-flex items-center gap-1 text-xs text-emerald-200 font-bold bg-white/10 px-2.5 py-1 rounded-full">
-              <Lock className="w-3 h-3" /> 강사님 · 사회자 · 관리자 전용 열람
+              <Lock className="w-3 h-3" /> 강사님 · 사회자 · 관리자 전용
             </span>
           </div>
 
@@ -54,7 +63,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
               type="button"
               onClick={() => setLargeFont((v) => !v)}
               aria-pressed={largeFont}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-extrabold border transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border transition cursor-pointer ${
                 largeFont
                   ? 'brand-gold-badge'
                   : 'bg-white/10 text-white border-white/20 hover:bg-white/20'
@@ -66,7 +75,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
             <button
               type="button"
               onClick={onExitRole}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-bold bg-white/12 hover:bg-white/22 text-white cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-white/12 hover:bg-white/22 text-white cursor-pointer"
             >
               <LogOut className="w-3.5 h-3.5" />
               로그아웃
@@ -74,55 +83,30 @@ export const McStageView: React.FC<McStageViewProps> = ({
           </div>
         </div>
 
-        <div className="relative z-20 text-center py-1 max-w-2xl mx-auto lg:px-12 space-y-1.5">
+        <div className="relative z-20 text-center py-1 max-w-2xl mx-auto lg:px-12 space-y-1">
           <span className="text-xs font-bold text-[#fde9a7] block">
             신 43년 거제교회 시온의 밤 · 『하나 된 마음, 함께 날다』
           </span>
-          <h1 className="font-jua text-3xl sm:text-5xl text-gold-gradient tracking-wide">
-            라이트봉 바통 릴레이 & 공연 시상 진행석
+          <h1 className="font-jua text-2xl sm:text-4xl text-gold-gradient tracking-wide">
+            사회자 진행 큐시트 & 공연 시상석
           </h1>
-          <p className="text-xs sm:text-sm text-blue-100/90 font-semibold">
-            심사위원 전원이 <strong>[최종 확정]</strong>을 누르면 아래 <strong>심사평가 순위 및 수상 명단</strong>이 즉시 활성화됩니다!
-          </p>
         </div>
 
         <img
           src={CHEONGRANGI_AWARD_SRC}
           alt=""
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 left-3 h-32 w-auto drop-shadow-2xl z-10"
+          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 left-3 h-30 w-auto drop-shadow-2xl z-10"
         />
         <img
           src={CHEONGSUNI_SRC}
           alt=""
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 right-3 h-32 w-auto drop-shadow-2xl z-10"
+          className="hidden lg:block pointer-events-none select-none absolute -bottom-3 right-3 h-30 w-auto drop-shadow-2xl z-10"
         />
       </header>
 
-      {/* Stage Progression Summary Strip */}
-      <section className="bento-card p-5 space-y-3">
-        <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-[#03317b]">
-          <Sparkles className="w-4 h-4 text-amber-600" />
-          시온의 밤 1시간 무대 진행 흐름 요약 (총 {activeTeams.length}팀 참가)
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs font-bold">
-          {[
-            { step: '1. 오프닝', desc: '아이스브레이킹 후 사회자 라이트봉 첫 전달' },
-            { step: '2. 바통 릴레이', desc: `1~${activeTeams.length}팀 무대 간 멘트 끊김 없이 빛으로 연결` },
-            { step: '3. 비전 영상', desc: '사회자 라이트봉 퍼포먼스 → 신 44년 청사진 영상' },
-            { step: '4. 편지 낭독', desc: '담임강사님 6개월 소회 편지 (이때 심사 최종확정 완료!)' },
-            { step: '5. 공연 시상식', desc: `부문상 ${talentAwards.categoryAssignments.length}개 먼저 → 🏆 ${GRAND_AWARD_TITLE} 피날레!` },
-          ].map((item) => (
-            <div key={item.step} className="rounded-2xl bg-[#f4f7fc] p-3 border border-slate-200/80 space-y-1">
-              <strong className="text-[#03317b] block">{item.step}</strong>
-              <p className="text-slate-600 leading-snug">{item.desc}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Activated Talent Show Evaluation Report (Auto-opens on MC view once finalized!) */}
+      {/* Activated Talent Show Evaluation Report (Auto-opens once finalized!) */}
       <TalentEvaluationReport
         talentState={talentState}
         talentAwards={talentAwards}
@@ -130,6 +114,87 @@ export const McStageView: React.FC<McStageViewProps> = ({
         largeFont={largeFont}
         defaultExpandedWhenFinalized
       />
+
+      {/* Updated Stage Flow Summary matching confirmed rundown */}
+      <section className="bento-card p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 text-xs sm:text-sm font-black text-[#03317b]">
+            <Sparkles className="w-4 h-4 text-amber-600" />
+            확정 행사 흐름 요약 (공연 {activeTeams.length}팀 · 표어 시상은 송구영신예배 후)
+          </div>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs font-bold">
+          {[
+            { step: '1. 오프닝·레크', desc: 'MC 2봉 인사 · 퀴즈 → ★ 스님 축사' },
+            { step: '2. 6부서 릴레이', desc: '노·핑·보·초·파·빨 빛 입장→1열 보관→퇴장 + MC 멘트' },
+            { step: '3. 빛상자·비전', desc: '6구 상자 뚜껑 오픈 → 의미 선포 → 닫힘·암전·비전영상' },
+            { step: '4. 편지·시상', desc: `강사님 편지(심사마감) → 부문상 ${talentAwards.categoryAssignments.length}개 → 🏆 ${GRAND_AWARD_TITLE}` },
+            { step: '5. 총평·클로징', desc: '강사님 총평 → 포토카드 안내 → 떡국·포토존 클로징' },
+            { step: '6. 송구영신 후', desc: '🌙 송구영신예배 종료 후 신 44년 표어 · 공감 시상' },
+          ].map((item) => (
+            <div key={item.step} className="rounded-xl bg-[#f4f7fc] p-2.5 border border-slate-200/80 space-y-1">
+              <strong className="text-[#03317b] block">{item.step}</strong>
+              <p className="text-slate-600 leading-snug font-semibold">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Complete Confirmed 16-Step MC Cue Sheet */}
+      <section className="bento-card p-4 sm:p-5 space-y-3">
+        <button
+          type="button"
+          onClick={() => setCueSheetOpen((v) => !v)}
+          className="w-full flex items-center justify-between gap-2 cursor-pointer"
+        >
+          <span className="inline-flex items-center gap-2 text-sm sm:text-base font-black text-[#0b1933]">
+            <ListChecks className="w-4 h-4 text-[#03317b]" />
+            전체 진행 식순 큐시트 (01~15 시온의 밤 · 16 송구영신예배 후)
+          </span>
+          <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-500">
+            {cueSheetOpen ? '접기' : '펼치기'}
+            {cueSheetOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+        </button>
+
+        {cueSheetOpen && (
+          <div className="divide-y divide-slate-200/80 border border-slate-200 rounded-2xl overflow-hidden bg-white">
+            {EVENT_SHOW_CUE_ITEMS.map((item) => (
+              <React.Fragment key={item.id}>
+                {item.afterWatchNight && (
+                  <div className="px-4 py-1.5 bg-purple-50 border-t-2 border-purple-200 text-xs font-black text-purple-900">
+                    🌙 시온의 밤 종료 → 송구영신예배 후 별도 진행
+                  </div>
+                )}
+                <div className={`px-3.5 py-2.5 space-y-0.5 ${item.afterWatchNight ? 'bg-purple-50/40' : ''}`}>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-2 py-0.5 rounded-md bg-[#03317b] text-[#fde9a7] text-[11px] font-black tabular-nums">
+                      {item.orderNo}
+                    </span>
+                    <strong className={`${largeFont ? 'text-base' : 'text-sm'} font-black text-[#0b1933]`}>
+                      {item.title}
+                    </strong>
+                    {item.lightBadge && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-950 text-[11px] font-extrabold">
+                        {item.lightBadge}
+                      </span>
+                    )}
+                    <span className="text-[11px] font-bold text-slate-400 ml-auto">
+                      {item.timeHint}
+                    </span>
+                  </div>
+                  <p className={`${largeFont ? 'text-sm' : 'text-xs'} text-slate-600 font-semibold pl-8`}>
+                    {item.subtitle}
+                  </p>
+                  <p className="text-xs text-amber-800 font-bold pl-8">
+                    💡 {item.stageNotes}
+                  </p>
+                </div>
+              </React.Fragment>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 };
