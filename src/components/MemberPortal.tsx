@@ -584,43 +584,82 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       : undefined;
 
     return (
-      <div className="max-w-xl mx-auto py-4 sm:py-7 px-4 space-y-4">
-        <section
-          aria-label="시온의 밤 환영 배너"
-          className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-6 pb-30 sm:pb-34 px-6 text-center"
-        >
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full brand-gold-badge text-[11px] font-extrabold tracking-wide mb-2.5">
-            <Sparkles className="w-3 h-3" />
-            {phase === 'OPEN'
-              ? '하나 된 마음, 함께 날다 · 06:00~23:00 OPEN'
-              : '하나 된 마음, 함께 날다 · 23:00 마감 완료'}
-          </span>
+      <div className="max-w-xl lg:max-w-5xl mx-auto py-3 sm:py-5 px-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
+          {/* LEFT COLUMN (Desktop/Projector): Welcome Hero Banner + Giant 5678 Example Card */}
+          <div className="lg:col-span-5 space-y-4">
+            <section
+              aria-label="시온의 밤 환영 배너"
+              className="brand-royal-hero rounded-[2rem] relative overflow-hidden text-white pt-6 pb-26 sm:pb-28 lg:pb-24 px-5 text-center"
+            >
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full brand-gold-badge text-[11px] font-extrabold tracking-wide mb-2.5">
+                <Sparkles className="w-3 h-3" />
+                {phase === 'OPEN'
+                  ? '하나 된 마음, 함께 날다 · 06:00~23:00 OPEN'
+                  : '하나 된 마음, 함께 날다 · 23:00 마감 완료'}
+              </span>
 
-          <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
-            거제교회 <span className="text-gold-gradient">시온의 밤</span>
-          </h1>
-          <p className="text-xs sm:text-sm text-blue-100/85 mt-1.5 max-w-md mx-auto leading-relaxed">
-            한 해의 은혜를 등불로 남기고
-            <br className="sm:hidden" /> {yearLabel} 신천지 표어 <strong>🔮{'\u00A0'}{MOTTO_PROPHET_TITLE}</strong>에 도전하세요
-          </p>
+              <h1 className="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
+                거제교회 <span className="text-gold-gradient">시온의 밤</span>
+              </h1>
+              <p className="text-xs sm:text-sm text-blue-100/85 mt-1.5 max-w-md mx-auto leading-relaxed">
+                한 해의 은혜를 등불로 남기고
+                <br /> {yearLabel} 신천지 표어 <strong>🔮{'\u00A0'}{MOTTO_PROPHET_TITLE}</strong>에 도전하세요
+              </p>
 
-          <div className="relative z-20 mt-4 flex justify-center">
-            {renderDeadlineStatusBadge('dark')}
+              <div className="relative z-20 mt-4 flex justify-center">
+                {renderDeadlineStatusBadge('dark')}
+              </div>
+
+              <img
+                src={CHEONGRANGI_SRC}
+                alt="청랑이"
+                draggable={false}
+                className="pointer-events-none select-none absolute -bottom-3 -left-4 h-26 sm:h-32 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
+              />
+              <img
+                src={CHEONGSUNI_SRC}
+                alt="청순이"
+                draggable={false}
+                className="pointer-events-none select-none absolute -bottom-3 -right-4 h-26 sm:h-32 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
+              />
+            </section>
+
+            {/* Desktop/Projector Side Sample Card (always visible right beside the form without scrolling!) */}
+            <div className="hidden lg:block rounded-3xl bg-[#fffbeb] border-2 border-[#f2c75c] p-5 space-y-3 shadow-md">
+              <div className="flex items-center justify-between flex-wrap gap-1.5">
+                <span className="inline-flex items-center gap-1.5 text-sm font-black text-[#855b08]">
+                  💡 이렇게 적으시면 됩니다! (작성 예시)
+                </span>
+                <span className="text-[11px] font-extrabold text-amber-800/85 bg-amber-100 px-2.5 py-0.5 rounded-full">
+                  맨 뒤 4자리 숫자만!
+                </span>
+              </div>
+              <div className="bg-white rounded-2xl border border-amber-200 px-4 py-3 flex items-center justify-between">
+                <span className="text-xs font-bold text-slate-400">성함 예시</span>
+                <strong className="text-2xl font-black text-[#03317b] tracking-tight">
+                  홍길동
+                </strong>
+              </div>
+              <div className="bg-white rounded-2xl border border-amber-200 px-4 py-3 space-y-1.5">
+                <span className="block text-xs font-bold text-slate-400">
+                  휴대폰 번호 예시 → <strong className="text-[#03317b]">뒷 4자리만 입력!</strong>
+                </span>
+                <div className="flex items-center flex-wrap gap-2">
+                  <span className="text-base font-bold text-slate-400 line-through decoration-slate-300">
+                    010 - 1234 -
+                  </span>
+                  <span className="inline-flex items-center px-3.5 py-1 rounded-xl bg-[#03317b] text-[#fde9a7] text-3xl font-black tracking-[0.16em] shadow-sm ring-2 ring-[#f2c75c]">
+                    5678
+                  </span>
+                  <span className="text-xs font-black text-[#b45309]">← 이 4자리만!</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <img
-            src={CHEONGRANGI_SRC}
-            alt="청랑이"
-            draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -left-4 h-26 sm:h-32 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
-          />
-          <img
-            src={CHEONGSUNI_SRC}
-            alt="청순이"
-            draggable={false}
-            className="pointer-events-none select-none absolute -bottom-3 -right-4 h-26 sm:h-32 w-auto drop-shadow-[0_10px_20px_rgba(0,0,0,0.48)] z-10"
-          />
-        </section>
+          {/* RIGHT COLUMN (Desktop/Projector): Alerts + Entry Form (fits 100% on 1080p screen!) */}
+          <div className="lg:col-span-7 space-y-4">
 
         {/* Notice when this session was kicked out by Admin identity verification approval */}
         {revokedNotice && (
@@ -723,7 +762,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         <form
           onSubmit={handleEntrySubmit}
           aria-labelledby="entry-form-heading"
-          className="bento-card p-6 sm:p-7 space-y-5"
+          className="bento-card p-5 sm:p-6 space-y-4 lg:space-y-3.5"
         >
           <div className="flex items-center justify-between">
             <h2 id="entry-form-heading" className="font-extrabold text-lg sm:text-xl text-[#0b1933]">
@@ -824,8 +863,8 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             </div>
           </div>
 
-          {/* Giant Senior-Friendly Input Sample Card (홍길동 / 010-1234-[5678]!) */}
-          <div className="rounded-2xl bg-[#fffbeb] border-2 border-[#f2c75c] p-4 sm:p-5 space-y-2.5 shadow-xs">
+          {/* Giant Senior-Friendly Input Sample Card (Mobile/Tablet inline; Desktop shows in left column so full form fits without scrolling!) */}
+          <div className="lg:hidden rounded-2xl bg-[#fffbeb] border-2 border-[#f2c75c] p-4 sm:p-5 space-y-2.5 shadow-xs">
             <div className="flex items-center justify-between flex-wrap gap-1.5">
               <span className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black text-[#855b08]">
                 💡 이렇게 적으시면 됩니다! (작성 예시)
@@ -904,12 +943,14 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
           <button
             type="submit"
-            className="w-full py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3.5 sm:py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>{phase === 'OPEN' ? '참여 및 둘러보기 시작' : '한마디·표어 게시판 둘러보기'}</span>
             <ArrowRight className="w-5 h-5 text-[#fde9a7]" />
           </button>
         </form>
+          </div>
+        </div>
       </div>
     );
   }
