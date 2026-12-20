@@ -415,6 +415,52 @@ const DEFAULT_QUICK_JUMPS = [
   { label: "엔딩", cueIndex: 20 },
 ];
 
+const DEFAULT_SLIDE_DECK = [
+  { index: 0, type: "PRE_OPEN_WAITING", label: "06:00 오픈 전 카운트다운 대기화면", summary: "오픈 카운트다운 + 사전 참여 QR" },
+  { index: 1, type: "OPENING_WALLPAPER", label: "06:00 오픈 배경 · QR · 마감 타이머", summary: "실시간 참여 성도 수 + QR 스캔 안내" },
+  { index: 2, type: "LANTERN_WALL", label: "실시간 한마디 등불월 (본당 기본 송출)", summary: "성도 한마디 3열 파노라마 + 신규 도착 등불" },
+  { index: 3, type: "TALENT_INTRO_VIDEO", label: "🎬 장기자랑 시상 13초 오프닝 영상", summary: "하나 된 마음, 함께 날다 + 거제 플라잉상 티저" },
+  { index: 4, type: "TALENT_CATEGORY_WINNER", label: "공연 부문상 1: ✨ 말씀이 살아있상", summary: "신앙성 메시지 부문 수상 발표" },
+  { index: 5, type: "TALENT_CATEGORY_WINNER", label: "공연 부문상 2: 🎯 칼군무 칼하모니상", summary: "무대 완성도 부문 수상 발표" },
+  { index: 6, type: "TALENT_CATEGORY_WINNER", label: "공연 부문상 3: 🥹 눈물샘 주의보상", summary: "감동 · 울림 부문 수상 발표" },
+  { index: 7, type: "TALENT_CATEGORY_WINNER", label: "공연 부문상 4: 🤣 배꼽 실종 주의상", summary: "재미 · 호응 부문 수상 발표" },
+  { index: 8, type: "TALENT_CATEGORY_WINNER", label: "공연 부문상 5: 🤝 찰떡궁합 원팀상", summary: "합심 · 하나 됨 부문 수상 발표" },
+  { index: 9, type: "TALENT_GRAND_WINNER", label: "🏆 공연 대상: 거제 플라잉상 대공개!", summary: "심사위원 종합 1위 대상 · 3D 스페셜 트로피" },
+  { index: 10, type: "AWARD_INTRO_VIDEO", label: "🎬 신천지 표어 시상 10초 오프닝 영상", summary: "송구영신예배 후 신 44년 표어 시상 오프닝" },
+  { index: 11, type: "AWARD_STANDBY", label: "신 44년 신천지 공식 표어 대공개", summary: "공식 표어 선언 및 발표 대기 화면" },
+  { index: 12, type: "AWARD_WINNER", label: "🔮 1위 하늘과 통했상 추첨·발표", summary: "공식 표어 최우수 적중 1위 수상 발표" },
+  { index: 13, type: "AWARD_WINNER", label: "🥈 본상 2위 추첨·발표", summary: "공식 표어 적중 2위 수상 발표" },
+  { index: 14, type: "AWARD_WINNER", label: "🥉 본상 3위 추첨·발표", summary: "공식 표어 적중 3위 수상 발표" },
+  { index: 15, type: "RACE_STANDBY", label: "💓 우리 마음 통했상 타이틀", summary: "성도 실시간 공감(❤️) 100% 순위 시상 오프닝" },
+  { index: 16, type: "RACE_LIVE", label: "💓 우리 마음 통했상 득표 레이스", summary: "0% → 100% 성도 공감 실시간 랭킹 레이스" },
+  { index: 17, type: "RACE_SPOTLIGHT", label: "💓 우리 마음 통했상 TOP 1", summary: "성도 공감 1위 표어 스포트라이트" },
+  { index: 18, type: "RACE_SPOTLIGHT", label: "💓 우리 마음 통했상 TOP 2", summary: "성도 공감 2위 표어 스포트라이트" },
+  { index: 19, type: "RACE_SPOTLIGHT", label: "💓 우리 마음 통했상 TOP 3", summary: "성도 공감 3위 표어 스포트라이트" },
+  { index: 20, type: "GRAND_ENDING", label: "✨ 신 44년 신천지 공식 표어 엔딩", summary: "공식 표어 피날레 + 함께 달려간다 BGM" },
+];
+
+function buildSlideStatus(remoteState) {
+  const total = DEFAULT_SLIDE_DECK.length;
+  const safeIdx = Math.min(Math.max(0, Number(remoteState?.cueIndex) || 0), total - 1);
+  const cur = DEFAULT_SLIDE_DECK[safeIdx];
+  const nxt = safeIdx + 1 < total ? DEFAULT_SLIDE_DECK[safeIdx + 1] : null;
+  return {
+    slideDeck: DEFAULT_SLIDE_DECK,
+    currentSlide: {
+      index: safeIdx,
+      number: safeIdx + 1,
+      total,
+      type: cur.type,
+      label: cur.label,
+      summary: cur.summary,
+      isBackdropCovering: Boolean(remoteState?.backdropOverlayOn),
+    },
+    nextSlide: nxt
+      ? { index: nxt.index, number: nxt.index + 1, type: nxt.type, label: nxt.label, summary: nxt.summary }
+      : null,
+  };
+}
+
 async function loadCueSheet(env) {
   try {
     const row = await env.DB.prepare("SELECT value FROM kv_state WHERE key = 'cue_sheet_override'").first();
@@ -487,6 +533,7 @@ export default {
           audioCatalog,
           cueSheet,
           quickJumps: DEFAULT_QUICK_JUMPS,
+          ...buildSlideStatus(remoteState),
           openDisputes,
           serverTime: Date.now(),
         });
@@ -582,7 +629,7 @@ export default {
         }
 
         const saved = await saveRemoteState(env, next);
-        return jsonRes({ ok: true, remoteState: saved });
+        return jsonRes({ ok: true, remoteState: saved, ...buildSlideStatus(saved) });
       }
 
       // =====================================================================
