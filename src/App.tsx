@@ -78,6 +78,9 @@ const STORAGE_KEYS = {
 
 const SYNC_CHANNEL_NAME = 'zion_night_2026_v2_bus';
 
+const DEFAULT_CLOUD_SYNC_URL = 'https://zion-night-sync.amaninza.workers.dev';
+const MY_LIKED_STORAGE_KEY = 'zion_night_2026_my_liked_v1';
+
 const DEFAULT_CONFIG: AppConfig = {
   mode: 'SAMPLE',
   phaseMode: 'OPEN',
@@ -89,7 +92,7 @@ const DEFAULT_CONFIG: AppConfig = {
   pastorPasscode: '1231',
   mcName: '사회자',
   mcPasscode: '2026',
-  firebaseDbUrl: '',
+  firebaseDbUrl: DEFAULT_CLOUD_SYNC_URL,
 };
 
 const DEFAULT_REMOTE_STATE: BroadcastRemoteState = {
@@ -147,18 +150,47 @@ export function App() {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.CONFIG);
       const base = saved ? { ...DEFAULT_CONFIG, ...JSON.parse(saved) } : DEFAULT_CONFIG;
-      if (urlFlags.dbFromUrl) {
-        return { ...base, firebaseDbUrl: urlFlags.dbFromUrl };
-      }
-      return base;
+      const syncedUrl = urlFlags.dbFromUrl || base.firebaseDbUrl || DEFAULT_CLOUD_SYNC_URL;
+      const safePhase: AppConfig['phaseMode'] =
+        urlFlags.isCleanJoinUrl || urlFlags.isDirectBriefingUrl
+          ? 'OPEN'
+          : base.phaseMode;
+      return { ...base, firebaseDbUrl: syncedUrl, phaseMode: safePhase };
     } catch {
-      return urlFlags.dbFromUrl
-        ? { ...DEFAULT_CONFIG, firebaseDbUrl: urlFlags.dbFromUrl }
-        : DEFAULT_CONFIG;
+      return {
+        ...DEFAULT_CONFIG,
+        firebaseDbUrl: urlFlags.dbFromUrl || DEFAULT_CLOUD_SYNC_URL,
+        phaseMode: 'OPEN',
+      };
     }
   });
 
+  const [myLikedIds, setMyLikedIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem(MY_LIKED_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const myLikedIdsRef = useRef<Set<string>>(new Set(myLikedIds));
+  useEffect(() => {
+    myLikedIdsRef.current = new Set(myLikedIds);
+    try {
+      localStorage.setItem(MY_LIKED_STORAGE_KEY, JSON.stringify(myLikedIds));
+    } catch {
+      // ignore
+    }
+  }, [myLikedIds]);
+
   const [participants, setParticipants] = useState<ParticipantRecord[]>(() => {
+    // On real congregation ?join=1 or live ?briefing=1, NEVER prefill 40 fake sample people!
+    // Real live participants arrive immediately from Cloudflare D1 (0명 -> 1명 -> 2명...).
+    if (urlFlags.isCleanJoinUrl || urlFlags.isDirectBriefingUrl) {
+      return [];
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.PARTICIPANTS);
       if (saved) {
@@ -290,10 +322,15 @@ export function App() {
     if (!activeCloudDbUrl) return;
     return subscribeToCloudRoom(activeCloudDbUrl, (snap) => {
       if (snap.participantsMap !== undefined) {
+        const likedSet = myLikedIdsRef.current;
         const list = snap.participantsMap
-          ? Object.values(snap.participantsMap).sort(
-              (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-            )
+          ? Object.values(snap.participantsMap)
+              .map((rec) =>
+                rec.motto
+                  ? { ...rec, motto: { ...rec.motto, likedByMe: likedSet.has(rec.id) } }
+                  : rec
+              )
+              .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
           : [];
         setParticipants(list);
       }
@@ -686,11 +723,12 @@ export function App() {
     setMyActiveAccountKey(null);
     setSecurityState(createInitialLoginSecurityState());
     setConfig((c) => ({ ...c, phaseMode: 'OPEN', officialMottoYearLabel: '신 44년' }));
+    setMyLikedIds([]);
     if (activeCloudDbUrl) {
-      clearAllParticipantsInCloud(activeCloudDbUrl);
+      clearAllParticipantsInCloud(activeCloudDbUrl, config.adminPasscode);
     }
     showToast('참여 데이터가 0건 백지 상태로 깨끗하게 비워졌습니다! 지금 시연을 시작하세요.');
-  }, [activeCloudDbUrl, showToast]);
+  }, [activeCloudDbUrl, config.adminPasscode, showToast]);
 
   // Scenario Switching Handler
   const handleSelectScenario = (scenario: SampleScenarioId) => {
@@ -978,22 +1016,30 @@ export function App() {
   };
 
   const handleToggleLikeMotto = (targetId: string) => {
+    const already = myLikedIdsRef.current.has(targetId);
+    setMyLikedIds((prev) =>
+      already ? prev.filter((id) => id !== targetId) : [...prev, targetId]
+    );
     setParticipants((prev) =>
       prev.map((p) => {
         if (p.id !== targetId || !p.motto) return p;
-        const already = Boolean(p.motto.likedByMe);
-        const updated: ParticipantRecord = {
+        const nextLikes = Math.max(0, (p.motto.likes || 0) + (already ? -1 : 1));
+        const updatedForUi: ParticipantRecord = {
           ...p,
           motto: {
             ...p.motto,
             likedByMe: !already,
-            likes: Math.max(0, (p.motto.likes || 0) + (already ? -1 : 1)),
+            likes: nextLikes,
           },
         };
         if (activeCloudDbUrl) {
-          pushParticipantToCloud(activeCloudDbUrl, updated);
+          // Persist shared count without leaking local likedByMe flag to other phones
+          pushParticipantToCloud(activeCloudDbUrl, {
+            ...p,
+            motto: { ...p.motto, likedByMe: false, likes: nextLikes },
+          });
         }
-        return updated;
+        return updatedForUi;
       })
     );
   };
@@ -1087,7 +1133,7 @@ export function App() {
     const u = new URL(window.location.href);
     u.search = '';
     u.searchParams.set('join', '1');
-    if (activeCloudDbUrl) {
+    if (activeCloudDbUrl && activeCloudDbUrl !== DEFAULT_CLOUD_SYNC_URL) {
       u.searchParams.set('db', activeCloudDbUrl);
     }
     return u.toString();

@@ -34,11 +34,17 @@ export async function pushParticipantToCloud(
   }
 }
 
-export async function clearAllParticipantsInCloud(dbUrl: string): Promise<void> {
+export async function clearAllParticipantsInCloud(
+  dbUrl: string,
+  adminPasscode = '4344'
+): Promise<void> {
   const base = normalizeFirebaseDbUrl(dbUrl);
   if (!base) return;
   try {
-    await fetch(`${base}/zion2026/participants.json`, { method: 'DELETE' });
+    await fetch(`${base}/zion2026/participants.json`, {
+      method: 'DELETE',
+      headers: { 'X-Admin-Passcode': adminPasscode },
+    });
   } catch {
     // ignore
   }
@@ -118,7 +124,8 @@ export function subscribeToCloudRoom(
   pullFullSnapshot();
 
   let es: EventSource | null = null;
-  if (typeof EventSource !== 'undefined') {
+  const isWorkersRestBackend = base.includes('.workers.dev');
+  if (!isWorkersRestBackend && typeof EventSource !== 'undefined') {
     try {
       es = new EventSource(`${base}/zion2026.json`);
       es.addEventListener('put', () => {
@@ -132,7 +139,7 @@ export function subscribeToCloudRoom(
     }
   }
 
-  const pollId = window.setInterval(pullFullSnapshot, 2500);
+  const pollId = window.setInterval(pullFullSnapshot, 2000);
 
   return () => {
     stopped = true;
