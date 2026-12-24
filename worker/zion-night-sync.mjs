@@ -9,7 +9,7 @@ let inFlightSnapshot = null;
 const BASE_CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, PUT, POST, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Accept, X-Admin-Passcode, If-None-Match",
+  "Access-Control-Allow-Headers": "Content-Type, Accept, X-Admin-Passcode, X-Client-Source, If-None-Match",
   "Access-Control-Expose-Headers": "ETag",
   "Access-Control-Max-Age": "86400",
 };
@@ -656,8 +656,96 @@ function isAuthorizedAdminOrQuery(request, env, url) {
   return timingSafeStrEqual(qPass, expected);
 }
 
+function formatKstTime(ms) {
+  const d = new Date(Number(ms || Date.now()) + 9 * 60 * 60 * 1000);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} KST`;
+}
+
+function normalizePickleLogEntry(raw, indexOffset = 0) {
+  if (!raw || typeof raw !== "object") return null;
+  const userText = String(
+    raw.userText ?? raw.user_text ?? raw.prompt ?? raw.instruction ?? raw.user ?? raw.question ?? raw.text ?? raw.message ?? raw.content ?? ""
+  ).trim().slice(0, 4000);
+  const replyText = String(
+    raw.replyText ?? raw.reply_text ?? raw.reply ?? raw.assistant ?? raw.response ?? raw.answer ?? raw.summary ?? ""
+  ).trim().slice(0, 4000);
+  const title = String(raw.title ?? raw.topic ?? "").trim().slice(0, 120);
+  if (!userText && !replyText && !title) return null;
+  const now = Number(raw.createdAt || raw.created_at) || (Date.now() + indexOffset);
+  const sender = String(raw.sender || raw.source || "pickle").trim().slice(0, 32);
+  const kind = String(raw.kind || raw.type || (userText && replyText ? "chat" : "instruction")).trim().slice(0, 32);
+  const tagsRaw = Array.isArray(raw.tags) ? raw.tags.join(",") : String(raw.tags || "");
+  const tags = tagsRaw.trim().slice(0, 120);
+  const id = String(raw.id || `plog-${now}-${Math.random().toString(36).slice(2, 7)}`).slice(0, 80);
+  return { id, created_at: now, sender, kind, title, user_text: userText, reply_text: replyText, tags };
+}
+
+async function insertPickleLogs(env, entries) {
+  const stmts = entries.map((e) =>
+    env.DB.prepare(
+      "INSERT INTO pickle_logs (id, created_at, sender, kind, title, user_text, reply_text, tags) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET sender=excluded.sender, kind=excluded.kind, title=excluded.title, user_text=excluded.user_text, reply_text=excluded.reply_text, tags=excluded.tags"
+    ).bind(e.id, e.created_at, e.sender, e.kind, e.title, e.user_text, e.reply_text, e.tags)
+  );
+  if (stmts.length > 0) {
+    await env.DB.batch(stmts);
+  }
+}
+
+async function loadPickleLogs(env, { limit = 50, kind = "", q = "" } = {}) {
+  const safeLimit = Math.min(Math.max(1, Number(limit) || 50), 200);
+  const res = await env.DB.prepare(
+    "SELECT id, created_at, sender, kind, title, user_text, reply_text, tags FROM pickle_logs ORDER BY created_at DESC LIMIT ?"
+  )
+    .bind(safeLimit)
+    .all();
+  let logs = (res.results || []).map((r) => ({
+    id: r.id,
+    createdAt: r.created_at,
+    createdAtKst: formatKstTime(r.created_at),
+    sender: r.sender,
+    kind: r.kind,
+    title: r.title || "",
+    userText: r.user_text || "",
+    replyText: r.reply_text || "",
+    tags: r.tags || "",
+  }));
+  if (kind) {
+    const kLower = kind.toLowerCase();
+    logs = logs.filter((l) => l.kind.toLowerCase() === kLower);
+  }
+  if (q) {
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    logs = logs.filter((l) => {
+      const hay = `${l.title} ${l.userText} ${l.replyText} ${l.tags} ${l.sender} ${l.kind}`.toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    });
+  }
+  return logs;
+}
+
+function renderPickleLogsMarkdown(logs) {
+  const lines = [];
+  lines.push("# 피클(Pickle) ↔ 안티그래비티 공유 지시 · 대화 로그");
+  lines.push(`- 조회 시각: ${formatKstTime(Date.now())} | 총 ${logs.length}건 (최신순)`);
+  lines.push("");
+  if (logs.length === 0) {
+    lines.push("_(아직 기록된 피클 지시/대화 로그가 없습니다.)_");
+    return lines.join("\n");
+  }
+  for (const l of logs) {
+    const head = `## [${l.createdAtKst}] (${l.sender} · ${l.kind})${l.title ? ` ${l.title}` : ""}`;
+    lines.push(head);
+    if (l.tags) lines.push(`- 태그: ${l.tags} | ID: \`${l.id}\``);
+    if (l.userText) lines.push(`- **사용자 지시/질문**: ${l.userText}`);
+    if (l.replyText) lines.push(`- **피클/시스템 응답**: ${l.replyText}`);
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
 async function buildLiveOpsKnowledge(env, url, isAdmin) {
-  const [remoteState, audioCatalog, cueSheet, customNotes, partRes, judgeRes, dispRes] = await Promise.all([
+  const [remoteState, audioCatalog, cueSheet, customNotes, partRes, judgeRes, dispRes, recentPickleLogs] = await Promise.all([
     loadRemoteState(env),
     loadAudioCatalog(env, url.origin),
     loadCueSheet(env),
@@ -665,6 +753,7 @@ async function buildLiveOpsKnowledge(env, url, isAdmin) {
     env.DB.prepare("SELECT data FROM participants ORDER BY updated_at DESC").all(),
     env.DB.prepare("SELECT id, data FROM judge_scores").all(),
     env.DB.prepare("SELECT data FROM disputes ORDER BY updated_at DESC LIMIT 50").all(),
+    isAdmin ? loadPickleLogs(env, { limit: 10 }) : Promise.resolve([]),
   ]);
 
   const participants = [];
@@ -746,6 +835,7 @@ async function buildLiveOpsKnowledge(env, url, isAdmin) {
     cueSheet,
     quickJumps: DEFAULT_QUICK_JUMPS,
     customNotes,
+    ...(isAdmin ? { recentPickleLogs } : {}),
     liveStatus,
   };
 }
@@ -814,6 +904,13 @@ function renderOpsKnowledgeMarkdown(data) {
     lines.push("## 7. 실시간 추가 현장 메모");
     for (const n of data.customNotes) {
       lines.push(`- [${n.category || "메모"}] ${n.text} (${n.updatedAt || ""})`);
+    }
+  }
+  if (Array.isArray(data.recentPickleLogs) && data.recentPickleLogs.length > 0) {
+    lines.push("");
+    lines.push("## 7-B. 최근 피클 지시 · 대화 로그 (최신 10건)");
+    for (const l of data.recentPickleLogs) {
+      lines.push(`- [${l.createdAtKst}] (${l.sender}/${l.kind}) ${l.title ? `[${l.title}] ` : ""}지시: ${l.userText}${l.replyText ? ` → 응답: ${l.replyText}` : ""}`);
     }
   }
   lines.push("");
@@ -1012,6 +1109,100 @@ export default {
         return jsonRes({ ok: true, notes: next });
       }
 
+      // =====================================================================
+      // 1-A4) PICKLE <-> ANTIGRAVITY SHARED CONVERSATION & INSTRUCTION LOG
+      //       - GET  /zion2026/pickle-log.json   (admin JSON log list)
+      //       - GET  /zion2026/pickle-log.md     (admin Markdown transcript)
+      //       - POST /zion2026/pickle-log.json   (single or batch append)
+      //       - GET  /zion2026/pickle-log/add    (GET fallback for fetch-only AIs)
+      //       - DELETE /zion2026/pickle-log.json (?id=... or ?all=1)
+      // =====================================================================
+      if (path === "/zion2026/pickle-log.json" && request.method === "GET") {
+        if (!isAuthorizedAdminOrQuery(request, env, url)) return jsonRes({ error: "Unauthorized" }, 403);
+        const logs = await loadPickleLogs(env, {
+          limit: url.searchParams.get("limit") || 50,
+          kind: url.searchParams.get("kind") || "",
+          q: url.searchParams.get("q") || "",
+        });
+        return jsonRes({ ok: true, count: logs.length, logs });
+      }
+
+      if (path === "/zion2026/pickle-log.md" && request.method === "GET") {
+        if (!isAuthorizedAdminOrQuery(request, env, url)) return jsonRes({ error: "Unauthorized" }, 403);
+        const logs = await loadPickleLogs(env, {
+          limit: url.searchParams.get("limit") || 50,
+          kind: url.searchParams.get("kind") || "",
+          q: url.searchParams.get("q") || "",
+        });
+        return new Response(renderPickleLogsMarkdown(logs), {
+          status: 200,
+          headers: {
+            ...BASE_CORS,
+            "Content-Type": "text/markdown; charset=utf-8",
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
+      if (path === "/zion2026/pickle-log.json" && request.method === "POST") {
+        if (!isAuthorizedAdminOrQuery(request, env, url)) return jsonRes({ error: "Unauthorized" }, 403);
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body !== "object") return jsonRes({ error: "JSON body required" }, 400);
+        const rawList = Array.isArray(body) ? body : Array.isArray(body.entries) ? body.entries : [body];
+        const normalized = [];
+        rawList.slice(0, 50).forEach((item, idx) => {
+          const n = normalizePickleLogEntry(item, idx);
+          if (n) normalized.push(n);
+        });
+        if (normalized.length === 0) {
+          return jsonRes({ error: "At least one of userText / replyText / title is required" }, 400);
+        }
+        await insertPickleLogs(env, normalized);
+        return jsonRes({
+          ok: true,
+          savedCount: normalized.length,
+          saved: normalized.map((n) => ({
+            id: n.id,
+            createdAt: n.created_at,
+            createdAtKst: formatKstTime(n.created_at),
+            sender: n.sender,
+            kind: n.kind,
+            title: n.title,
+            userText: n.user_text,
+            replyText: n.reply_text,
+            tags: n.tags,
+          })),
+        });
+      }
+
+      if (path === "/zion2026/pickle-log/add" && request.method === "GET") {
+        if (!isAuthorizedAdminOrQuery(request, env, url)) return jsonRes({ error: "Unauthorized" }, 403);
+        const n = normalizePickleLogEntry({
+          sender: url.searchParams.get("sender") || "pickle",
+          kind: url.searchParams.get("kind") || "chat",
+          title: url.searchParams.get("title") || "",
+          userText: url.searchParams.get("u") || url.searchParams.get("user") || url.searchParams.get("text") || "",
+          replyText: url.searchParams.get("p") || url.searchParams.get("reply") || "",
+          tags: url.searchParams.get("tags") || "",
+        });
+        if (!n) return jsonRes({ error: "u (user text) or p (reply text) query param required" }, 400);
+        await insertPickleLogs(env, [n]);
+        return jsonRes({ ok: true, id: n.id, createdAtKst: formatKstTime(n.created_at) });
+      }
+
+      if (path === "/zion2026/pickle-log.json" && request.method === "DELETE") {
+        if (!isAuthorizedAdminOrQuery(request, env, url)) return jsonRes({ error: "Unauthorized" }, 403);
+        const allFlag = url.searchParams.get("all");
+        const id = (url.searchParams.get("id") || "").trim();
+        if (allFlag === "1" || allFlag === "true") {
+          await env.DB.prepare("DELETE FROM pickle_logs").run();
+          return jsonRes({ ok: true, clearedAll: true });
+        }
+        if (!id) return jsonRes({ error: "id or all=1 required" }, 400);
+        await env.DB.prepare("DELETE FROM pickle_logs WHERE id = ?").bind(id).run();
+        return jsonRes({ ok: true, deletedId: id });
+      }
+
       if (path === "/zion2026/remote.json" && request.method === "PUT") {
         if (!isAuthorizedAdmin(request, env)) return jsonRes({ error: "Unauthorized" }, 403);
         const patch = await request.json().catch(() => null);
@@ -1084,7 +1275,22 @@ export default {
         }
 
         const saved = await saveRemoteState(env, next);
-        return jsonRes({ ok: true, remoteState: saved, ...buildSlideStatus(saved) });
+        const slideStatus = buildSlideStatus(saved);
+        const clientSource = String(body.source || request.headers.get("X-Client-Source") || "").toLowerCase();
+        if (clientSource.includes("pickle") && cmd !== "SET_VOLUME" && cmd !== "AUDIO_ENDED") {
+          const actionEntry = normalizePickleLogEntry({
+            sender: "miniapp",
+            kind: "action",
+            title: `미니앱 원격명령: ${cmd}`,
+            userText: JSON.stringify(body),
+            replyText: `현재 슬라이드: ${slideStatus.currentSlide.number}/${slideStatus.currentSlide.total} ${slideStatus.currentSlide.label}`,
+            tags: "미니앱,리모컨",
+          });
+          if (actionEntry && ctx && typeof ctx.waitUntil === "function") {
+            ctx.waitUntil(insertPickleLogs(env, [actionEntry]).catch(() => {}));
+          }
+        }
+        return jsonRes({ ok: true, remoteState: saved, ...slideStatus });
       }
 
       // =====================================================================
