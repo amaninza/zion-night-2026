@@ -463,13 +463,401 @@ function buildSlideStatus(remoteState) {
 
 async function loadCueSheet(env) {
   try {
-    const row = await env.DB.prepare("SELECT value FROM kv_state WHERE key = 'cue_sheet_override'").first();
-    if (row?.value) {
-      const parsed = JSON.parse(row.value);
+    const row = await env.DB.prepare("SELECT data FROM kv_state WHERE k = 'cue_sheet_override'").first();
+    if (row?.data) {
+      const parsed = JSON.parse(row.data);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
     }
   } catch {}
   return DEFAULT_CUE_SHEET;
+}
+
+const OPS_MASTER_KNOWLEDGE = {
+  eventInfo: {
+    name: "신 43년(2026) 거제교회 시온의 밤",
+    theme: "하나 된 마음, 함께 날다",
+    date: "2026년 12월 31일 (목)",
+    schedule: {
+      rehearsal: "20:00 이전까지 총리허설 완료",
+      seating: "20:00~20:30 장내 정리 및 착석 대기 (로비 포토존 · 등불월 송출)",
+      mainEvent: "21:00 ~ 22:27 본행사 (약 87분)",
+      afterEvent: "종료 직후 출구 1인 1장 포토카드 수령 · 떡국 식사 · 로비 포토존",
+      postWatchNight: "송구영신예배 종료 후 신 44년 표어 · 공감 시상 별도 진행",
+      webParticipationWindow: "12월 31일 오전 06:00 오픈 ~ 밤 23:00 마감 (온종일 관람·공감 가능)",
+    },
+    venue: "거제교회 9층 대성전 공연 / 8층 대기 후 왼쪽 앞 문 복도에서 자기 차례 대기·입장",
+    audioGear: "무선마이크 총 6대 운영 (핀마이크 미사용)",
+    mcs: "남자 성찬 형제님(추수꾼 농부 · 라이트봉 1개) + 여자 민아 자매님(추수꾼 천사 · 라이트봉 1개)",
+    urls: {
+      memberJoin: "https://zion-night-sync.amaninza.workers.dev/?join=1",
+      projectorMonitor1: "https://zion-night-sync.amaninza.workers.dev/?window=projector",
+      controlDeskMonitor2: "https://zion-night-sync.amaninza.workers.dev/?window=control",
+      mobileRemote: "https://zion-night-sync.amaninza.workers.dev/?window=remote",
+      liveBriefing: "https://zion-night-sync.amaninza.workers.dev/?briefing=1",
+      scenarioLauncher: "https://zion-night-sync.amaninza.workers.dev/",
+      githubMirror: "https://amaninza.github.io/zion-night-2026/",
+    },
+  },
+  performances: [
+    {
+      order: 1,
+      department: "유년회",
+      manager: "유년부장",
+      title: "(가제) 나로부터 시작되리",
+      genre: "수화 · 율동",
+      members: "약 10명",
+      duration: "약 6분 30초",
+      lightColor: "🟡 노랑 빛",
+      songs: "① 수화: 내가 매일 해야 하는 말 / ② 율동: 나로부터 시작되리",
+      equipment: "무선마이크, 음원",
+      notes: "첫 번째 순수한 빛으로 문 열기 · 1열 성도님께 라이트봉 잠시 보관",
+    },
+    {
+      order: 2,
+      department: "부녀회",
+      manager: "신유림 (출연: 이혜영 외 20명)",
+      title: "God's Showman (This is Me)",
+      genre: "쇼 콰이어 (라이브·랩·댄스)",
+      members: "20명",
+      duration: "약 7~8분",
+      lightColor: "🩷 핑크 빛",
+      songs: "The Greatest Show 댄스 도입 → 전체 라이브 This is Me",
+      equipment: "무선마이크 5대, 자체제작 영상(영상 시 암전), 음원, 조명",
+      notes: "청년회와 식순 교체하여 2번 확정",
+    },
+    {
+      order: 3,
+      department: "신학부",
+      manager: "장한나 · 문화원",
+      title: "하나된 우리, 승리의 신천지",
+      genre: "춤 · 차력 퍼포먼스",
+      members: "센터 사명자 15~18명",
+      duration: "약 5분",
+      lightColor: "🟣 보라 빛",
+      songs: "승리 테마 퍼포먼스 음원",
+      equipment: "마이크 없음, 조명, 가사 자막, 음원",
+      notes: "퇴장 후 MC 1분 30초 멘트 동안 다음 팀(학생회) 전자칠판·무선마이크 4대 세팅",
+    },
+    {
+      order: 4,
+      department: "학생회",
+      manager: "문화원",
+      title: "나 사실 신천지야 (S-POP)",
+      genre: "연극 · 인터뷰 영상 · 찬양",
+      members: "학생 20명 + 청년 1명 (21명)",
+      duration: "약 8분",
+      lightColor: "🟢 초록 빛",
+      songs: "상황극 4막 → 실제 인터뷰 영상 → S-POP 나 사실 신천지야",
+      equipment: "무선마이크 4대, 전자칠판, 인터뷰 영상(암전), 자막, 조명",
+      notes: "신앙 갈등·핍박을 기도와 지혜로 이기는 감동 무대",
+    },
+    {
+      order: 5,
+      department: "청년회",
+      manager: "오보라",
+      title: "전도냐! 신앙관리냐!",
+      genre: "콩트 · 춤",
+      members: "약 12명",
+      duration: "약 5분",
+      lightColor: "🔵 파랑 빛",
+      songs: "유쾌한 콩트 + 합심 댄스",
+      equipment: "무선마이크(핀마이크 대신 무선마이크 사용), 음원, 조명",
+      notes: "부녀회와 식순 교체하여 5번 확정 · 학생회 감동 직후 유쾌한 웃음 전환",
+    },
+    {
+      order: 6,
+      department: "중진",
+      manager: "서은지 (출연: 담임강사님 외 10명)",
+      title: "함께 달려간다 (합심 거제)",
+      genre: "치어리딩 응원",
+      members: "담임강사님 외 10명",
+      duration: "약 5분 (앵콜 없이 1회 공연)",
+      lightColor: "🔴 빨강 빛",
+      songs: "S-POP 함께 달려가자 치어리딩",
+      equipment: "마이크 없음, 가사 자막, 조명, 치어리딩 소품",
+      notes: "경연 평가 대상 동일 적용(특별상 별도 없음) · 퇴장 시 복도 6구 빛 상자 6번 수거 완료",
+    },
+  ],
+  lightingAndStageFlow: {
+    lightStickSet: "8구 RGB 미러볼 LED 라이트봉 세트 (총 15,900원 배송비 포함): 사회자 2개(성찬·민아 각 1개) + 6개 부서 각 1개",
+    teamEntranceExitFormula: "성전 암전 → 팀이 해당 색 라이트봉 ON 입장·배치 → OFF 후 맨 앞줄(1열) 성도님께 맡김 → 공연 조명 ON 시작 → 공연 끝 인사 후 1열에서 봉 돌려받아 ON 퇴장 → 복도 정사각 6구 상자에 ON 상태로 수거",
+    mcTransitionFormula: "팀 퇴장 직후 사회자 핀조명 ON → 2인 티키타카 1분 30초 (직전 공연 후기·박수 45초 + 다음 공연 기대 멘트 45초) → 핀조명 OFF(암전) → 다음 팀 라이트 ON 입장",
+    sixLightBoxFinale: "6개 봉 전부 ON 상태로 정사각 상자 윗뚜껑을 완전히 닫아(빛 0% 차단) 성찬 형제님이 들고 중앙 입장 → '하나, 둘, 셋!' 뚜껑 오픈해 정면 비추며 6색 빛 의미 선포 → 비전영상 멘트 끝과 동시에 뚜껑 '탁!' 닫아 빛 100% 차단 + 완전 암전 & 28컷 비전영상 즉시 재생!",
+    soundSystem: "모든 식순 음악은 1회 재생 후 자동 정지(반복 금지), 수동 중단 시 1.6초 부드러운 페이드아웃, 말할 때 배경음 낮추는 언더베드 버튼(1.1초 28% 부드러운 페이드 다운/업) 탑재",
+  },
+  awardsDesignAndBudget: {
+    talentAwards: {
+      timing: "시온의 밤 본행사 중 담임강사님 편지 낭독 직후 (강사님 무대 앞 그대로 서 계신 상태, 의전 1~2명 트레이 전달)",
+      grandPrize: "🏆 거제 플라잉상 (종합 1위 대상 · 3D 프린트 특별 날개 트로피)",
+      categoryAwards: ["✨ 말씀이 살아있상", "🎯 칼군무 칼하모니상", "🥹 눈물샘 주의보상", "🤣 배꼽 실종 주의상", "🤝 찰떡궁합 원팀상", "🔥 열정 풀충전상 (참가팀 수에 맞춰 대상 1 + 부문상 자동 배정)"],
+      judgingRule: "담임강사님은 심사위원 아님 · 심사위원 전원 최종 확정 또는 방송실 편지 낭독 중 강제 마감 시 강사님·사회자 화면에 순위표 자동 활성화 (전원 수상 스포일러 절대 금지!)",
+      subtitleAssets: "1920x1080 29.97fps 투명 알파 .mov 자막 (폭죽 포함 버전 + 자막 전용 버전 보유)",
+    },
+    mottoAwards: {
+      timing: "시온의 밤 본행사가 아닌 송구영신예배 종료 후 별도 진행 (16번 식순)",
+      prophetAward: "🔮 하늘과 통했상 (공식 표어 정밀 채점 1~3위)",
+      empathyAward: "💓 우리 마음 통했상 (성도 실시간 하트 공감 1~3위 · 본상 수상자 중복 자동 제외 -> 총 6명 시상 · 현장 불참 시 청랑·청순 차순위 당김)",
+    },
+    photozoneConfirmed: {
+      selectedDraft: "신규 시안 B (2번째 시안) — 청랑이·청순이 '여섯 빛 날개 아치' (중앙 황금 날개 + 좌우 6색 여러 겹 날개 아치)",
+      dimensions: "가로 4000mm × 높이 2250mm (16:9 비율 · 170cm 성인 1~8명 촬영 시 상단 타이틀·좌우 캐릭터 모두 안전 노출)",
+      files: "포토존_확정본_여섯빛날개아치_일러스트패키지/ (실사 1:1 .ai, 인쇄소 1/10 축소 400x225mm .ai, 라이브텍스트 .svg, 4K PNG)",
+    },
+    mainVisualAndFonts: {
+      keyVisual: "거제 오션 브릿지 & 일출 비상 (거가대교 유선형 골드 브릿지 + 황금 새 무리)",
+      koreanTitleFont: "경기천년바탕 Bold (GyeonggiBatang Bold · 외곽 스트로크로 엑스트라볼드급 보강)",
+      englishSubFont: "Century Gothic Bold (2026 ZION NIGHT · GEOJE)",
+      webAppFonts: "Pretendard (본문/UI) + 배민 주아체 BM JUA (감성 타이틀/카드)",
+    },
+    souvenirPhotocard: {
+      design: "양면 특별 기념 포토카드 (앞면: 총회장님 말씀 제작완료 / 뒷면: 담임강사님 말씀)",
+      distribution: "강사님 총평 직후 문화부 총무가 전 성도 착석 상태에서 사용법 설명 → 행사 종료 후 나가실 때 출구 문 앞에서 1인 1장 배부",
+    },
+    budgetSummary: [
+      { item: "공연 조명 공사 (헌금 + 조명 시뮬레이션 프로그램)", cost: "약 2,600,000원" },
+      { item: "거제 플라잉상 3D 프린트 트로피 (스프레이·명판 포함)", cost: "54,830원" },
+      { item: "8구 RGB 미러볼 라이트봉 세트 (배송비 포함)", cost: "15,900원" },
+    ],
+  },
+  mcScriptHighlights: [
+    { step: "02 오프닝·레크", summary: "추수꾼 농부 성찬 & 추수꾼 천사 민아 의상 티키타카 → 43년 감사·44년 소망 취지 → '이 사람은 누구일까요?' 퀴즈(먼저 외치면 무효·손 번쩍·상품 증정)" },
+    { step: "03 ★ 스님 축사", summary: "내빈 스님 등단·축사 말씀·퇴장 박수 → 감동 BGM과 함께 주제 '하나 된 마음, 함께 날다!' 및 라이트봉 1열 보관 안내 → ① 유년회 입장 큐" },
+    { step: "04~09 공연 사이 1분30초", summary: "유년회(귀여움)→부녀회(쇼맨 소름)→신학부(마이크없는 차력)→학생회(전자칠판·눈물 감동)→청년회(배꼽실종 웃음)→중진(담임강사님 합심 응원)" },
+    { step: "10 6구 빛 상자→비전영상", summary: "뚜껑 닫힌 상자 입장 → '하나, 둘, 셋!' 오픈 & 클로즈업 → '한마음으로 불을 밝히니 아름답다, 신 44년 비전이 기대된다' → 뚜껑 닫힘과 동시 암전·비전영상" },
+    { step: "11~15 편지·시상·총평·클로징", summary: "강사님 편지(심사마감) → 강사님 그대로 대기하며 부문상→대상 거제 플라잉상 수여 → 강사님 총평 → 문화부 총무 포토카드 소개 → 클로징(출구 포토카드·떡국·포토존·23시 표어마감 안내)" },
+    { step: "16 송구영신예배 후", summary: "공식 표어 발표 이후 🔮 하늘과 통했상(1~3위) + 💓 우리 마음 통했상(공감 1~3위, 중복 제외) 시상" },
+  ],
+};
+
+async function loadOpsNotes(env) {
+  try {
+    const row = await env.DB.prepare("SELECT data FROM kv_state WHERE k = 'ops_notes'").first();
+    if (row?.data) {
+      const parsed = JSON.parse(row.data);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch {}
+  return [];
+}
+
+async function saveOpsNotes(env, notes) {
+  await env.DB.prepare(
+    "INSERT INTO kv_state (k, data, updated_at) VALUES ('ops_notes', ?, ?) ON CONFLICT(k) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
+  )
+    .bind(JSON.stringify(notes), Date.now())
+    .run();
+}
+
+function isAuthorizedAdminOrQuery(request, env, url) {
+  if (isAuthorizedAdmin(request, env)) return true;
+  const qPass = (url.searchParams.get("passcode") || url.searchParams.get("key") || "").trim();
+  if (!qPass) return false;
+  const expected = String(env.ADMIN_PASSCODE || "9444").trim();
+  return timingSafeStrEqual(qPass, expected);
+}
+
+async function buildLiveOpsKnowledge(env, url, isAdmin) {
+  const [remoteState, audioCatalog, cueSheet, customNotes, partRes, judgeRes, dispRes] = await Promise.all([
+    loadRemoteState(env),
+    loadAudioCatalog(env, url.origin),
+    loadCueSheet(env),
+    loadOpsNotes(env),
+    env.DB.prepare("SELECT data FROM participants ORDER BY updated_at DESC").all(),
+    env.DB.prepare("SELECT id, data FROM judge_scores").all(),
+    env.DB.prepare("SELECT data FROM disputes ORDER BY updated_at DESC LIMIT 50").all(),
+  ]);
+
+  const participants = [];
+  for (const r of partRes.results || []) {
+    try {
+      participants.push(JSON.parse(r.data));
+    } catch {}
+  }
+
+  const messages = participants.filter((p) => p?.message && !p.message.hidden);
+  const mottos = participants.filter((p) => p?.motto && p.motto.text);
+  const topEmpathyMottos = [...mottos]
+    .sort((a, b) => (b.motto?.likes || 0) - (a.motto?.likes || 0))
+    .slice(0, 5)
+    .map((p, idx) => ({
+      rank: idx + 1,
+      department: p.department,
+      name: isAdmin ? p.name : `${String(p.name || "").slice(0, 1)}**`,
+      mottoText: p.motto?.text || "",
+      likes: p.motto?.likes || 0,
+    }));
+
+  const recentMessages = messages.slice(0, 5).map((p) => ({
+    department: p.department,
+    name: isAdmin ? p.name : `${String(p.name || "").slice(0, 1)}**`,
+    text: p.message?.editedText || p.message?.text || "",
+  }));
+
+  const slideStatus = buildSlideStatus(remoteState);
+  const liveStatus = {
+    participantCount: participants.length,
+    messageCount: messages.length,
+    mottoCount: mottos.length,
+    topEmpathyMottos,
+    recentMessages,
+    currentSlide: slideStatus.currentSlide,
+    nextSlide: slideStatus.nextSlide,
+    backdropOverlayOn: Boolean(remoteState.backdropOverlayOn),
+    audioDucked: Boolean(remoteState.audioDucked),
+    activeAudioSlotId: remoteState.audioAction === "PLAY" ? remoteState.activeAudioSlotId : null,
+    uploadedAudioSlots: Object.keys(audioCatalog),
+    uploadedAudioCount: Object.keys(audioCatalog).length,
+    completedCueIds: remoteState.completedCueIds || [],
+    completedCueCount: (remoteState.completedCueIds || []).length,
+    totalCueCount: cueSheet.length,
+    talentVotingLocked: Boolean(remoteState.talentVotingLocked),
+  };
+
+  if (isAdmin) {
+    const openDisputes = [];
+    for (const r of dispRes.results || []) {
+      try {
+        const d = JSON.parse(r.data);
+        if (!d.resolved) openDisputes.push(d);
+      } catch {}
+    }
+    const judgeSheets = [];
+    for (const r of judgeRes.results || []) {
+      try {
+        const sheet = JSON.parse(r.data);
+        judgeSheets.push({
+          judgeId: r.id,
+          confirmed: Boolean(sheet.confirmed),
+          scoredTeams: Object.keys(sheet.teamScores || {}).length,
+          updatedAt: sheet.updatedAt || null,
+        });
+      } catch {}
+    }
+    liveStatus.openDisputes = openDisputes;
+    liveStatus.judgeSheets = judgeSheets;
+    liveStatus.confirmedJudgeCount = judgeSheets.filter((j) => j.confirmed).length;
+  }
+
+  return {
+    ok: true,
+    authorizedLevel: isAdmin ? "admin" : "public",
+    updatedAt: new Date().toISOString(),
+    ...OPS_MASTER_KNOWLEDGE,
+    cueSheet,
+    quickJumps: DEFAULT_QUICK_JUMPS,
+    customNotes,
+    liveStatus,
+  };
+}
+
+function renderOpsKnowledgeMarkdown(data) {
+  const lines = [];
+  lines.push(`# ${data.eventInfo.name} — 『${data.eventInfo.theme}』 실시간 운영 마스터 DB`);
+  lines.push(`- 갱신 시각: ${data.updatedAt} (권한: ${data.authorizedLevel})`);
+  lines.push(`- 장소/장비: ${data.eventInfo.venue} | ${data.eventInfo.audioGear}`);
+  lines.push(`- 사회자: ${data.eventInfo.mcs}`);
+  lines.push("");
+  lines.push("## 1. 실시간 현황 (LIVE)");
+  const ls = data.liveStatus;
+  lines.push(`- 참여 성도: **${ls.participantCount}명** (한마디 ${ls.messageCount}건 / 예상 표어 ${ls.mottoCount}건)`);
+  lines.push(`- 현재 송출 화면: **${ls.currentSlide.number}/${ls.currentSlide.total}. ${ls.currentSlide.label}** (배경 덮기: ${ls.backdropOverlayOn ? "ON" : "OFF"}, 언더베드: ${ls.audioDucked ? "28% 낮춤 중" : "OFF"})`);
+  if (ls.nextSlide) lines.push(`- 다음 송출 화면: ${ls.nextSlide.number}. ${ls.nextSlide.label}`);
+  lines.push(`- 식순 완료: ${ls.completedCueCount}/${ls.totalCueCount} | 서버 등록 음원: ${ls.uploadedAudioCount}개 | 장기자랑 심사 마감: ${ls.talentVotingLocked ? "마감됨" : "진행중"}`);
+  if (ls.judgeSheets) {
+    lines.push(`- 심사위원 확정 현황: ${ls.confirmedJudgeCount}명 확정 / 총 ${ls.judgeSheets.length}명 입력 (${ls.judgeSheets.map((j) => `${j.judgeId}:${j.confirmed ? "확정" : "채점중"}`).join(", ")})`);
+  }
+  if (ls.openDisputes && ls.openDisputes.length > 0) {
+    lines.push(`- 🚨 미처리 본인 확인 요청: ${ls.openDisputes.length}건 (${ls.openDisputes.map((d) => `${d.department} ${d.name}`).join(", ")})`);
+  }
+  if (ls.topEmpathyMottos.length > 0) {
+    lines.push("- 현재 공감 TOP 5 표어:");
+    for (const m of ls.topEmpathyMottos) {
+      lines.push(`  ${m.rank}위. [${m.department} ${m.name}] "${m.mottoText}" (❤️ ${m.likes}표)`);
+    }
+  }
+  lines.push("");
+  lines.push("## 2. 확정 16단계 식순 (01~15 시온의 밤 본행사 / 16 송구영신예배 후)");
+  for (const c of data.cueSheet) {
+    const tag = c.afterWatchNight ? " [🌙 송구영신예배 후]" : "";
+    const done = ls.completedCueIds.includes(c.id) ? "✅ " : "";
+    lines.push(`- ${done}**${c.orderNo}. ${c.title}**${tag} (${c.timeHint}${c.lightBadge ? ` · ${c.lightBadge}` : ""}) — ${c.stageNotes}`);
+  }
+  lines.push("");
+  lines.push("## 3. 6개 부서 공연 세부 스펙 (확정 순서)");
+  for (const p of data.performances) {
+    lines.push(`- **${p.order}번 ${p.department}** (${p.lightColor} · ${p.members} · ${p.duration} · 담당: ${p.manager})`);
+    lines.push(`  - 제목/장르: ${p.title} (${p.genre})`);
+    lines.push(`  - 장비: ${p.equipment} | 비고: ${p.notes}`);
+  }
+  lines.push("");
+  lines.push("## 4. 라이트봉 · 6구 빛 상자 · 음향 연출 공식");
+  lines.push(`- 라이트봉: ${data.lightingAndStageFlow.lightStickSet}`);
+  lines.push(`- 팀 입퇴장: ${data.lightingAndStageFlow.teamEntranceExitFormula}`);
+  lines.push(`- MC 전환: ${data.lightingAndStageFlow.mcTransitionFormula}`);
+  lines.push(`- 6구 빛 상자 피날레: ${data.lightingAndStageFlow.sixLightBoxFinale}`);
+  lines.push(`- 음향 규칙: ${data.lightingAndStageFlow.soundSystem}`);
+  lines.push("");
+  lines.push("## 5. 시상 · 포토존 · 폰트 · 포토카드 · 예산");
+  lines.push(`- 장기자랑 대상: ${data.awardsDesignAndBudget.talentAwards.grandPrize} / 부문상: ${data.awardsDesignAndBudget.talentAwards.categoryAwards.join(", ")}`);
+  lines.push(`- 표어 시상(송구영신예배 후): ${data.awardsDesignAndBudget.mottoAwards.prophetAward} + ${data.awardsDesignAndBudget.mottoAwards.empathyAward}`);
+  lines.push(`- 포토존 확정: ${data.awardsDesignAndBudget.photozoneConfirmed.selectedDraft} (${data.awardsDesignAndBudget.photozoneConfirmed.dimensions})`);
+  lines.push(`- 메인 폰트: 한글 ${data.awardsDesignAndBudget.mainVisualAndFonts.koreanTitleFont} / 영문 ${data.awardsDesignAndBudget.mainVisualAndFonts.englishSubFont} / 웹앱 ${data.awardsDesignAndBudget.mainVisualAndFonts.webAppFonts}`);
+  lines.push(`- 기념품 포토카드: ${data.awardsDesignAndBudget.souvenirPhotocard.design} | 배부: ${data.awardsDesignAndBudget.souvenirPhotocard.distribution}`);
+  lines.push(`- 주요 예산: ${data.awardsDesignAndBudget.budgetSummary.map((b) => `${b.item} ${b.cost}`).join(" / ")}`);
+  lines.push("");
+  lines.push("## 6. 사회자 핵심 대본 요약");
+  for (const s of data.mcScriptHighlights) {
+    lines.push(`- **${s.step}**: ${s.summary}`);
+  }
+  if (data.customNotes.length > 0) {
+    lines.push("");
+    lines.push("## 7. 실시간 추가 현장 메모");
+    for (const n of data.customNotes) {
+      lines.push(`- [${n.category || "메모"}] ${n.text} (${n.updatedAt || ""})`);
+    }
+  }
+  lines.push("");
+  lines.push("## 8. 접속 URL");
+  for (const [k, v] of Object.entries(data.eventInfo.urls)) {
+    lines.push(`- ${k}: ${v}`);
+  }
+  return lines.join("\n");
+}
+
+function searchOpsKnowledge(data, rawQuery) {
+  const q = String(rawQuery || "").trim().toLowerCase();
+  if (!q) return { query: "", matchCount: 0, matches: [] };
+  const terms = q.split(/\s+/).filter(Boolean);
+  const matches = [];
+  const check = (section, title, detail) => {
+    const hay = `${section} ${title} ${detail}`.toLowerCase();
+    if (terms.every((t) => hay.includes(t))) {
+      matches.push({ section, title, detail });
+    }
+  };
+  for (const c of data.cueSheet) {
+    check("식순", `${c.orderNo}. ${c.title}`, `${c.timeHint} | ${c.subtitle} | ${c.stageNotes} | ${c.lightBadge || ""}`);
+  }
+  for (const p of data.performances) {
+    check("공연팀", `${p.order}번 ${p.department} — ${p.title}`, `담당:${p.manager} | 인원:${p.members} | 시간:${p.duration} | 빛:${p.lightColor} | 장비:${p.equipment} | ${p.notes}`);
+  }
+  for (const s of data.mcScriptHighlights) {
+    check("사회자대본", s.step, s.summary);
+  }
+  for (const [k, v] of Object.entries(data.lightingAndStageFlow)) {
+    check("연출/장비", k, String(v));
+  }
+  for (const [k, v] of Object.entries(data.awardsDesignAndBudget)) {
+    check("시상/제작/예산", k, typeof v === "string" ? v : JSON.stringify(v));
+  }
+  for (const n of data.customNotes) {
+    check("현장메모", n.category || "메모", n.text);
+  }
+  for (const m of data.liveStatus.topEmpathyMottos) {
+    check("실시간표어", `공감 ${m.rank}위 (${m.department} ${m.name})`, `"${m.mottoText}" (❤️ ${m.likes}표)`);
+  }
+  check("실시간현황", "참여 및 송출 상태", `참여 ${data.liveStatus.participantCount}명, 한마디 ${data.liveStatus.messageCount}건, 표어 ${data.liveStatus.mottoCount}건, 현재 화면 ${data.liveStatus.currentSlide.number}/${data.liveStatus.currentSlide.total} ${data.liveStatus.currentSlide.label}`);
+  return { query: rawQuery, matchCount: matches.length, matches: matches.slice(0, 20) };
 }
 
 export default {
@@ -550,11 +938,78 @@ export default {
         const items = Array.isArray(body) ? body : Array.isArray(body?.cueSheet) ? body.cueSheet : null;
         if (!items) return jsonRes({ error: "cueSheet array required" }, 400);
         await env.DB.prepare(
-          "INSERT INTO kv_state (key, value, updated_at) VALUES ('cue_sheet_override', ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at"
+          "INSERT INTO kv_state (k, data, updated_at) VALUES ('cue_sheet_override', ?, ?) ON CONFLICT(k) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at"
         )
           .bind(JSON.stringify(items), Date.now())
           .run();
         return jsonRes({ ok: true, cueSheet: items });
+      }
+
+      // =====================================================================
+      // 1-A3) LIVE OPERATIONAL KNOWLEDGE BASE & Q&A SEARCH FOR PICKLE AI!
+      //       - GET  /zion2026/ops-knowledge.json  (structured full ops + live D1 stats)
+      //       - GET  /zion2026/ops-knowledge.md    (LLM-native UTF-8 Markdown briefing)
+      //       - GET  /zion2026/ops-search.json?q=  (instant keyword Q&A lookup)
+      //       - GET/POST/DELETE /zion2026/ops-notes.json (shared live field memos)
+      // =====================================================================
+      if (path === "/zion2026/ops-knowledge.json" && request.method === "GET") {
+        const isAdmin = isAuthorizedAdminOrQuery(request, env, url);
+        const data = await buildLiveOpsKnowledge(env, url, isAdmin);
+        return jsonRes(data);
+      }
+
+      if (path === "/zion2026/ops-knowledge.md" && request.method === "GET") {
+        const isAdmin = isAuthorizedAdminOrQuery(request, env, url);
+        const data = await buildLiveOpsKnowledge(env, url, isAdmin);
+        const md = renderOpsKnowledgeMarkdown(data);
+        return new Response(md, {
+          status: 200,
+          headers: {
+            ...BASE_CORS,
+            "Content-Type": "text/markdown; charset=utf-8",
+            "Cache-Control": "no-store",
+          },
+        });
+      }
+
+      if (path === "/zion2026/ops-search.json" && request.method === "GET") {
+        const isAdmin = isAuthorizedAdminOrQuery(request, env, url);
+        const q = url.searchParams.get("q") || "";
+        const data = await buildLiveOpsKnowledge(env, url, isAdmin);
+        const result = searchOpsKnowledge(data, q);
+        return jsonRes({ ok: true, authorizedLevel: data.authorizedLevel, ...result });
+      }
+
+      if (path === "/zion2026/ops-notes.json" && request.method === "GET") {
+        const notes = await loadOpsNotes(env);
+        return jsonRes({ ok: true, notes });
+      }
+
+      if (path === "/zion2026/ops-notes.json" && request.method === "POST") {
+        if (!isAuthorizedAdminOrQuery(request, env, url)) return jsonRes({ error: "Unauthorized" }, 403);
+        const body = await request.json().catch(() => null);
+        const text = String(body?.text || "").trim();
+        if (!text) return jsonRes({ error: "text required" }, 400);
+        const notes = await loadOpsNotes(env);
+        const item = {
+          id: body?.id ? String(body.id) : `note-${Date.now()}`,
+          category: String(body?.category || "현장메모").trim().slice(0, 24),
+          text: text.slice(0, 500),
+          updatedAt: new Date().toISOString(),
+        };
+        const next = [item, ...notes.filter((n) => n.id !== item.id)].slice(0, 100);
+        await saveOpsNotes(env, next);
+        return jsonRes({ ok: true, note: item, notes: next });
+      }
+
+      if (path === "/zion2026/ops-notes.json" && request.method === "DELETE") {
+        if (!isAuthorizedAdminOrQuery(request, env, url)) return jsonRes({ error: "Unauthorized" }, 403);
+        const id = (url.searchParams.get("id") || "").trim();
+        if (!id) return jsonRes({ error: "id query param required" }, 400);
+        const notes = await loadOpsNotes(env);
+        const next = notes.filter((n) => n.id !== id);
+        await saveOpsNotes(env, next);
+        return jsonRes({ ok: true, notes: next });
       }
 
       if (path === "/zion2026/remote.json" && request.method === "PUT") {
