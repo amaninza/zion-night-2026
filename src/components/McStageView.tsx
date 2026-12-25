@@ -53,7 +53,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
   const [darkStageMode, setDarkStageMode] = useState<boolean>(true);
   const [speakerFocus, setSpeakerFocus] = useState<SpeakerFocus>('ALL');
   const [activeLineMap, setActiveLineMap] = useState<Record<string, number>>({});
-  const [stageCueExpanded, setStageCueExpanded] = useState<boolean>(true);
+  const [stageCueExpanded, setStageCueExpanded] = useState<boolean>(false);
   const [mcCheckedIds, setMcCheckedIds] = useState<Record<string, boolean>>({});
   const [isAutoLandscape, setIsAutoLandscape] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth > window.innerHeight && window.innerWidth >= 560 : false
@@ -294,8 +294,8 @@ export const McStageView: React.FC<McStageViewProps> = ({
                   handleToggleLineBookmark(currentCue.id, i);
                 }
               }}
-              className={`rounded-2xl border transition cursor-pointer select-none ${
-                compactLandscape ? 'px-3.5 py-2.5' : 'px-3.5 py-3'
+              className={`mc-script-line rounded-2xl border transition cursor-pointer select-none ${
+                compactLandscape ? 'px-3 py-2' : 'px-3.5 py-3'
               } ${cardTone} ${rhythmOffset} ${
                 isBookmarked
                   ? 'ring-2 ring-[#f2c75c] shadow-lg shadow-amber-500/15 scale-[1.005]'
@@ -335,6 +335,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
   // Left: Compact 16-step cue sidebar  |  Right: Wide 주거니받거니 script pane
   // =========================================================================
   if (isLandscapeSplit) {
+    const shortTitle = MC_CUE_SHORT_LABELS[currentCue.id] ?? currentCue.title;
     return (
       <div
         className={`h-[100dvh] w-full overflow-hidden flex transition-colors ${
@@ -342,68 +343,68 @@ export const McStageView: React.FC<McStageViewProps> = ({
         }`}
         style={{
           paddingLeft: 'env(safe-area-inset-left)',
-          paddingRight: 'env(safe-area-inset-right)',
+          paddingRight: 'max(0.25rem, calc(env(safe-area-inset-right) * 0.25))',
         }}
       >
         {/* LEFT SIDEBAR: Compact Scannable 16-Step Cue Sheet */}
         <aside
           aria-label="사회자 식순 목록"
-          className={`w-[196px] sm:w-[228px] lg:w-[252px] shrink-0 h-full flex flex-col border-r ${
+          className={`w-[154px] sm:w-[176px] lg:w-[220px] shrink-0 h-full flex flex-col border-r ${
             dark ? 'bg-[#081226] border-white/10' : 'bg-white border-slate-200'
           }`}
         >
           {/* Sidebar Mini Header */}
           <div
-            className={`px-2.5 py-2 border-b flex items-center justify-between gap-1 shrink-0 ${
+            className={`px-2 py-1 border-b flex items-center justify-between gap-1 shrink-0 ${
               dark ? 'border-white/10 bg-[#050b18]' : 'border-slate-200 bg-slate-50'
             }`}
           >
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full brand-gold-badge text-[10px] font-black truncate">
-              <Mic className="w-3 h-3 shrink-0" />
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full brand-gold-badge text-[10px] font-black truncate">
+              <Mic className="w-2.5 h-2.5 shrink-0" />
               <span className="truncate">{mcDisplayBadge}</span>
             </span>
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-0.5 shrink-0">
               <button
                 type="button"
                 onClick={toggleSplitLayout}
                 title="세로 1단 카드로 보기"
-                className={`p-1 rounded-lg cursor-pointer transition ${
+                className={`mc-compact-btn p-1 rounded-md cursor-pointer transition ${
                   dark
                     ? 'bg-white/8 text-slate-300 hover:bg-white/16'
                     : 'bg-slate-200/70 text-slate-700 hover:bg-slate-200'
                 }`}
               >
-                <Smartphone className="w-3.5 h-3.5" />
+                <Smartphone className="w-3 h-3" />
               </button>
               <button
                 type="button"
                 onClick={() => setDarkStageMode((v) => !v)}
                 title={dark ? '라이트 모드' : '무대 암전 다크 모드'}
-                className={`p-1 rounded-lg cursor-pointer transition ${
+                className={`mc-compact-btn p-1 rounded-md cursor-pointer transition ${
                   dark
                     ? 'bg-amber-400/20 text-[#fde9a7]'
                     : 'bg-slate-200/70 text-slate-700'
                 }`}
               >
-                {dark ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                {dark ? <Sun className="w-3 h-3" /> : <Moon className="w-3 h-3" />}
               </button>
               <button
                 type="button"
                 onClick={onExitRole}
                 title="로그아웃"
-                className={`p-1 rounded-lg cursor-pointer transition ${
+                className={`mc-compact-btn p-1 rounded-md cursor-pointer transition ${
                   dark
                     ? 'bg-white/8 hover:bg-rose-600/70 text-slate-300'
                     : 'bg-slate-200/70 hover:bg-rose-100 text-slate-600'
                 }`}
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-3 h-3" />
               </button>
             </div>
           </div>
 
           {/* Scrollable 16-Step Compact Cue List */}
-          <div className="flex-1 overflow-y-auto py-1.5 px-1.5 space-y-1">
+          <div className="flex-1 overflow-y-auto py-1 px-1 space-y-0.5">
             {EVENT_SHOW_CUE_ITEMS.map((item, idx) => {
               const active = viewMode !== 'AWARDS' && idx === safeIdx;
               const done = isDone(item.id);
@@ -414,13 +415,13 @@ export const McStageView: React.FC<McStageViewProps> = ({
                 <React.Fragment key={item.id}>
                   {item.afterWatchNight && (
                     <div
-                      className={`mt-1.5 mb-1 px-2 py-0.5 rounded text-[10px] font-black text-center ${
+                      className={`mt-1 mb-0.5 px-1.5 py-0.5 rounded text-[9px] font-black text-center ${
                         dark
                           ? 'bg-purple-950/90 text-purple-200 border border-purple-400/35'
                           : 'bg-purple-50 text-purple-800 border border-purple-200'
                       }`}
                     >
-                      🌙 송구영신예배 후
+                      🌙 송구영신 후
                     </div>
                   )}
                   <button
@@ -432,7 +433,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
                       setStepIdx(idx);
                       setViewMode('CARD');
                     }}
-                    className={`w-full text-left px-2 py-1.5 rounded-xl flex items-center gap-1.5 transition cursor-pointer ${
+                    className={`mc-side-row w-full text-left px-1.5 py-1 rounded-lg flex items-center gap-1 transition cursor-pointer ${
                       active
                         ? 'brand-gold-badge shadow-md ring-1 ring-[#fde9a7]/80'
                         : done
@@ -445,7 +446,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
                     }`}
                   >
                     <span
-                      className={`text-[10px] font-black tabular-nums px-1.5 py-0.5 rounded shrink-0 ${
+                      className={`text-[10px] font-black tabular-nums px-1 py-0.5 rounded shrink-0 ${
                         active
                           ? 'bg-[#03317b] text-[#fde9a7]'
                           : done
@@ -457,8 +458,10 @@ export const McStageView: React.FC<McStageViewProps> = ({
                     >
                       {done && !active ? '✓' : item.orderNo}
                     </span>
-                    {lightEmoji && <span className="text-[11px] shrink-0">{lightEmoji}</span>}
-                    <span className="text-[12px] font-black truncate flex-1">{shortLabel}</span>
+                    {lightEmoji && <span className="text-[10px] shrink-0">{lightEmoji}</span>}
+                    <span className="text-[11px] font-black truncate flex-1 whitespace-nowrap">
+                      {shortLabel}
+                    </span>
                   </button>
                 </React.Fragment>
               );
@@ -467,14 +470,14 @@ export const McStageView: React.FC<McStageViewProps> = ({
 
           {/* Sidebar Bottom Pinned Award Shortcut */}
           <div
-            className={`p-1.5 border-t shrink-0 ${
+            className={`p-1 border-t shrink-0 ${
               dark ? 'border-white/10 bg-[#050b18]' : 'border-slate-200 bg-slate-50'
             }`}
           >
             <button
               type="button"
               onClick={() => setViewMode((m) => (m === 'AWARDS' ? 'CARD' : 'AWARDS'))}
-              className={`w-full py-1.5 px-2 rounded-xl text-[11px] font-black flex items-center justify-center gap-1.5 cursor-pointer transition ${
+              className={`mc-compact-btn w-full py-1 px-1.5 rounded-lg text-[10px] font-black flex items-center justify-center gap-1 cursor-pointer transition ${
                 viewMode === 'AWARDS'
                   ? 'bg-[#03317b] text-[#fde9a7] ring-1 ring-[#f2c75c]'
                   : talentAwards.isEvaluationFinalized
@@ -484,9 +487,9 @@ export const McStageView: React.FC<McStageViewProps> = ({
                   : 'bg-amber-50 text-amber-900 border border-amber-200'
               }`}
             >
-              <Trophy className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate">
-                {talentAwards.isEvaluationFinalized ? '🏆 시상 명단 OPEN!' : '시상 명단 보기'}
+              <Trophy className="w-3 h-3 shrink-0" />
+              <span className="truncate whitespace-nowrap">
+                {talentAwards.isEvaluationFinalized ? '시상 OPEN!' : '🏆 시상 명단'}
               </span>
             </button>
           </div>
@@ -501,7 +504,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewMode('CARD')}
-                  className="px-3 py-1 rounded-xl bg-[#03317b] text-[#fde9a7] text-xs font-black cursor-pointer"
+                  className="mc-compact-btn px-3 py-1 rounded-xl bg-[#03317b] text-[#fde9a7] text-xs font-black cursor-pointer"
                 >
                   ← 대본으로 돌아가기
                 </button>
@@ -516,29 +519,28 @@ export const McStageView: React.FC<McStageViewProps> = ({
             </div>
           ) : (
             <>
-              {/* Ultra-Slim Sticky Top Control Bar (Leaves ~85% height for dialogue!) */}
+              {/* Ultra-Slim 1-Row Top Toolbar (~38px tall -> ~88% screen height for pure dialogue!) */}
               <header
-                className={`px-3 py-1.5 border-b flex items-center justify-between gap-2 shrink-0 ${
+                className={`px-2.5 py-1 border-b flex items-center justify-between gap-1.5 shrink-0 ${
                   dark ? 'bg-[#081226]/95 border-white/10' : 'bg-white border-slate-200'
                 }`}
               >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="px-2 py-0.5 rounded-md bg-[#03317b] text-[#fde9a7] text-[11px] font-black tabular-nums shrink-0">
+                <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                  <span className="px-1.5 py-0.5 rounded bg-[#03317b] text-[#fde9a7] text-[10px] font-black tabular-nums shrink-0 whitespace-nowrap">
                     {currentCue.orderNo}/{totalSteps}
                   </span>
-                  <h1 className="text-sm sm:text-base font-black truncate">
-                    {currentCue.title}
+                  <h1 className="text-xs sm:text-sm font-black whitespace-nowrap overflow-hidden text-ellipsis min-w-0">
+                    {shortTitle}
                   </h1>
                   {currentCue.lightBadge && (
-                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shrink-0">
+                    <span className="hidden md:inline-flex px-1.5 py-0.5 rounded-full bg-amber-400 text-slate-950 text-[10px] font-black shrink-0 whitespace-nowrap">
                       {currentCue.lightBadge}
                     </span>
                   )}
                 </div>
 
-                {/* Right Quick Controls: Role Spotlight + Font + Check + Prev/Next */}
+                {/* Right Compact Controls: Role Spotlight + Font + Cue Toggle + Check + Prev/Next */}
                 <div className="flex items-center gap-1 shrink-0">
-                  {/* Role Spotlight Pill (전체 / 성찬 / 민아) */}
                   <div
                     className={`inline-flex rounded-lg p-0.5 text-[10px] font-black ${
                       dark ? 'bg-white/8' : 'bg-slate-100'
@@ -557,7 +559,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
                           key={r}
                           type="button"
                           onClick={() => setSpeakerFocus(r)}
-                          className={`px-1.5 py-0.5 rounded-md cursor-pointer transition ${
+                          className={`mc-compact-btn px-1.5 py-0.5 rounded-md cursor-pointer transition whitespace-nowrap ${
                             active
                               ? activeCls
                               : dark
@@ -574,7 +576,8 @@ export const McStageView: React.FC<McStageViewProps> = ({
                   <button
                     type="button"
                     onClick={cycleFontScale}
-                    className={`inline-flex items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-black cursor-pointer ${
+                    title="글씨 크기 변경"
+                    className={`mc-compact-btn inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[10px] font-black cursor-pointer whitespace-nowrap ${
                       dark
                         ? 'bg-white/10 text-[#fde9a7] hover:bg-white/18'
                         : 'bg-[#eef4ff] text-[#03317b]'
@@ -586,6 +589,26 @@ export const McStageView: React.FC<McStageViewProps> = ({
 
                   <button
                     type="button"
+                    onClick={() => setStageCueExpanded((v) => !v)}
+                    title="무대 조명·동선 큐 보기/숨기기"
+                    className={`mc-compact-btn inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-lg text-[10px] font-black cursor-pointer whitespace-nowrap ${
+                      stageCueExpanded
+                        ? 'bg-amber-400 text-slate-950'
+                        : dark
+                        ? 'bg-amber-400/15 text-amber-200 hover:bg-amber-400/25'
+                        : 'bg-amber-50 text-amber-900 border border-amber-200'
+                    }`}
+                  >
+                    <span>💡</span>
+                    {stageCueExpanded ? (
+                      <ChevronUp className="w-3 h-3" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3" />
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() =>
                       setMcCheckedIds((prev) => ({
                         ...prev,
@@ -593,7 +616,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
                       }))
                     }
                     title="이 식순 완료 체크"
-                    className={`px-2 py-1 rounded-lg text-[10px] font-black inline-flex items-center gap-0.5 cursor-pointer ${
+                    className={`mc-compact-btn px-1.5 py-0.5 rounded-lg text-[10px] font-black inline-flex items-center justify-center cursor-pointer ${
                       isDone(currentCue.id)
                         ? 'bg-emerald-500 text-slate-950'
                         : dark
@@ -601,8 +624,7 @@ export const McStageView: React.FC<McStageViewProps> = ({
                         : 'bg-slate-100 text-slate-600'
                     }`}
                   >
-                    <Check className="w-3 h-3 stroke-[3]" />
-                    <span className="hidden md:inline">{isDone(currentCue.id) ? '완료' : '체크'}</span>
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
                   </button>
 
                   <button
@@ -610,51 +632,44 @@ export const McStageView: React.FC<McStageViewProps> = ({
                     disabled={safeIdx === 0}
                     onClick={() => setStepIdx((i) => Math.max(0, i - 1))}
                     title="이전 식순"
-                    className={`p-1 rounded-lg disabled:opacity-30 cursor-pointer ${
+                    className={`mc-compact-btn p-1 rounded-lg disabled:opacity-30 cursor-pointer ${
                       dark ? 'bg-white/10 hover:bg-white/20 text-white' : 'bg-slate-100 text-slate-800'
                     }`}
                   >
-                    <ChevronLeft className="w-4 h-4" />
+                    <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
                     disabled={safeIdx >= totalSteps - 1}
                     onClick={() => setStepIdx((i) => Math.min(totalSteps - 1, i + 1))}
                     title="다음 식순"
-                    className="p-1 rounded-lg brand-gold-btn disabled:opacity-30 cursor-pointer"
+                    className="mc-compact-btn p-1 rounded-lg brand-gold-btn disabled:opacity-30 cursor-pointer"
                   >
-                    <ChevronRight className="w-4 h-4" />
+                    <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </header>
 
-              {/* Collapsible 1-Line Lighting/Stage Cue Bar */}
-              <button
-                type="button"
-                onClick={() => setStageCueExpanded((v) => !v)}
-                className={`w-full px-3 py-1 border-b text-left flex items-center justify-between gap-2 shrink-0 cursor-pointer transition ${
-                  dark
-                    ? 'bg-amber-400/10 border-amber-300/20 text-amber-200 hover:bg-amber-400/15'
-                    : 'bg-amber-50 border-amber-200 text-amber-950'
-                }`}
-              >
-                <span className={`text-[11px] font-bold ${stageCueExpanded ? '' : 'truncate'}`}>
-                  💡 {currentCue.stageNotes}
+              {/* Optional Collapsible Lighting/Stage Cue Bar (Hidden by default in landscape to maximize dialogue space!) */}
+              {stageCueExpanded && (
+                <div
+                  className={`px-3 py-1.5 border-b text-[11px] font-bold shrink-0 ${
+                    dark
+                      ? 'bg-amber-400/12 border-amber-300/25 text-amber-200'
+                      : 'bg-amber-50 border-amber-200 text-amber-950'
+                  }`}
+                >
+                  💡 {currentCue.title} — {currentCue.stageNotes}
                   {currentCue.timeHint ? ` · (${currentCue.timeHint})` : ''}
-                </span>
-                {stageCueExpanded ? (
-                  <ChevronUp className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                ) : (
-                  <ChevronDown className="w-3.5 h-3.5 shrink-0 opacity-70" />
-                )}
-              </button>
+                </div>
+              )}
 
               {/* Scrollable Main Dialogue Script Pane */}
               <div
                 ref={scriptScrollRef}
                 onTouchStart={handleTouchStart}
                 onTouchEnd={handleTouchEnd}
-                className="flex-1 overflow-y-auto px-3 sm:px-4 py-2.5 space-y-2.5"
+                className="flex-1 overflow-y-auto px-2.5 sm:px-4 py-2 space-y-2"
               >
                 {currentCue.afterWatchNight && (
                   <div className="rounded-xl px-3 py-1.5 bg-purple-900/80 border border-purple-400/50 text-purple-100 text-[11px] font-black text-center">

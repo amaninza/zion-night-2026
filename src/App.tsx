@@ -1702,19 +1702,19 @@ export function App() {
     <div className="min-h-[100dvh] flex flex-col justify-between">
       <div>
         {!hideDemoBar && (
-          <div className="sticky top-0 z-50">
-            {demoBarCollapsed ? (
-              <div className="flex justify-end p-2 pointer-events-none">
-                <button
-                  type="button"
-                  onClick={() => setDemoBarCollapsed(false)}
-                  className="pointer-events-auto inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#011c4a]/95 text-[#fbe8a6] text-xs font-extrabold shadow-lg border border-[#e2b040]/60 cursor-pointer"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  시연 메뉴 열기
-                </button>
-              </div>
-            ) : (
+          demoBarCollapsed ? (
+            <div className="fixed bottom-2 right-2 z-50 pointer-events-none">
+              <button
+                type="button"
+                onClick={() => setDemoBarCollapsed(false)}
+                className="pointer-events-auto mc-compact-btn inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#011c4a]/90 text-[#fbe8a6] text-[11px] font-extrabold shadow-lg border border-[#e2b040]/60 cursor-pointer opacity-80 hover:opacity-100"
+              >
+                <Sparkles className="w-3 h-3" />
+                시연 메뉴
+              </button>
+            </div>
+          ) : (
+            <div className="sticky top-0 z-50">
               <div className="bg-[#011c4a] text-white border-b border-[#e2b040]/50 px-3 py-2 shadow-md">
                 <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -1798,8 +1798,8 @@ export function App() {
                   </div>
                 </div>
               </div>
-            )}
-          </div>
+            </div>
+          )
         )}
 
         {toastMsg && (

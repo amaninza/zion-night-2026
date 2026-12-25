@@ -77,6 +77,20 @@ p, blockquote, li {
   min-inline-size: var(--target-size);
 }
 
+/* Compact stage teleprompter controls for phone landscape (prevents 44px coarse target bloat) */
+.mc-compact-btn {
+  min-block-size: 30px !important;
+  min-inline-size: 28px !important;
+}
+.mc-side-row {
+  min-block-size: 32px !important;
+  min-inline-size: 0 !important;
+}
+.mc-script-line {
+  min-block-size: 0 !important;
+  min-inline-size: 0 !important;
+}
+
 input:not([type="checkbox"], [type="radio"]),
 select,
 textarea {
