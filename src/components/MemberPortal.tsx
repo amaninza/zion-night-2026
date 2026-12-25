@@ -142,6 +142,8 @@ interface MemberPortalProps {
   mcPasscode?: string;
   /** When true (e.g. Live Briefing presenter demo), NEVER jump to Admin/Pastor/MC/Judge screens! */
   disableRoleShortcuts?: boolean;
+  /** When true (?staff=1), jump straight to Staff-only login gate even before 12/31 06:00 OPEN! */
+  initialStaffGateOpen?: boolean;
   cloudSyncHealth?: CloudSyncHealth;
   onRetryCloudSync?: () => Promise<void> | void;
 }
@@ -182,6 +184,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   mcName = '사회자',
   mcPasscode = '2026',
   disableRoleShortcuts = false,
+  initialStaffGateOpen = false,
   cloudSyncHealth = 'OK',
   onRetryCloudSync,
 }) => {
@@ -198,6 +201,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
   const [staffPinConfirm, setStaffPinConfirm] = useState('');
   const [staffPinError, setStaffPinError] = useState<string | null>(null);
   const [staffPinBusy, setStaffPinBusy] = useState(false);
+  const [staffEarlyLoginOpen, setStaffEarlyLoginOpen] = useState<boolean>(
+    Boolean(initialStaffGateOpen)
+  );
   const [disputeSent, setDisputeSent] = useState(false);
 
   useEffect(() => {
@@ -385,8 +391,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
 
   // ---------------------------------------------------------------------------
   // PHASE 1: BEFORE OPEN (전날 배포 ~ 12/31 05:59:59) — Countdown to 06:00 AM!
+  // (Staff / MC / Pastor / Judge can still enter via ?staff=1 or bottom button!)
   // ---------------------------------------------------------------------------
-  if (phase === 'BEFORE_OPEN') {
+  if (phase === 'BEFORE_OPEN' && !staffEarlyLoginOpen) {
     return (
       <div className="max-w-4xl mx-auto py-6 sm:py-10 px-4">
         <div className="brand-royal-hero rounded-[2.25rem] relative overflow-hidden text-white pt-9 pb-40 sm:pb-52 md:pb-56 px-6 sm:px-14 text-center">
@@ -469,6 +476,19 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             className="pointer-events-none select-none absolute -bottom-3 -right-5 sm:-right-3 h-34 sm:h-52 md:h-64 w-auto drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] z-10"
           />
         </div>
+
+        {!disableRoleShortcuts && (
+          <div className="mt-5 flex justify-center">
+            <button
+              type="button"
+              onClick={() => setStaffEarlyLoginOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/80 hover:bg-white border border-slate-200/90 text-slate-500 hover:text-[#03317b] text-xs font-bold shadow-xs transition cursor-pointer"
+            >
+              <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>운영진 · 사회자 · 심사위원 사전 입장</span>
+            </button>
+          </div>
+        )}
       </div>
     );
   }
@@ -655,7 +675,14 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         }
       }
 
-      // 5) Regular Congregation Member Account (FREE multi-device reentry! No session lockout!)
+      // 5) Regular Congregation Member Account — STRICTLY BLOCKED BEFORE 12/31 06:00 OPEN!
+      if (phase === 'BEFORE_OPEN') {
+        setLoginError(
+          '일반 성도 참여는 12월 31일 오전 06:00부터 열립니다. (등록된 사회자·강사님·심사위원·관리자 계정만 사전 접속 가능합니다.)'
+        );
+        return;
+      }
+
       if (cleanName.length < 2) {
         setLoginError('성함을 두 글자 이상 정확히 입력해 주세요. (예: 홍길동, 홍길동A)');
         return;
@@ -707,8 +734,34 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
       onLoginSuccess(freshRecord);
     };
 
+    const isPreOpenStaffMode = phase === 'BEFORE_OPEN';
+
     return (
       <div className="max-w-xl lg:max-w-5xl mx-auto py-3 sm:py-5 px-4">
+        {isPreOpenStaffMode && (
+          <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-[#031d4d] text-white px-4 py-3 border border-[#f2c75c]/50 shadow-md">
+            <div className="min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-xs font-black text-[#fde9a7]">
+                <Lock className="w-3.5 h-3.5" />
+                운영진 · 사회자 · 심사위원 사전 입장 모드
+              </span>
+              <p className="text-[11px] sm:text-xs text-blue-100/90 mt-0.5">
+                일반 성도 참여는 12월 31일 06:00 오픈 전까지 차단되어 있습니다. 등록된 스태프 성함과 뒷자리 4자리를 입력하세요.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setStaffEarlyLoginOpen(false);
+                setLoginError(null);
+                setStaffPinChallenge(null);
+              }}
+              className="px-3 py-1.5 rounded-xl bg-white/12 hover:bg-white/20 text-xs font-extrabold text-white shrink-0 cursor-pointer whitespace-nowrap"
+            >
+              ← 대기화면
+            </button>
+          </div>
+        )}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 items-start">
           {/* LEFT COLUMN (Desktop/Projector): Welcome Hero Banner + Giant 5678 Example Card */}
           <div className="lg:col-span-5 space-y-4">
@@ -937,11 +990,16 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
         >
           <div className="flex items-center justify-between">
             <h2 id="entry-form-heading" className="font-extrabold text-lg sm:text-xl text-[#0b1933]">
-              {phase === 'OPEN' ? '소속 선택 및 본인 확인' : '참여 성도 둘러보기 인증'}
+              {isPreOpenStaffMode
+                ? '스태프 · 사회자 사전 인증'
+                : phase === 'OPEN'
+                ? '소속 선택 및 본인 확인'
+                : '참여 성도 둘러보기 인증'}
             </h2>
             <span className="text-[11px] font-bold text-slate-400">번호 외부 비공개</span>
           </div>
 
+          {!isPreOpenStaffMode && (
           <fieldset className="space-y-2">
             <legend className="text-xs font-extrabold text-slate-500 uppercase tracking-wider">
               소속 회 선택
@@ -969,7 +1027,9 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               })}
             </div>
           </fieldset>
+          )}
 
+          {!isPreOpenStaffMode && (
           <div className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-2xl bg-[#eef4ff] border border-[#03317b]/15 text-[#03317b]">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" aria-hidden="true" />
             <Users className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -977,6 +1037,7 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
               현재 <strong className="text-base font-black text-[#011c4a]">{activeParticipantCount}명</strong>의 성도님이 함께 참여 중입니다!
             </span>
           </div>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
@@ -1118,7 +1179,13 @@ export const MemberPortal: React.FC<MemberPortalProps> = ({
             type="submit"
             className="w-full py-3.5 sm:py-4 px-5 rounded-2xl brand-royal-btn font-extrabold text-base sm:text-lg flex items-center justify-center gap-2 cursor-pointer"
           >
-            <span>{phase === 'OPEN' ? '참여 및 둘러보기 시작' : '한마디·표어 게시판 둘러보기'}</span>
+            <span>
+              {isPreOpenStaffMode
+                ? '스태프 · 사회자 사전 입장'
+                : phase === 'OPEN'
+                ? '참여 및 둘러보기 시작'
+                : '한마디·표어 게시판 둘러보기'}
+            </span>
             <ArrowRight className="w-5 h-5 text-[#fde9a7]" />
           </button>
         </form>

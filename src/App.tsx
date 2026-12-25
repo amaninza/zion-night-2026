@@ -156,6 +156,7 @@ function getInitialUrlFlags(): {
   isRehearsalUrl: boolean;
   isCleanJoinUrl: boolean;
   isDirectBriefingUrl: boolean;
+  isStaffUrl: boolean;
   windowMode: 'projector' | 'control' | null;
   dbFromUrl: string;
 } {
@@ -164,6 +165,7 @@ function getInitialUrlFlags(): {
       isRehearsalUrl: false,
       isCleanJoinUrl: false,
       isDirectBriefingUrl: false,
+      isStaffUrl: false,
       windowMode: null,
       dbFromUrl: '',
     };
@@ -172,11 +174,12 @@ function getInitialUrlFlags(): {
   const isRehearsalUrl = params.get('rehearsal') === '1';
   const isCleanJoinUrl = params.get('join') === '1';
   const isDirectBriefingUrl = params.get('briefing') === '1';
+  const isStaffUrl = params.get('staff') === '1';
   const w = params.get('window');
   const windowMode =
     w === 'projector' || w === 'control' || w === 'remote' ? (w === 'remote' ? 'control' : w) : null;
   const dbFromUrl = normalizeFirebaseDbUrl(params.get('db') ?? '');
-  return { isRehearsalUrl, isCleanJoinUrl, isDirectBriefingUrl, windowMode, dbFromUrl };
+  return { isRehearsalUrl, isCleanJoinUrl, isDirectBriefingUrl, isStaffUrl, windowMode, dbFromUrl };
 }
 
 export function App() {
@@ -188,10 +191,11 @@ export function App() {
       const saved = localStorage.getItem(STORAGE_KEYS.CONFIG);
       const base = saved ? { ...DEFAULT_CONFIG, ...JSON.parse(saved) } : DEFAULT_CONFIG;
       const syncedUrl = urlFlags.dbFromUrl || base.firebaseDbUrl || DEFAULT_CLOUD_SYNC_URL;
-      const safePhase: AppConfig['phaseMode'] =
-        urlFlags.isCleanJoinUrl || urlFlags.isDirectBriefingUrl
-          ? 'OPEN'
-          : base.phaseMode;
+      const safePhase: AppConfig['phaseMode'] = urlFlags.isCleanJoinUrl
+        ? 'AUTO'
+        : urlFlags.isDirectBriefingUrl
+        ? 'OPEN'
+        : base.phaseMode;
       // Auto-migrate legacy default admin ('관리자' / '4344') -> '정지남' / '9444'
       const migratedAdminName =
         !base.adminName || base.adminName === '관리자' ? '정지남' : base.adminName;
@@ -208,7 +212,7 @@ export function App() {
       return {
         ...DEFAULT_CONFIG,
         firebaseDbUrl: urlFlags.dbFromUrl || DEFAULT_CLOUD_SYNC_URL,
-        phaseMode: 'OPEN',
+        phaseMode: urlFlags.isCleanJoinUrl ? 'AUTO' : 'OPEN',
       };
     }
   });
@@ -1607,6 +1611,7 @@ export function App() {
       mcName={config.mcName || '사회자'}
       mcPasscode={config.mcPasscode || '2026'}
       disableRoleShortcuts={disableRoleShortcuts}
+      initialStaffGateOpen={urlFlags.isStaffUrl}
       cloudSyncHealth={cloudSyncHealth}
       onRetryCloudSync={handleManualRetryCloudSync}
     />
