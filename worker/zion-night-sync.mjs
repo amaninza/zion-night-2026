@@ -390,7 +390,7 @@ function mergeParticipantRecords(existing, incoming, isAdmin) {
 const DEFAULT_CUE_SHEET = [
   { id: "cue-01-standby", orderNo: "01", timeHint: "20:00~21:00", category: "PRE", title: "장내 정리 및 입장 대기", subtitle: "한마디 등불월 송출 · 로비 포토존 · 착석 안내", stageNotes: "1열 성도님 라이트봉 협조 안내 · 입장 BGM", audioSlotId: "bgm_entrance", audioLabel: "입장 대기 BGM", projectorJumpType: "LANTERN_WALL", projectorJumpIndex: 2 },
   { id: "cue-02-opening-rec", orderNo: "02", timeHint: "21:00~21:15", category: "OPENING", title: "오프닝 · 아이스브레이킹 · 레크리에이션", subtitle: "사회자 성찬(농부)·민아(천사) 양손 미러볼 2봉 · 이 사람은 누구일까요? 퀴즈·상품", stageNotes: "무선마이크 2대 · 퀴즈 PPT 송출 · 상품 증정", lightBadge: "✨ MC 양손 2봉", audioSlotId: "bgm_opening_rec", audioLabel: "오프닝 · 레크 음악" },
-  { id: "cue-03-monk-congrats", orderNo: "03", timeHint: "레크 직후", category: "CONGRATS", title: "★ 스님 축사", subtitle: "내빈 스님 등단 및 신 43년 시온의 밤 축사 말씀", stageNotes: "단상 마이크 / 따뜻한 무대 조명 · 등퇴장 박수 유도", lightBadge: "🙏 축사", audioSlotId: "bgm_monk_congrats", audioLabel: "스님 축사 등·퇴장 BGM" },
+  { id: "cue-03-monk-congrats", orderNo: "03", timeHint: "레크 직후", category: "CONGRATS", title: "★ 하담스님 덕담 한마디", subtitle: "하담스님 등단 및 신 43년 시온의 밤 덕담 말씀", stageNotes: "단상 마이크 / 따뜻한 무대 조명 · 등퇴장 박수 유도", lightBadge: "🙏 덕담", audioSlotId: "bgm_monk_congrats", audioLabel: "하담스님 덕담 등·퇴장 BGM" },
   { id: "cue-04-perf-1-children", orderNo: "04", timeHint: "공연 ①", category: "PERFORMANCE", title: "① 유년회 — (가제) 나로부터 시작되리", subtitle: "수화 · 율동 (약 10명) + 퇴장 후 MC 핀조명 1분 30초 멘트", stageNotes: "🟡 노랑 봉 ON 입장→1열 전달→공연→ON 퇴장 → MC 핀조명 ON/OFF", lightBadge: "🟡 노랑 빛", audioSlotId: "perf_1_children", audioLabel: "① 유년회 공연 음원" },
   { id: "cue-05-perf-2-women", orderNo: "05", timeHint: "공연 ②", category: "PERFORMANCE", title: "② 부녀회 — God's Showman (This is Me)", subtitle: "쇼 콰이어 · 라이브·랩·댄스 (20명) + 퇴장 후 MC 핀조명 1분 30초 멘트", stageNotes: "🩷 핑크 봉 ON 입장→1열 전달→무선마이크 5대·영상암전→ON 퇴장", lightBadge: "🩷 핑크 빛", audioSlotId: "perf_2_women", audioLabel: "② 부녀회 공연 음원" },
   { id: "cue-06-perf-3-theology", orderNo: "06", timeHint: "공연 ③", category: "PERFORMANCE", title: "③ 신학부 — 하나된 우리, 승리의 신천지", subtitle: "춤 · 차력 퍼포먼스 (15~18명) + 퇴장 후 MC 핀조명 1분 30초 멘트(전자칠판 세팅)", stageNotes: "🟣 보라 봉 ON 입장→1열 전달→마이크 없음→ON 퇴장", lightBadge: "🟣 보라 빛", audioSlotId: "perf_3_theology", audioLabel: "③ 신학부 공연 음원" },
@@ -621,7 +621,7 @@ const OPS_MASTER_KNOWLEDGE = {
   },
   mcScriptHighlights: [
     { step: "02 오프닝·레크", summary: "추수꾼 농부 성찬 & 추수꾼 천사 민아 의상 티키타카 → 43년 감사·44년 소망 취지 → '이 사람은 누구일까요?' 퀴즈(먼저 외치면 무효·손 번쩍·상품 증정)" },
-    { step: "03 ★ 스님 축사", summary: "내빈 스님 등단·축사 말씀·퇴장 박수 → 감동 BGM과 함께 주제 '하나 된 마음, 함께 날다!' 및 라이트봉 1열 보관 안내 → ① 유년회 입장 큐" },
+    { step: "03 ★ 하담스님 덕담 한마디", summary: "하담스님 등단·덕담 말씀·퇴장 박수 → 감동 BGM과 함께 주제 '하나 된 마음, 함께 날다!' 및 라이트봉 1열 보관 안내 → ① 유년회 입장 큐" },
     { step: "04~09 공연 사이 1분30초", summary: "유년회(귀여움)→부녀회(쇼맨 소름)→신학부(마이크없는 차력)→학생회(전자칠판·눈물 감동)→청년회(배꼽실종 웃음)→중진(담임강사님 합심 응원)" },
     { step: "10 6구 빛 상자→비전영상", summary: "뚜껑 닫힌 상자 입장 → '하나, 둘, 셋!' 오픈 & 클로즈업 → '한마음으로 불을 밝히니 아름답다, 신 44년 비전이 기대된다' → 뚜껑 닫힘과 동시 암전·비전영상" },
     { step: "11~15 편지·시상·총평·클로징", summary: "강사님 편지(심사마감) → 강사님 그대로 대기하며 부문상→대상 거제 플라잉상 수여 → 강사님 총평 → 문화부 총무 포토카드 소개 → 클로징(출구 포토카드·떡국·포토존·23시 표어마감 안내)" },

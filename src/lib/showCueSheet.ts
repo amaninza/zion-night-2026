@@ -1,6 +1,6 @@
 /**
  * 신 43년(2026) 거제교회 시온의 밤 — 전체 행사 식순 큐시트 + 음악 슬롯 정의
- * (오프닝·레크 → 스님 축사 → 6개 부서 공연 + 사회자 멘트/조명 큐 → 빛 모으기·비전영상
+ * (오프닝·레크 → 하담스님 덕담 한마디 → 6개 부서 공연 + 사회자 멘트/조명 큐 → 빛 모으기·비전영상
  *  → 강사님 편지 → 장기자랑 시상 → 강사님 총평 → 포토카드 안내 → 클로징
  *  → [송구영신예배 후] 신 44년 표어 · 공감 시상)
  */
@@ -58,12 +58,12 @@ export const EVENT_SHOW_CUE_ITEMS: EventShowCueItem[] = [
     orderNo: '03',
     timeHint: '레크 직후',
     category: 'CONGRATS',
-    title: '★ 스님 축사',
-    subtitle: '내빈 스님 등단 및 신 43년 시온의 밤 축사 말씀',
+    title: '★ 하담스님 덕담 한마디',
+    subtitle: '하담스님 등단 및 신 43년 시온의 밤 덕담 말씀',
     stageNotes: '단상 마이크 / 따뜻한 무대 조명 · 등퇴장 박수 유도',
-    lightBadge: '🙏 축사',
+    lightBadge: '🙏 덕담',
     audioSlotId: 'bgm_monk_congrats',
-    audioLabel: '스님 축사 등·퇴장 BGM',
+    audioLabel: '하담스님 덕담 등·퇴장 BGM',
   },
   {
     id: 'cue-04-perf-1-children',
